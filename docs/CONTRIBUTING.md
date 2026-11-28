@@ -56,11 +56,23 @@ and 5 — branch from `dev`, fix, open a PR against `dev`.
 
 ### Automated pipeline
 
-`/auto-phase` implements the next eligible 🤖 phase from the *Implementation order* table —
-one phase per run, in its own worktree on `auto/<id>`. It expands outline specs, implements,
-verifies, and opens a PR labelled `auto-phase` against `dev` that auto-merges when CI is
-green. It runs from a usage-gated scheduled task and stops for a human on the
-`needs-human` label. The full rules are in `.claude/commands/auto-phase.md`.
+Feature ideas start as **Story** issues (issue template *Story*: *As a … I want … so
+that …*). `/auto-phase` runs hourly from a usage-gated scheduled task and does one unit of
+work per run:
+
+- **Grooming** (`/groom`): checks new stories against the code and roadmap, answers or asks
+  on the issue, and groups new ones into a **phase-proposal PR** against `dev` that may only
+  change `PROMPTS/*.md` and `ROADMAP.md`. Markdown-only PRs skip the heavy CI jobs; the
+  *Phase proposal guard* check enforces the file limit. Merging the proposal approves the
+  phase; review comments get the proposal revised on the next run.
+- **Implementation:** the next approved 🤖 or 🤖👂 phase from the *Implementation order*
+  table, in its own worktree on `auto/<id>`. It expands outline specs, implements,
+  verifies, and opens a PR labelled `auto-phase`. 🤖 PRs auto-merge when CI is green;
+  🤖👂 PRs are labelled `needs-review` and wait for the human check and merge.
+
+The pipeline notifies the owner when something waits for them, and stops on the
+`needs-human` label. The full rules are in `.claude/commands/auto-phase.md` and
+`.claude/commands/groom.md`.
 
 ### Definition of done
 
@@ -122,7 +134,8 @@ The repository ships [Claude Code](https://claude.com/claude-code) slash command
 | `/evaluate-idea <idea>` | Assesses an idea and suggests where it fits in the roadmap |
 | `/create-phase <idea>` | Writes the spec and the planned ROADMAP entries, opens a PR against `dev` (step 2) |
 | `/implement-phase <ID>` | Implements a phase on its own branch, updates the docs, marks it delivered and opens a PR against `dev` (steps 3–6) |
-| `/auto-phase` | Unattended: implements the next eligible 🤖 phase end to end |
+| `/groom` | Turns open *Story* issues into phase-proposal PRs against `dev` |
+| `/auto-phase` | Unattended: grooms stories, or implements the next approved 🤖/🤖👂 phase end to end |
 | `/commit-push-pr` | Verifies, commits, pushes and opens a PR against `dev` in the format above |
 | `/update-docs` | Brings README, ROADMAP and `docs/` in line with the code |
 | `/create-release` | Drafts release notes, bumps the version via PR and tags the release on `main` (step 7) |

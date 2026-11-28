@@ -1,0 +1,38 @@
+name: Phase proposal
+
+# A phase-proposal PR (label `phase-proposal`, or a branch named `proposal/*`)
+# is approved by merging it, so it may only carry the spec: PROMPTS/*.md and
+# ROADMAP.md. It must not touch code or the pipeline's own instructions
+# (.claude/commands/*.md, CLAUDE.md). Every other PR passes this check at once.
+#
+# Make "Phase proposal guard" a required status check on dev for it to block.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+
+jobs:
+  guard:
+    name: Phase proposal guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check changed files
+        env:
+          IS_PROPOSAL: ${{ contains(github.event.pull_request.labels.*.name, 'phase-proposal') || startsWith(github.head_ref, 'proposal/') }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$IS_PROPOSAL" != "true" ]; then
+            echo "Not a phase proposal; nothing to check."
+            exit 0
+          fi
+          if [ "$BASE_REF" != "dev" ]; then
+            echo "::error::A phase-proposal PR must target dev, not $BASE_REF."
+            exit 1
+          fi
+          .github/scripts/pr-changes.sh proposal "$BASE" "$HEAD"
