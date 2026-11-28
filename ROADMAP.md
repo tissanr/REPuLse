@@ -19,7 +19,8 @@
   M2), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
-  issues #11 and #73, demo video, `1.0.0` release). 🧑; waits for MST1 and QA5 parts 1–3.
+  issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
+  and QA5 parts 1–3.
 - **Side track open:** DOC1, TEST2, UI1, R3, PLUG1, O2, PL1; quality track QA5 (🧑),
   QA6 (🤖👂), QA7 (🧑).
 
@@ -1803,6 +1804,8 @@ play stays reachable, the two open GitHub issues fixed, a demo video and a tagge
 - Phone fallback: header fits at 320–375 px with ▶ play always visible, dismissible
   "made for a desktop keyboard" banner (`ui/mobile_notice.cljs`), `press ▶ play` welcome
   line on touch devices (`content/first_visit.cljs`); `e2e/mobile.spec.ts`
+- Version label next to the wordmark (`repulse.version`, `goog-define`s fed from
+  `package.json` and the Vercel commit by `vercel-build.sh`; click copies the full string)
 - #73 snippet report/delete alignment (duplicate CSS rules in `main.css`); #11 Safari
   WAV buzz re-checked on the post-EXP1 export paths
 - README Try-it link and demo video, manual Chrome/Firefox/Safari pass, `/test-protocol`

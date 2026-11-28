@@ -2,7 +2,8 @@
 
 > **Automation:** 🧑 human-in-loop. Registering the domain, the Vercel and Supabase settings,
 > the Safari export check, recording the demo video and cutting the release all need the
-> owner. The code parts (meta tags, mobile header, snippet CSS) are small and testable.
+> owner. The code parts (meta tags, mobile header, snippet CSS, version label) are small
+> and testable.
 > (Markers are defined at the top of `ROADMAP.md`.)
 
 **Milestone:** none (release track; runs after M1 and M2 are complete)
@@ -17,8 +18,8 @@ Production only lives at `repulse-ten.vercel.app` (`repulse.vercel.app` belongs 
 unrelated app). The README has no link to the live app. A shared link previews as a bare
 title. On a phone, the header pushes the play button off-screen. V1 gives REPuLse a
 public address, link previews, a phone fallback where play stays reachable, fixes for the
-two open GitHub issues (#11, #73), a demo video and a tagged `1.0.0` release. Nothing in
-the language changes.
+two open GitHub issues (#11, #73), a version label in the app, a demo video and a
+tagged `1.0.0` release. Nothing in the language changes.
 
 ```lisp
 ;; Before — share link points at a domain REPuLse doesn't own (docs/USAGE.md)
@@ -31,6 +32,7 @@ the language changes.
            ; listen here" and ▶ play is visible in the header
 (demo :techno)    ; unchanged; first visits still load a random demo
 (export 4)        ; Safari: the WAV has no buzz (#11)
+;; header: "REPuLse v1.0.0" next to the wordmark; previews show "v1.0.0-dev · 3f2a9c1"
 ```
 
 ## Decisions (owner, settle before implementing)
@@ -103,6 +105,15 @@ transparent border) and the later redesign block ~2082 that groups them with
 `.snippet-btn` (`padding: 4px 0`, `font-size: 10px`, visible `var(--bd)` border). The
 later block wins, so the two buttons have zero horizontal padding and a border that
 doesn't match the star row.
+
+### Version information
+
+The app doesn't show a version anywhere. `package.json` holds it (`"version": "0.2.2"`),
+but nothing reads it at build time: `shadow-cljs.edn` (`:app`, `:embed` builds) has no
+`:closure-defines`, and `scripts/vercel-build.sh` runs `npx shadow-cljs release app embed`
+with no version environment. Vercel sets `VERCEL_ENV` (`production` / `preview`) and
+`VERCEL_GIT_COMMIT_SHA` during builds. The header wordmark is `.brand-mark` in
+`app.cljs` `build-dom!`; its CSS is `main.css` ~1259.
 
 ### Release tooling
 
@@ -219,6 +230,62 @@ Edit `app/public/index.html` `<head>` (absolute URLs, D1 domain):
   evaluations, shows a slider drag and a section change, ends on a full mix. Sound on.
   Record after MST1 so the level matches streaming audio.
 
+### Part G — Version shown in the app
+
+Every build knows its version and commit, and the app shows it, so bug reports and
+screenshots say which build they come from.
+
+1. **Build-time defines.** New namespace `app/src/repulse/version.cljs`:
+
+   ```clojure
+   (ns repulse.version)
+   (goog-define VERSION "dev")   ; package.json version, set by the build
+   (goog-define COMMIT "")       ; short git SHA, "" when unknown
+   (goog-define CHANNEL "local") ; "production" | "preview" | "local"
+
+   (defn label
+     "Text for the header: \"v1.0.0\" on production, \"v1.0.0-dev · 3f2a9c1\" on
+      previews, \"dev\" locally."
+     [] …)
+
+   (defn full-string
+     "\"REPuLse 1.0.0 (3f2a9c1, production)\" — for the console and bug reports."
+     [] …)
+   ```
+
+   `label` and `full-string` take the three values as arguments in a pure helper
+   (`label* version commit channel`) so they get a unit test in `version_test.cljs`
+   (add it to `repulse.test-runner`).
+2. **Wire the defines.** In `shadow-cljs.edn`, add to the `:app` and `:embed` builds:
+
+   ```clojure
+   :closure-defines {repulse.version/VERSION #shadow/env ["REPULSE_VERSION" "dev"]
+                     repulse.version/COMMIT  #shadow/env ["REPULSE_COMMIT" ""]
+                     repulse.version/CHANNEL #shadow/env ["REPULSE_CHANNEL" "local"]}
+   ```
+
+   In `scripts/vercel-build.sh`, before the shadow-cljs release:
+
+   ```bash
+   export REPULSE_VERSION="$(node -p "require('./package.json').version")"
+   export REPULSE_COMMIT="${VERCEL_GIT_COMMIT_SHA:0:7}"
+   export REPULSE_CHANNEL="${VERCEL_ENV:-local}"
+   ```
+
+   Local `npm run dev` therefore shows `dev`; nothing else in the dev loop changes.
+3. **Show it.**
+   - A small dimmed `<span class="app-version">` right after the wordmark in the
+     `.brand-mark` of `build-dom!`, text from `version/label`, `title` attribute from
+     `version/full-string`. Clicking it copies `full-string` to the clipboard and writes
+     `copied REPuLse 1.0.0 (3f2a9c1, production)` to the output line.
+   - Hidden in the `max-width: 760px` block (Part C needs the room); the console line
+     below still carries it on phones.
+   - `[REPuLse] version 1.0.0 (3f2a9c1, production)` logged once in `app/init`, next to
+     the existing `audio backend` log line.
+   - The embed (`repulse.embed`) logs the same console line but shows no label.
+4. **Release check.** `/create-release` already bumps `package.json`; after the
+   `v1.0.0` deploy the header must read `v1.0.0`. Add that to the release test protocol.
+
 ### Part F — Cross-browser pass and release (owner)
 
 1. Manual pass on the production preview of the release PR, current versions of desktop
@@ -239,9 +306,12 @@ Edit `app/public/index.html` `<head>` (absolute URLs, D1 domain):
 |---|---|
 | `app/public/index.html` | description, canonical, Open Graph, Twitter card, theme-color, apple-touch-icon, `<noscript>` |
 | `app/public/og.png` | new, 1200×630 preview image |
-| `app/public/css/main.css` | phone header rules in the `max-width: 760px` block; mobile notice styles; #73 snippet button rules de-duplicated and `.snippet-meta-row` flex |
+| `app/public/css/main.css` | `.app-version` style (hidden ≤ 760 px); phone header rules in the `max-width: 760px` block; mobile notice styles; #73 snippet button rules de-duplicated and `.snippet-meta-row` flex |
 | `app/src/repulse/ui/mobile_notice.cljs` | new: coarse-pointer helper, dismissible banner |
-| `app/src/repulse/app.cljs` | call the mobile notice; pass `touch?` to `first-visit-setup!`; no-Web-Audio message |
+| `app/src/repulse/app.cljs` | version label in `.brand-mark` (click copies), version console line; call the mobile notice; pass `touch?` to `first-visit-setup!`; no-Web-Audio message |
+| `app/src/repulse/version.cljs`, `version_test.cljs` | new: `goog-define`s, pure `label*`, `label`, `full-string`; test registered in `repulse.test-runner` (`packages/core/src/repulse/test_runner.cljs`) |
+| `shadow-cljs.edn` | `:closure-defines` with `#shadow/env` for `:app` and `:embed` |
+| `scripts/vercel-build.sh` | export `REPULSE_VERSION`, `REPULSE_COMMIT`, `REPULSE_CHANNEL` before the release build |
 | `app/src/repulse/content/first_visit.cljs` | welcome text says `press ▶ play` when `touch?` |
 | `app/src/repulse/ai/client.cljs`, `ai/client_test.cljs` | `HTTP-Referer` → D1 domain (only if it isn't `repulse.app`) |
 | `app/src/repulse/ui/snippet_panel.cljs` | only if the #73 fix needs a wrapper element around report/delete |
@@ -277,6 +347,10 @@ Edit `app/public/index.html` `<head>` (absolute URLs, D1 domain):
 - [ ] #11 is closed with the Safari version and the three export cases checked
       (`(export 4)`, `(export :song)` on `(demo :techno)`, `(export 4)` with a bus), or a
       narrower bug is open and Safari export is listed under Known issues.
+- [ ] The production header shows `v1.0.0` after the release; a preview shows
+      `v<version>-dev · <7-char SHA>`; `npm run dev` shows `dev`. Clicking the label copies
+      `REPuLse <version> (<sha>, <channel>)`, and the console logs
+      `[REPuLse] version …` once on load. `version_test.cljs` covers all three channels.
 - [ ] The README shows a working Try-it link and the demo video above the fold; the
       Quick start begins with the hosted app.
 - [ ] `docs/DEPLOYMENT.md` has the Custom domain section; no file outside tests mentions a
