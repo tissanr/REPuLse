@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { readFileSync } from 'node:fs';
 import { cspViolations, trackCsp } from './helpers/csp';
 
@@ -22,7 +22,7 @@ function isIgnorableUrl(url: string, origin: string): boolean {
   return new URL(url).pathname.startsWith('/api/');
 }
 
-test('S1: loading / logs no console error and no CSP violation', async ({ page, baseURL }) => {
+test('S1: loading / logs no console error and no CSP violation', { tag: '@cross' }, async ({ page, baseURL }) => {
   const errors: string[] = [];
   await trackCsp(page);
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
@@ -40,7 +40,7 @@ test('S1: loading / logs no console error and no CSP violation', async ({ page, 
   expect(await cspViolations(page)).toEqual([]);
 });
 
-test('S2: first evaluation plays, (stop) in the command bar stops it', async ({ page }) => {
+test('S2: first evaluation plays, (stop) in the command bar stops it', { tag: '@cross' }, async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => !!window.__REPULSE_EDITOR__ && !!window.__REPULSE_APP__);
   await page.evaluate(() => {

@@ -94,6 +94,8 @@ npm run dev:full                    # build:wasm + watch — first run of a sess
 npm run test                        # CLJS: core + lisp + app session tests
 npm run test:rust                   # Rust AudioEngine tests
 npm run test:e2e                    # Playwright offline-audio tests
+npm run test:e2e:coverage           # e2e + V8 coverage → coverage/e2e/summary.md
+npm run test:e2e:browsers           # adds Firefox + WebKit (@cross tests only)
 npm run test:all                    # all three
 
 npm run gen:grammar                 # after editing repulse-lisp.grammar

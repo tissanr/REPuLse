@@ -52,6 +52,10 @@ too large to review. Trim the agent-facing docs so they stay accurate and cheap 
 3. **Triggers:** run CI on `push` to `dev` as well.
 4. **Coverage:** CLJS (c8) and Rust (llvm-cov) as job summaries. Report only, no threshold
    at first.
+   - TEST4 left two opt-in e2e pieces for CI: the Firefox/WebKit projects
+     (`REPULSE_E2E_BROWSERS=all`, `@cross` tests, `npm run test:e2e:browsers`) and the e2e
+     coverage summary (`npm run test:e2e:coverage` → `coverage/e2e/summary.md`). Wire
+     both in (summary as a job summary, no threshold).
 5. **Split files** (pure moves, no behaviour change, tests unchanged):
    - `lib.rs` → `dsp/biquad.rs`, `voices/{fm,ks,…}.rs`, `inserts.rs`, `sends.rs`,
      `engine.rs`.
