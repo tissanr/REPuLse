@@ -25,7 +25,7 @@
   "devDependencies": {
     "@lezer/generator": "^1.8.1",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.10",
     "@vercel/node": "^32.0.0",
     "shadow-cljs": "^3.5.14"
   },
