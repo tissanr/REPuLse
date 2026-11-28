@@ -1,0 +1,30 @@
+name: Story
+description: A short feature request. The pipeline checks it against the code and roadmap and turns it into a phase proposal.
+title: "Story: "
+labels: [story]
+body:
+  - type: input
+    id: as-a
+    attributes:
+      label: As a …
+      placeholder: live coder on stage
+    validations:
+      required: true
+  - type: textarea
+    id: i-want
+    attributes:
+      label: I want …
+      placeholder: to fade a track out over 4 cycles with one call
+      description: What should be possible? A REPuLse-Lisp snippet of how you'd like to write it helps.
+    validations:
+      required: true
+  - type: input
+    id: so-that
+    attributes:
+      label: so that …
+      placeholder: transitions don't need manual slider moves
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (optional)
+      description: Links, references (Strudel/Tidal functions), constraints, priority.

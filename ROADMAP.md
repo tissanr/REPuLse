@@ -1,6 +1,6 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-11-27)
+## Where we stand (updated 2026-11-28)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
@@ -11,8 +11,11 @@
 
 - **Next for the unattended pipeline:** TEST4 (e2e coverage expansion: generated tests
   from `builtin_meta.edn`, demos and tutorial, measured e2e coverage, fuzzing, added
-  2026-11-27). VIZ1 is implemented (2026-11-24); WS6 and the quality-track phases
-  QA1–QA4 are delivered; every other remaining phase needs a human (🤖👂 or 🧑).
+  2026-11-27). Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
+  in table order) into `needs-review` PRs that wait for the human check; MST1 waits for
+  its owner decisions. VIZ1 is implemented (2026-11-24); WS6 and QA1–QA4 are delivered.
+- **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
+  (see *Where new phases come from* below).
 - **Added 2026-11-27:** DEMO1 (song demos): ten complete pieces built on real harmony
   (ii–V–I, modulation, modes, odd meters, canon) that together use ≥ 55 % of the musical
   built-ins; delivered after the owner's listen check.
@@ -59,6 +62,16 @@ without a human:
 | 🤖 **auto** | Claude can implement it and verify it end to end with unit tests, offline-render tests and Playwright. Safe to run unattended. |
 | 🤖👂 **auto + human check** | Implementable and mostly testable automatically, but final acceptance needs a human listen or real hardware (MIDI keyboard). |
 | 🧑 **human-in-loop** | Needs hardware or external software (Ableton, other apps, audio interfaces) in the loop throughout. |
+
+### Where new phases come from
+
+Ideas are captured as **Story** issues on GitHub (*As a … I want … so that …*). The
+pipeline grooms them (`.claude/commands/groom.md`): it checks code and roadmap, answers
+"already exists", links a planned phase, asks one question, or groups related stories into
+a **phase-proposal PR** that adds the spec and the entry here. Merging that PR approves the
+phase; the pipeline then implements it in table order. 🤖 phases auto-merge into `dev`
+when CI passes, 🤖👂 phases wait in a `needs-review` PR for the human check, 🧑 phases are
+left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 
 ### Implementation order
 
@@ -148,8 +161,8 @@ controllable reverb and delay, modulation and stereo effects) are the sound side
 of M1, like KIT1; they don't block M2–M4. **SYN7** (more acoustic instruments, mallets,
 organ, choir, sound-effect generators) and **FX2** (filter models, tape and vinyl
 colour, pitch and time effects, vocoder) are deferred with SYN3–SYN5: samples cover
-those roles, and each one costs a human listen. All four are 🤖👂, so the unattended
-pipeline skips them. SYN6 parts A, B and D and all of FX1 have no dependencies; SYN6
+those roles, and each one costs a human listen. All four are 🤖👂: the pipeline can
+build them, but each PR waits for a human listen before it merges. SYN6 parts A, B and D and all of FX1 have no dependencies; SYN6
 part C (synth instruments) needs TL7a and TL7c.
 
 ---
