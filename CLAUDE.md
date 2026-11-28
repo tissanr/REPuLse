@@ -175,9 +175,26 @@ rejected: it sounds plucked and re-triggers instead of sustaining.
 `main` is protected — all changes go via Pull Request.
 
 **Branches:** `dev` is the integration branch. Phase work, both manual and automated,
-targets `dev`; a human merges `dev` → `main` by PR. The unattended pipeline
-(`.claude/commands/auto-phase.md`, run by a usage-gated scheduled task) implements only
-🤖 phases, one at a time, and its PRs auto-merge into `dev` once CI passes.
+targets `dev`; a human merges `dev` → `main` by PR.
+
+**From story to phase (the pipeline).** The unattended pipeline
+(`.claude/commands/auto-phase.md`, run hourly by a usage-gated scheduled task) does one
+unit of work per run:
+
+1. **Stories.** Feature ideas are GitHub issues from the *Story* template (label `story`):
+   *As a … I want … so that …*. No planning document needed.
+2. **Grooming** (`.claude/commands/groom.md`). The pipeline checks each new story against
+   the code, `ROADMAP.md` and open proposals: it answers "already exists", links an
+   existing phase, asks one question (`needs-info`), or groups new stories into a
+   **phase-proposal PR** against `dev` (label `phase-proposal`, branch `proposal/<id>`).
+   A proposal may only change `PROMPTS/*.md` and `ROADMAP.md` (CI check *Phase proposal
+   guard*); Markdown-only PRs skip the heavy CI jobs.
+3. **Approval = merging the proposal PR.** Review comments on it are picked up and the
+   proposal is revised on the next run.
+4. **Implementation.** Approved phases are implemented in roadmap order. **🤖** phases
+   auto-merge into `dev` once CI passes; **🤖👂** phases get a ready PR labelled
+   `needs-review`, the human is notified, does the listen/hardware check and merges.
+   **🧑** phases are never picked. Stories are closed when their phase lands on `dev`.
 
 **Source of truth:** `ROADMAP.md` holds every phase and its status;
 `PROMPTS/PHASE-*.md` holds each spec. There is no other status table to update.
@@ -191,8 +208,10 @@ check · 🧑 human-in-loop, defined at the top of `ROADMAP.md`) in both files, 
 to the *Implementation order* table there. Commit both together.
 
 Phases marked 🤖 may be implemented and verified unattended. 🤖👂 phases may be
-implemented unattended but are not marked delivered until a human has done the listen or
-hardware check named in the spec. An *outline* spec must be expanded into a full spec
+implemented unattended but are not delivered until a human has done the listen or
+hardware check named in the spec; the pipeline's PR marks them delivered, and the human
+merges it only after the check. New phases usually come from stories via a proposal PR
+(see above); `/create-phase` is the manual route. An *outline* spec must be expanded into a full spec
 before implementation starts.
 
 ### Rule 2 — Definition of done for a phase

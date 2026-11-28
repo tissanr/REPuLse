@@ -1,20 +1,32 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-11-24)
+## Where we stand (updated 2026-11-28)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 14 / 14 | — (complete) |
-| **M2** Full songs | 10 / 11 | VIZ1 (🤖👂) |
+| **M1** Tidal-Lisp core | 14 / 15 | MST1 (🤖👂) |
+| **M2** Full songs | 10 / 12 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 6 | SK3, SK4, SK5 |
 
-- **Next for the unattended pipeline:** VIZ1 (honest track visuals & in-code
-  visualizers, added 2026-11-24). It can be implemented unattended but is delivered only
-  after a human watch-and-listen check. WS6 and the quality-track phases QA1–QA4 are
-  delivered; every other remaining phase needs a human (🤖👂 or 🧑).
-- **Next for a human session:** N1 opens M3. FX1 and KIT1 passed their listen checks on
-  2026-11-24, which completes M1. TL7c's listen check runs in the next release test round.
+- **Next for the unattended pipeline:** TEST4 (e2e coverage expansion: generated tests
+  from `builtin_meta.edn`, demos and tutorial, measured e2e coverage, fuzzing, added
+  2026-11-27). Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
+  in table order) into `needs-review` PRs that wait for the human check; MST1 waits for
+  its owner decisions. VIZ1 is implemented (2026-11-24); WS6 and QA1–QA4 are delivered.
+- **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
+  (see *Where new phases come from* below).
+- **Added 2026-11-27:** DEMO1 (song demos): ten complete pieces built on real harmony
+  (ii–V–I, modulation, modes, odd meters, canon) that together use ≥ 55 % of the musical
+  built-ins; delivered after the owner's listen check.
+- **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
+  quieter than streaming audio; three owner decisions (Q1–Q3) are open in its spec.
+- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`), DEMO1
+  (the last open M2 phase), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+  listen check runs in the next release test round.
+- **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
+  issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
+  and QA5 parts 1–3.
 - **Side track open:** DOC1, TEST2, UI1, R3, PLUG1, O2, PL1; quality track QA5 (🧑),
   QA6 (🤖👂), QA7 (🧑).
 
@@ -54,12 +66,23 @@ without a human:
 | 🤖👂 **auto + human check** | Implementable and mostly testable automatically, but final acceptance needs a human listen or real hardware (MIDI keyboard). |
 | 🧑 **human-in-loop** | Needs hardware or external software (Ableton, other apps, audio interfaces) in the loop throughout. |
 
+### Where new phases come from
+
+Ideas are captured as **Story** issues on GitHub (*As a … I want … so that …*). The
+pipeline grooms them (`.claude/commands/groom.md`): it checks code and roadmap, answers
+"already exists", links a planned phase, asks one question, or groups related stories into
+a **phase-proposal PR** that adds the spec and the entry here. Merging that PR approves the
+phase; the pipeline then implements it in table order. 🤖 phases auto-merge into `dev`
+when CI passes, 🤖👂 phases wait in a `needs-review` PR for the human check, 🧑 phases are
+left to a human. Details: *Phase workflow* in `CLAUDE.md`.
+
 ### Implementation order
 
 | # | Phase | Status | Title | Marker | Spec | Build model |
 |---|---|---|---|---|---|---|
 | **Tooling** | | | **Test coverage (no milestone, runs first)** | | | |
 | 0 | TEST3 | ✅ | Release-protocol automation: UI workflows & measured sound | 🤖 | full | sonnet |
+| 0 | TEST4 | 📋 | E2E coverage expansion: generated, measured, fuzzed | 🤖 | full | opus |
 | **Quality** | | | **Quality track (no milestone, from the 2026-11-20 review)** | | | |
 | 0a | QA1 | ✅ | Robust language & pattern engine | 🤖 | full | opus |
 | 0b | QA2 | ✅ | Hardened, allocation-free audio engine | 🤖 | full | opus |
@@ -68,6 +91,8 @@ without a human:
 | 0e | QA5 | 📋 | Security & backend hardening | 🧑 | outline | opus |
 | 0f | QA6 | 📋 | Audio & MIDI timing quality | 🤖👂 | outline | opus |
 | 0g | QA7 | 📋 | CI, tooling & code structure | 🧑 | outline | sonnet |
+| **Release** | | | **Release track (no milestone, after M1 and M2)** | | | |
+| 0h | V1 | 📋 | Version 1 launch: public address, first impression & 1.0.0 release | 🧑 | full | sonnet |
 | **M1** | | | **Tidal-Lisp core** | | | |
 | 1 | TL1 | ✅ | Patterned arguments & pattern arithmetic | 🤖 | full | opus |
 | 2 | TL2 | ✅ | Continuous signals | 🤖 | full | sonnet |
@@ -83,6 +108,7 @@ without a human:
 | 9 | KIT1 | ✅ | High-quality drum kits | 🤖👂 | full | opus |
 | 9a | SYN6 | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | FX1 | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
+| 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
 | **M2** | | | **Full songs** | | | |
 | 10 | SONG1 | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
 | 11 | SONG2 | ✅ | Song-time automation & transitions | 🤖 | full | sonnet |
@@ -95,6 +121,7 @@ without a human:
 | 13e | WS5 | ✅ | Code is the source of truth: track reconciliation, `:mute`/`:solo` in code | 🤖 | full | opus |
 | 13f | WS6 | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
 | 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
+| 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
 | **M3** | | | **Plays with others** | | | |
 | 14 | N1 | 📋 | MIDI CC → parameter mapping | 🤖👂 | full | sonnet |
 | 15 | LIVE1 | 📋 | Companion bridge: Ableton Link & OSC | 🧑 | outline | opus |
@@ -126,6 +153,10 @@ most likely to hurt a live set. QA5 (security, needs deployed previews and the l
 database), QA6 (needs ears and MIDI hardware) and QA7 (changes the pipeline's own CI gate)
 stay with a human.
 
+**Release track** (added 2026-11-27): V1 packages the delivered work as version 1. It
+runs after MST1 and the QA5 security parts, needs the owner throughout and adds no
+language features.
+
 **Side track** (not on the critical path, can run any time): DOC1, TEST2, UI1, R3,
 PLUG1, O2, PL1 (🧑, development tooling; the auto-phase pipeline never picks it).
 
@@ -139,8 +170,8 @@ controllable reverb and delay, modulation and stereo effects) are the sound side
 of M1, like KIT1; they don't block M2–M4. **SYN7** (more acoustic instruments, mallets,
 organ, choir, sound-effect generators) and **FX2** (filter models, tape and vinyl
 colour, pitch and time effects, vocoder) are deferred with SYN3–SYN5: samples cover
-those roles, and each one costs a human listen. All four are 🤖👂, so the unattended
-pipeline skips them. SYN6 parts A, B and D and all of FX1 have no dependencies; SYN6
+those roles, and each one costs a human listen. All four are 🤖👂: the pipeline can
+build them, but each PR waits for a human listen before it merges. SYN6 parts A, B and D and all of FX1 have no dependencies; SYN6
 part C (synth instruments) needs TL7a and TL7c.
 
 ---
@@ -1061,6 +1092,25 @@ See full spec: [PROMPTS/PHASE-FX1.md](PROMPTS/PHASE-FX1.md)
 
 ---
 
+## Phase MST1 — Master Output Stage & Loudness 📋 *planned*
+
+> **Milestone 1** · **Automation:** 🤖👂 auto + human check
+
+REPuLse plays at −20 to −25 dB RMS, 6–11 dB quieter than streaming audio (−14 LUFS). A
+fixed output stage at the end of the master chain brings typical patches to about
+−14 LUFS without clipping, with metering and a listening volume.
+
+**Key additions:**
+- Output stage in `audio.cljs` after `master-tap`: make-up gain → always-on true-peak limiter (−1 dBTP, new `output-limiter-processor.js`) → recorder → analyser → `monitor-gain`; also in mixdown exports (`offline_render.cljs`), not in stems
+- `app/src/repulse/loudness.cljs`: BS.1770 / EBU R128 LUFS (momentary, short-term, integrated) and true peak, tested against EBU Tech 3341 signals
+- `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
+- LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
+- Owner decisions open: Q1 default make-up + limiter, Q2 exports vs stems, Q3 where `volume` is stored
+
+See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
+
+---
+
 ## Phase FX2 — Character, Filter Models & Pitch/Time Effects ⏸ *deferred*
 
 > **Deferred (2026-11-13):** outside the four-milestone plan (see *Direction & milestones* at the top); revisit after M2.
@@ -1752,6 +1802,59 @@ Faster, stricter CI on a current Node, and files small enough to review.
 - Archive delivered phases out of `ROADMAP.md`; `AGENTS.md`/`GEMINI.md` point to CLAUDE.md
 
 See full spec: [PROMPTS/PHASE-QA7.md](PROMPTS/PHASE-QA7.md)
+
+---
+
+## Phase V1 — Version 1 Launch: Public Address, First Impression & 1.0.0 Release 📋 *planned*
+
+> **Release track** · **Automation:** 🧑 human-in-loop
+
+Make REPuLse showable to strangers: a real address, link previews, a phone fallback where
+play stays reachable, the two open GitHub issues fixed, a demo video and a tagged `1.0.0`.
+
+**Key additions:**
+- Custom production domain on the Vercel project, redirect from `repulse-ten.vercel.app`,
+  Supabase Site/Redirect URLs, GitHub OAuth app and QA5's `ALLOWED_ORIGINS` updated;
+  "Custom domain" section in `docs/DEPLOYMENT.md`
+- `index.html`: description, Open Graph and Twitter card tags, `og.png` (1200×630),
+  `<noscript>`; a no-Web-Audio message in `app.cljs`
+- Phone fallback: header fits at 320–375 px with ▶ play always visible, dismissible
+  "made for a desktop keyboard" banner (`ui/mobile_notice.cljs`), `press ▶ play` welcome
+  line on touch devices (`content/first_visit.cljs`); `e2e/mobile.spec.ts`
+- Version label next to the wordmark (`repulse.version`, `goog-define`s fed from
+  `package.json` and the Vercel commit by `vercel-build.sh`; click copies the full string)
+- #73 snippet report/delete alignment (duplicate CSS rules in `main.css`); #11 Safari
+  WAV buzz re-checked on the post-EXP1 export paths
+- README Try-it link and demo video, manual Chrome/Firefox/Safari pass, `/test-protocol`
+  and `/create-release` → `v1.0.0`. Depends on MST1 and QA5 parts 1–3; six owner
+  decisions (D1–D6: domain, landing, phone, legal pages, video hosting, version)
+
+See full spec: [PROMPTS/PHASE-V1.md](PROMPTS/PHASE-V1.md)
+
+---
+
+## Phase TEST4 — E2E Coverage Expansion: Generated, Measured, Fuzzed 📋 *planned*
+
+> **Tooling** (no milestone, row 0 of the implementation order) · **Automation:** 🤖 auto
+
+Scale e2e coverage from hand-written per-feature specs to tests generated from the
+project's own data, measured per namespace and backed by a seeded fuzz test.
+
+**Key additions:**
+- `e2e/gen-examples.spec.ts`: one test per builtin name, which runs all 753 `builtin_meta.edn`
+  examples in the harness or the app env (allow-list ≤ 25). `e2e/gen-content.spec.ts`
+  plays every demo and tutorial chapter. Editor E7–E9 check highlight and hover for every
+  name. `e2e/error-messages.spec.ts` covers every "did you mean" and reader error
+- `npm run test:e2e:coverage`: V8 coverage fixture (`e2e/helpers/coverage.ts`) plus
+  `scripts/e2e-coverage-report.mjs`, giving per-namespace function/byte coverage and
+  never-called functions. Targeted specs for the weakest namespaces raise app function
+  coverage by ≥ 15 points
+- `e2e/fuzz.spec.ts`: 200 seeded random programs per run, each ending in a result or a
+  typed `Error:` line, and playback must survive. Opt-in Firefox/WebKit (`@cross`,
+  `npm run test:e2e:browsers`). ARIA snapshots of 8 layout states (`e2e/layout.spec.ts`)
+- No CI workflow changes (QA7), no `api/` tests (QA5), no production-audio capture (TEST2)
+
+See full spec: [PROMPTS/PHASE-TEST4.md](PROMPTS/PHASE-TEST4.md)
 
 ---
 
@@ -3028,7 +3131,65 @@ in the code.
   `(pianoroll {:cycles 2} pat)`), shown inline by a CodeMirror block widget
   (`repulse.ui.inline-viz`); warning when a combinator wraps the viz and drops it
 
+**Implemented (2026-11-24) — not delivered until the watch-and-listen check (🤖👂) has passed:**
+- Track panel (`repulse.ui.timeline`): modes `punch roll scope spec level`; the synthesized
+  `wave spec loud beat seg` modes, `energy-curve`, `value-pitch` and the wall-clock `phase`
+  are gone. One animation loop (`start-viz-raf!`) draws the panel and every visible inline
+  canvas; event queries are cached per track and integer cycle window.
+- Pure model `repulse.ui.viz-model` (heard cycle, windows, event layout with real MIDI rows
+  from `voices/played-hz` — shared with MIDI out —, drum lanes, opacity from `amp`, option
+  validation with exact texts, scope trigger, `song-resting-tracks`) and the shared renderer
+  `repulse.ui.viz-draw` (six views, plain-CLJS radix-2 FFT). `audio/heard-cycle-pos` = cycle
+  at `currentTime − outputLatency`; song mode follows the wrapped song bar.
+- Per-track audio: a `tap` GainNode + `AnalyserNode` per track for JS voices (rewired with
+  the track FX chain); 16 meter slots in the WASM engine (`meter_next`, `meter_snapshot`,
+  rings of 2048 samples, peaks decaying 20 dB/s, allocation-free), ping-pong transferable
+  buffers ≤ 30×/s while an audio view is visible; `audio/track-audio` sums both.
+  Deviation from the spec: the slot travels as a `meter` field on every trigger message
+  (the worklet calls `meter_next` before the trigger) instead of `trigger_v3` slot 44, so
+  bare-keyword `trigger` and `trigger_v2` events are metered too without padding slots.
+- Built-ins `pianoroll punchcard spiral scope spectrum` (`env/builtins/viz.cljs`, also in the
+  TEST1 harness env), `track` warnings (viz dropped, at most 3), inline block widgets
+  (`repulse.ui.inline-viz`, main app only).
+- Tests: `viz_model_test` (all spec reference vectors), 6 Rust tests (`viz1_tests.rs`: slot
+  isolation, unmetered voices, ring order, stop, no allocation / no growth),
+  `e2e/viz.spec.ts` (9 tests: events unchanged, pianoroll rows, punchcard lanes, per-track
+  scope for WASM and JS voices, muted/silent flat, tempo 60 vs 180 BPM, song dimming, exact
+  warning and error texts, panel modes).
+- Review follow-ups (2026-11-27): sharp, unstretched panel text (canvas sized to its box ×
+  `devicePixelRatio`, 32 px per track instead of clipped rows); song playhead held at bar 0
+  until the song is heard; `×` on the track panel and the frequency analyser with
+  `+ track viz` / `+ spectrum` restore buttons in the status bar (`repulse.ui.panels`,
+  remembered in `localStorage`); muted track forms greyed out in the editor
+  (`repulse.ui.muted-tracks`); toolbar no longer rebuilt every tick (clicks were lost);
+  flaky `per-event-inserts` hat-onset threshold fixed. `e2e/viz.spec.ts` now 11 tests.
+
 See full spec: [PROMPTS/PHASE-VIZ1.md](PROMPTS/PHASE-VIZ1.md)
+
+---
+
+## Phase DEMO1 — Song Demos: Real Music That Shows Everything 📋 *planned*
+
+> **Milestone 2** · **Automation:** 🤖👂 auto + human check
+
+Ten complete song demos (1½–3 min, intro to ending) written with real harmony, which
+together show at least half of what REPuLse can do; the nine genre sketches stay as starters.
+
+**Key additions:**
+- `demo-templates` gains `:kind :song|:sketch`, `:key`, `:idea`, `:first-visit` and
+  `:buffers` (project demos); `(demo)` lists songs and sketches separately
+- Songs `:nocturne` (ii–V–I, tritone subs), `:anthem` (pop form, ♭VI–♭VII, key change up),
+  `:canon` (ground bass, 3-voice canon), `:bossa` (line cliché), `:blues` (12-bar),
+  `:cinema` (chromatic mediants, Picardy third), `:aurora` (generative Lydian),
+  `:lofi` (sample chops, borrowed iv), `:odyssey` (7/8, 5/4, quartal), `:sunrise`
+  (4-buffer trance project); each with `;; Theory:` / `;; Listen for:` / `;; Form:` lines
+- Coverage made measurable: ≥ 55 % of the 336 musical built-ins (today 18 %) with
+  per-category floors, `docs/DEMO-COVERAGE.md` via `npm run gen:demo-coverage`
+- `e2e/demos.spec.ts` checks the harmony on real events (key change +2, canon offset,
+  12-bar roots, Picardy third, 7/8 grid, no repeats in `:aurora`) and the levels (no clip,
+  ±4 dB RMS); owner listen check before delivery
+
+See full spec: [PROMPTS/PHASE-DEMO1.md](PROMPTS/PHASE-DEMO1.md)
 
 ---
 
