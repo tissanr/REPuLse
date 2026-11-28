@@ -6,8 +6,39 @@ on:
   pull_request:
 
 jobs:
+  # Markdown-only PRs (phase proposals, docs) skip the heavy jobs below. A job
+  # skipped by `if:` counts as passed for the dev ruleset's required checks.
+  # Pushes to main always run everything.
+  changes:
+    name: Detect code changes (Lint)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            # Any failure here falls back to running everything.
+            out="$(.github/scripts/pr-changes.sh code "$BASE" "$HEAD")" || out="code=true"
+            echo "$out"
+            echo "$out" | tail -n1 | grep -E '^code=(true|false)$' >> "$GITHUB_OUTPUT" \
+              || echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
   lint:
     name: CLJS lint (clj-kondo)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +54,8 @@ jobs:
 
   typecheck:
     name: TypeScript type-check (api/)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -37,6 +70,8 @@ jobs:
 
   cargo-lint:
     name: Rust lint (clippy + fmt)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -69,6 +104,8 @@ jobs:
 
   grammar:
     name: Grammar drift check
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

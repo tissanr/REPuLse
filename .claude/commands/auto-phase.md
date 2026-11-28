@@ -1,11 +1,12 @@
 ---
-description: Unattended pipeline step — implement the next 🤖 phase from ROADMAP.md into a PR against dev (usage-gated, one phase at a time)
+description: Unattended pipeline step — groom stories into phase proposals, or implement the next 🤖/🤖👂 phase from ROADMAP.md into a PR against dev (usage-gated, one unit of work per run)
 ---
 
 # Auto-phase: one unattended pipeline step
 
-You are running **without a human watching**. Do at most one phase's worth of work,
-leave everything in a state the next run can pick up, and stop. When in doubt, stop and
+You are running **without a human watching**. Do at most one unit of work (a grooming
+pass, a test round, or one phase), leave everything in a state the next run can pick up,
+and stop. When in doubt, stop and
 leave a note. A stopped pipeline is cheap; a wrong merge is not.
 
 Arguments: `$ARGUMENTS`. If it contains `--dry-run`, do steps 1–4 only, report what you
@@ -20,8 +21,16 @@ Arguments: `$ARGUMENTS`. If it contains `--dry-run`, do steps 1–4 only, report
   force-push `dev`.
 - Phase order, markers and build models: the *Implementation order* table at the top of
   `ROADMAP.md` **as it is on `origin/dev`**.
-- Labels: `auto-phase` (every pipeline PR), `escalate-opus` (Sonnet failed; next attempt
-  uses Opus), `needs-human` (pipeline is stopped until a human removes it).
+- Labels: `auto-phase` (every pipeline implementation PR), `escalate-opus` (Sonnet failed;
+  next attempt uses Opus), `needs-human` (pipeline is stopped until a human removes it),
+  `needs-review` (a finished 🤖👂 PR waiting for the human check and merge; does not stop
+  the pipeline). Story labels are listed in `.claude/commands/groom.md`. Labels already
+  exist; never create them.
+- **Approval.** A phase is approved when its spec is on `origin/dev`, i.e. its proposal PR
+  was merged by a human. Phases still in an open `phase-proposal` PR are not eligible.
+- **Merge policy.** 🤖 phases auto-merge into `dev` once CI is green (CI is the end-to-end
+  test). 🤖👂 phases are implemented and verified the same way, but their PR is left for a
+  human to check and merge, and the human is notified. 🧑 phases are never picked.
 
 ## 1. Lock
 
@@ -55,7 +64,13 @@ gh pr list --repo tissanr/REPuLse --label auto-phase --state open \
    --json number,title,isDraft,labels,headRefName,statusCheckRollup,autoMergeRequest
 ```
 
+First do the cleanup at the end of this step, then step 3a (grooming), which runs whatever
+state the implementation PRs are in. If grooming had nothing to do, apply these rules:
+
 - Any open PR labelled `needs-human` → exit with "waiting for human: <PR url>".
+- PRs labelled `needs-review` are waiting for the human and **don't block** the pipeline,
+  unless **two or more** are open: then exit with "waiting for human review: <urls>"
+  (notify, see **Notify**). Ignore them in the rules below.
 - An open **non-draft** `auto-phase` PR:
   - checks pending or auto-merge armed → exit with "waiting for CI/merge".
   - checks failing → **resume** that phase at step 8 (counts as a fix attempt).
@@ -64,7 +79,23 @@ gh pr list --repo tissanr/REPuLse --label auto-phase --state open \
 - Otherwise select a new phase (step 4).
 
 Clean up first: `git worktree remove` any `.claude/worktrees/auto-*` worktree whose
-branch's PR is merged or closed, and delete those local branches.
+branch's PR is merged or closed, and delete those local branches. For every **merged**
+`auto-phase` PR (`gh pr list --label auto-phase --state merged --limit 20`), close the story issues on its `Stories:` line that are still open, with
+the comment `🤖 groom: delivered in Phase <ID> (<PR url>), on dev; ships to main with the
+next release.` (GitHub's `Closes #n` only fires on merges into `main`.)
+
+## 3a. Grooming
+
+Grooming is independent of the implementation PRs, so it runs even while one waits for
+CI or a human. Check the work queue of
+`.claude/commands/groom.md` (step 1: proposal PRs with new human feedback, answered
+`needs-info` stories, new stories).
+
+- **Queue empty** → continue with the rules in step 3.
+- **Otherwise** → run `.claude/commands/groom.md` in full from a clean worktree on
+  `origin/dev` (`.claude/worktrees/auto-groom`, removed afterwards). That is this run's
+  unit of work. If it opened or revised a proposal or asked a question, **notify**. Exit
+  with the groom report.
 
 ## 3b. Test round
 
@@ -88,11 +119,14 @@ that PR; merging into `main` stays with a human.
 Read `ROADMAP.md` from `origin/dev` (`git show origin/dev:ROADMAP.md`). Walk the
 *Implementation order* table top to bottom and pick the **first** row where:
 
-1. the marker is exactly **🤖** (skip 🤖👂 and 🧑),
+1. the marker is **🤖** or **🤖👂** (skip 🧑),
 2. the phase's `## Phase … ` section is `📋 *planned*` (not delivered, not deferred),
 3. every **hard** dependency on the spec's `**Depends on:**` line is `✅ *delivered*` on
    `origin/dev`. Dependencies phrased as "recommended", "helpful" or "optional" don't block.
-4. no open or merged PR already exists for it.
+4. no open or merged PR already exists for it,
+5. its spec has no open question left for the owner (one marked as the user's decision or
+   without a recommended answer). Skip such phases instead of stopping the pipeline on
+   them; list them in the final report as "waiting for owner decisions".
 
 No eligible phase → exit with "nothing eligible" and list what blocks the next rows.
 
@@ -151,6 +185,9 @@ npx shadow-cljs compile app
 npm run gen:grammar && npm run gen:ai-docs && git status --porcelain   # no drift
 ```
 
+For 🤖👂 phases this covers everything except the human check named in the spec; list
+that check in the PR body under `### Human check (before merging)`.
+
 Also check the Definition of done in the spec item by item. Every item must be met or
 explicitly explained in the PR body.
 
@@ -165,15 +202,33 @@ model as step 7. Record each attempt as a PR comment `auto-phase attempt N (<mod
 If it is still failing:
 - model was `sonnet` → add label `escalate-opus`, push the work in progress, exit (the
   next run retries with Opus);
-- model was `opus` → add label `needs-human` with a summary of what fails and why, exit.
+- model was `opus` → add label `needs-human` with a summary of what fails and why,
+  **notify**, exit.
 
 ## 9. Hand over to CI
 
 - Fill in the PR body: what was built, decisions taken in spec expansion, how each
-  Definition-of-done item is verified, anything a human should look at. Keep the
-  `## Test protocol` section as the last section, followed only by the 🤖 line.
-- `gh pr ready <n>`, then `gh pr merge <n> --auto --merge`.
-- Exit. CI on GitHub gates the merge; the next run checks the outcome.
+  Definition-of-done item is verified, anything a human should look at, and a line
+  `Stories: #<n> #<m>` from the spec's `## Stories` section (omit if it has none). Keep
+  the `## Test protocol` section as the last section, followed only by the 🤖 line.
+- `gh pr ready <n>`, then by marker:
+  - **🤖** → `gh pr merge <n> --auto --merge`. CI on GitHub gates the merge; the next run
+    checks the outcome.
+  - **🤖👂** → no auto-merge. `gh pr edit <n> --add-label needs-review` and **notify**:
+    "Phase <ID> ready for your <listen/hardware> check: <url>".
+- Exit.
+
+## Notify
+
+The pipeline acts under the user's GitHub account, so GitHub sends the user no
+notification for its PRs. Notify the user yourself whenever a run leaves them something to
+do: a proposal to review, a question on a story, a 🤖👂 PR to check, a `needs-human` stop.
+
+- Send a push notification with the `PushNotification` tool (load it with ToolSearch):
+  one line, what is waiting, and the URL.
+- If that tool is unavailable, fall back to
+  `osascript -e 'display notification "<text>" with title "REPuLse pipeline"'`.
+- Never notify for routine exits (locked, usage gate, waiting for CI, nothing eligible).
 
 ## Pause (usage gate hit mid-run)
 
@@ -182,7 +237,10 @@ sure the draft PR exists, add a PR comment saying where to resume, delete the lo
 
 ## Hard rules
 
-- One phase per run. Never start a second phase in the same run.
+- One unit of work per run (grooming, a test round, or one phase). Never start a second
+  phase in the same run.
+- Never merge a `phase-proposal` PR or a `needs-review` PR: those merges are the human's
+  approval.
 - Never touch `main`, deferred (⏸) phases, or other phases' sections in `ROADMAP.md`.
   (The one exception is step 3b: opening or editing the `dev` → `main` release PR's
   description. Never merge it.)
