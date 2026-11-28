@@ -1399,8 +1399,8 @@
     "returns": "any",
     "side-effects": [],
     "examples": [
-      "(-> x (f a) (g b))",
-      "(-> (seq :c4 :e4) (fast 2))"
+      "(-> 60 (+ 7) (- 12))",
+      "(-> {:note :c4} (assoc :amp 0.5) (get :amp))"
     ],
     "see-also": [
       "->>"
@@ -2664,7 +2664,7 @@
     "side-effects": [],
     "examples": [
       "(->> (scale :major :c4 (seq 0 2 4 5)) (synth :nylon))",
-      "(->> (chord :minor :a3 (slow 2 (seq 0 2 4))) (synth :nylon) (amp 0.7))"
+      "(->> (chord :minor :a3) (synth :nylon) (amp 0.7))"
     ],
     "see-also": [
       "western",
@@ -2697,7 +2697,7 @@
     "returns": "event-param-map",
     "side-effects": [],
     "examples": [
-      "(->> (chord :major :c4 (slow 2 (seq 0 2 4 7 4 2))) (synth :harp))",
+      "(->> (chord :major :c4) (synth :harp))",
       "(->> (scale :major :c5 (seq 0 2 4 5)) (synth :harp) (amp 0.7))"
     ],
     "see-also": [
@@ -2914,7 +2914,7 @@
     "returns": "event-param-map",
     "side-effects": [],
     "examples": [
-      "(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11))) (synth :epiano))",
+      "(->> (chord :major7 :c4) (synth :epiano))",
       "(->> (scale :major :c4 (seq 0 2 4 5)) (synth :epiano) (amp 0.5))"
     ],
     "see-also": [
@@ -3691,7 +3691,7 @@
     "side-effects": [],
     "examples": [
       "(mix (sin freq) (tri freq))",
-      "(mix (lpf 2000 a) (hpf 500 b))"
+      "(mix (lpf 2000 (saw freq)) (hpf 500 (sin freq)))"
     ],
     "see-also": [
       "gain",
@@ -3726,7 +3726,7 @@
     "side-effects": [],
     "examples": [
       "(delay-node 0.25 (saw freq))",
-      "(mix sig (gain 0.5 (delay-node 0.5 sig)))"
+      "(mix (saw freq) (gain 0.5 (delay-node 0.5 (saw freq))))"
     ],
     "see-also": [
       "mix",
@@ -3743,7 +3743,7 @@
     "side-effects": [],
     "examples": [
       "(env-perc 0.01 0.3 (sin freq))",
-      "(env-perc attack decay (lpf 2000 (saw freq)))"
+      "(env-perc 0.005 0.2 (lpf 2000 (saw freq)))"
     ],
     "see-also": [
       "env-asr",
@@ -3762,7 +3762,7 @@
     "side-effects": [],
     "examples": [
       "(env-asr 0.1 1.0 0.5 (sin freq))",
-      "(env-asr 0.02 0.8 0.3 (lpf cutoff (saw freq)))"
+      "(env-asr 0.02 0.8 0.3 (lpf 1200 (saw freq)))"
     ],
     "see-also": [
       "env-perc",
@@ -3779,8 +3779,8 @@
     "returns": "EnvelopeDescriptor",
     "side-effects": [],
     "examples": [
-      "(env [0 1 0] [0.01 0.5] [:lin :exp])",
-      "(env [0 1 0.5 0] [0.01 0.1 0.5])"
+      "(env-gen (env [0 1 0] [0.01 0.5] [:lin :exp]) (sin freq))",
+      "(env-gen (env [0 1 0.5 0] [0.01 0.1 0.5]) (saw freq))"
     ],
     "see-also": [
       "env-gen",
@@ -3837,7 +3837,7 @@
     ],
     "examples": [
       "(out :lfo (sin 4))",
-      "(out :send (gain 0.3 sig))"
+      "(out :send (gain 0.3 (sin freq)))"
     ],
     "see-also": [
       "in",
@@ -4831,7 +4831,7 @@
     ],
     "examples": [
       "(restore! \"take A\")",
-      "(restore! 12)"
+      "(restore! 1)"
     ],
     "see-also": [
       "snapshot!",
@@ -4984,7 +4984,7 @@
     "side-effects": [],
     "examples": [
       "(if (> x 0) :bd :sd)",
-      "(if (= (mod cycle 4) 0) (fast 2 pat) pat)"
+      "(if (> n 1) (fast 2 pat) pat)"
     ],
     "see-also": [
       "let",
@@ -5131,7 +5131,7 @@
     "side-effects": [],
     "examples": [
       "(conj [1 2 3] 4)",
-      "(conj patterns new-pat)"
+      "(conj patterns (seq :hh))"
     ],
     "see-also": [
       "cons",
@@ -5216,7 +5216,7 @@
     "side-effects": [],
     "examples": [
       "(empty? [])",
-      "(empty? (filter odd? (range 4)))"
+      "(empty? (filter (fn [i] (> i 9)) (range 4)))"
     ],
     "see-also": [
       "count",
@@ -5297,7 +5297,7 @@
     "returns": "sequence",
     "side-effects": [],
     "examples": [
-      "(filter even? (range 8))",
+      "(filter (fn [i] (= 0 (mod i 2))) (range 8))",
       "(filter (fn [x] (> x 2)) [1 2 3 4])"
     ],
     "see-also": [
@@ -5353,7 +5353,7 @@
     "side-effects": [],
     "examples": [
       "(mod 7 4)",
-      "(mod cycle 3)"
+      "(mod 10 3)"
     ],
     "see-also": [
       "quot",
@@ -5385,7 +5385,7 @@
     "side-effects": [],
     "examples": [
       "(abs -5)",
-      "(abs (- x y))"
+      "(abs (- x n))"
     ],
     "see-also": [
       "mod",
@@ -5651,7 +5651,7 @@
     "side-effects": [],
     "examples": [
       "(not true)",
-      "(not (empty? xs))"
+      "(not (empty? degrees))"
     ],
     "see-also": [
       "and",
@@ -5668,7 +5668,7 @@
     "side-effects": [],
     "examples": [
       "(and (> x 0) (< x 10))",
-      "(and pat1 pat2)"
+      "(and x (seq :bd :sd))"
     ],
     "see-also": [
       "or",
@@ -5736,7 +5736,7 @@
     "side-effects": [],
     "examples": [
       "(* 2 3)",
-      "(* factor n)"
+      "(* 2 n)"
     ],
     "see-also": [
       "+",
@@ -5879,7 +5879,7 @@
     "side-effects": [],
     "examples": [
       "(get m :key)",
-      "(get m :k default)"
+      "(get m :missing 0)"
     ],
     "see-also": [
       "assoc",
@@ -5912,7 +5912,7 @@
     "side-effects": [],
     "examples": [
       "(merge {:a 1} {:b 2})",
-      "(merge defaults overrides)"
+      "(merge {:amp 0.8 :pan 0} {:pan 0.5})"
     ],
     "see-also": [
       "assoc",

@@ -25,9 +25,15 @@ function isFxEffectKeyword(state, node) {
     args[1].from === node.from;
 }
 
-function wordAt(state, pos) {
+function wordAt(state, pos, side = 0) {
   const tree = syntaxTree(state);
-  let node = tree.resolveInner(pos, 0);
+  // TEST4: resolve towards the hovered side. With side 0 a one-character name
+  // (+ - * / < > = ~) is never entered: the pointer always sits on one of its
+  // two boundaries, so hovering it showed nothing.
+  let node = tree.resolveInner(pos, side);
+  if (side !== 0 && !["BuiltinName", "Symbol", "Keyword"].includes(node.name)) {
+    node = tree.resolveInner(pos, 0);
+  }
   while (node) {
     if (node.name === "Keyword" && isFxEffectKeyword(state, node)) {
       // `:limiter` in (fx :limiter -1) → "limiter"; :dattorro is the reverb alias
@@ -47,8 +53,8 @@ function wordAt(state, pos) {
 /**
  * CM6 hoverTooltip provider for REPuLse-Lisp built-ins.
  */
-export const lispHoverTooltip = hoverTooltip((view, pos) => {
-  const hit = wordAt(view.state, pos);
+export const lispHoverTooltip = hoverTooltip((view, pos, side) => {
+  const hit = wordAt(view.state, pos, side);
   if (!hit) return null;
 
   const doc = DOCS[hit.word];
