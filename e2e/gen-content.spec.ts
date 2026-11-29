@@ -1,4 +1,4 @@
-import { expect, type Page, test } from './helpers/coverage';
+import { expect, type Page, saveCoverage, startCoverage, test } from './helpers/coverage';
 import { routeTestSamples } from './helpers/test-samples';
 
 // Phase TEST4 A2 — every demo and every tutorial chapter loads the way a user loads
@@ -18,19 +18,33 @@ declare global {
 
 test.describe.configure({ mode: 'parallel' });
 
-const errors = new WeakMap<Page, string[]>();
+// One app page per worker, reused by its tests: (demo …) stops the previous demo's
+// tracks itself, and every test ends with (stop).
+let shared: Page;
+const errors: string[] = [];
 
-async function load(page: Page) {
-  const errs: string[] = [];
-  errors.set(page, errs);
-  page.on('pageerror', (e) => errs.push(e.message));
-  await page.addInitScript(() => {
+test.beforeAll(async ({ browser }) => {
+  shared = await browser.newPage();
+  shared.on('pageerror', (e) => errors.push(e.message));
+  await shared.addInitScript(() => {
     try { localStorage.clear(); } catch {}
   });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await routeTestSamples(page);
-  await page.goto('/');
-  await page.waitForFunction(() => !!window.__REPULSE_APP__ && !!window.__REPULSE_EDITOR__);
+  await shared.setViewportSize({ width: 1280, height: 800 });
+  await routeTestSamples(shared);
+  await startCoverage(shared);
+  await shared.goto('/');
+  await shared.waitForFunction(() => !!window.__REPULSE_APP__ && !!window.__REPULSE_EDITOR__);
+});
+
+test.afterAll(async ({}, info) => {
+  await saveCoverage(shared, `gen-content-${info.workerIndex}-${Date.now()}`);
+  await shared?.close();
+});
+
+async function load(): Promise<Page> {
+  errors.length = 0;
+  await shared.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
+  return shared;
 }
 
 /** Type a form into the real command bar and press Enter. */
@@ -61,11 +75,11 @@ async function playEditor(page: Page, what: string, opts: { tracks: boolean }) {
   const before = await totalOnsets(page);
   await expect.poll(() => totalOnsets(page), { timeout: 4000, message: `${what} schedules onsets` })
     .toBeGreaterThan(before);
-  expect(errors.get(page), `${what}: page errors`).toEqual([]);
+  expect(errors, `${what}: page errors`).toEqual([]);
 }
 
-test('the demo and tutorial lists match the content', async ({ page }) => {
-  await load(page);
+test('the demo and tutorial lists match the content', async () => {
+  const page = await load();
   const demos = await app<Record<string, { bpm: number; code: string }>>(page, 'demos');
   expect(Object.keys(demos).sort()).toEqual(DEMOS);
   for (const d of Object.values(demos)) expect(d.code).toContain(`(bpm ${d.bpm})`);
@@ -73,8 +87,8 @@ test('the demo and tutorial lists match the content', async ({ page }) => {
 });
 
 for (const name of DEMOS) {
-  test(`demo :${name} loads from the command bar and plays`, async ({ page }) => {
-    await load(page);
+  test(`demo :${name} loads from the command bar and plays`, async () => {
+    const page = await load();
     const { code } = (await app<Record<string, { code: string }>>(page, 'demos'))[name];
     await command(page, `(demo :${name})`);
     await expect.poll(() => page.evaluate(() => window.__REPULSE_EDITOR__.state.doc.toString())).toBe(code);
@@ -85,8 +99,8 @@ for (const name of DEMOS) {
 }
 
 for (let n = 1; n <= CHAPTERS; n++) {
-  test(`tutorial chapter ${n} loads from the command bar and plays`, async ({ page }) => {
-    await load(page);
+  test(`tutorial chapter ${n} loads from the command bar and plays`, async () => {
+    const page = await load();
     const code = (await app<string[]>(page, 'tutorialChapters'))[n - 1];
     await command(page, `(tutorial ${n})`);
     await expect(output(page)).toHaveText(`tutorial chapter ${n}/${CHAPTERS} — press Alt+Enter to play`);

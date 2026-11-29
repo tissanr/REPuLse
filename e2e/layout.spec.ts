@@ -182,11 +182,13 @@ for (const [name, { setup, aria }] of Object.entries(STATES)) {
     await page.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
   });
 
-  for (const [w, h] of [[1280, 800], [1024, 700]] as const) {
-    test(`geometry ${w}×${h}: ${name}`, async ({ page }) => {
+  test(`geometry at 1280×800 and 1024×700: ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await load(page);
+    await setup(page);
+    for (const [w, h] of [[1280, 800], [1024, 700]] as const) {
       await page.setViewportSize({ width: w, height: h });
-      await load(page);
-      await setup(page);
+      await page.waitForTimeout(100); // let the layout settle after the resize
       const g = await page.evaluate(() => {
         const ed = document.getElementById('editor-container')!.getBoundingClientRect();
         const sh = document.getElementById('status-head');
@@ -199,10 +201,10 @@ for (const [name, { setup, aria }] of Object.entries(STATES)) {
             && getComputedStyle(sh!).visibility !== 'hidden',
         };
       });
-      expect(g.editor, 'editor width').toBeGreaterThanOrEqual(500);
-      expect(g.scrollWidth, 'no horizontal overflow').toBeLessThanOrEqual(g.innerWidth);
-      expect(g.statusHead, 'status head visible').toBe(true);
-      await page.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
-    });
-  }
+      expect(g.editor, `editor width at ${w}×${h}`).toBeGreaterThanOrEqual(500);
+      expect(g.scrollWidth, `no horizontal overflow at ${w}×${h}`).toBeLessThanOrEqual(g.innerWidth);
+      expect(g.statusHead, `status head visible at ${w}×${h}`).toBe(true);
+    }
+    await page.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
+  });
 }

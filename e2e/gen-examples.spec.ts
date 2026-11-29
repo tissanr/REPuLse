@@ -41,7 +41,7 @@ const PRELUDE =
   '(def a :bd) (def b :sd) (def patterns [(seq :bd) (seq :hh :hh)]) (def degrees [0 2 4])\n';
 
 /** Tracks and a short song for examples that act on them (mute!, export, play-from …). */
-const CONTEXT_TRACKS = `(bpm 240)
+const CONTEXT_TRACKS = `(bpm 480)
 (track :kick (seq :bd :_ :bd :_))
 (track :snare (seq :_ :sd))
 (track :hats (seq :hh :hh :hh :hh))
@@ -191,9 +191,9 @@ async function output() {
   });
 }
 
-/** Wait (up to 3 s) until the output no longer reports work in progress ("loading …").
+/** Wait (up to 1 s) until the output no longer reports work in progress ("loading …").
  *  Some outputs stay in progress by design: "tap again…", a sample source that loads. */
-async function settledOutput(timeout = 3_000) {
+async function settledOutput(timeout = 1_000) {
   const t0 = Date.now();
   await app.waitForTimeout(120);
   for (;;) {
