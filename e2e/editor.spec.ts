@@ -279,7 +279,6 @@ test.describe('E8: hover shows the builtin_meta.edn signature for every document
       await page.setViewportSize({ width: 1280, height: 1400 });
       const { text, at } = grid(names);
       await setText(page, text, text.length);
-      const sig = page.locator('.cm-tooltip-hover .repulse-hover-sig');
       // the middle of each token: on a one-character name its left edge is the
       // boundary to "(" and resolves to the list, not the name. The text does not
       // move, so all positions are read in one round trip.
@@ -291,16 +290,23 @@ test.describe('E8: hover shows the builtin_meta.edn signature for every document
           return { x: (a.left + b.right) / 2, y: (a.top + a.bottom) / 2 };
         });
       }, names.map((n) => [at[n], n.length] as [number, number]));
+      // CodeMirror shows a hover tooltip after the pointer rests for its hover delay
+      // (300 ms). A fake clock skips that wait: 436 real waits would add minutes.
+      await page.clock.install();
+      const readSig = () => page.evaluate(
+        () => document.querySelector('.cm-tooltip-hover .repulse-hover-sig')?.textContent ?? null);
       for (let i = 0; i < names.length; i++) {
         const n = names[i];
         await page.mouse.move(0, 0);
+        await page.clock.runFor(400); // the previous tooltip closes
         await page.mouse.move(coords[i].x, coords[i].y, { steps: 2 });
-        // poll every frame: the tooltip appears after CodeMirror's hover delay
-        const shown = await page.waitForFunction(
-          (want) => document.querySelector('.cm-tooltip-hover .repulse-hover-sig')?.textContent === want,
-          META[n].signature, { polling: 'raf', timeout: 3000 },
-        ).then(() => true, () => false);
-        if (!shown) await expect(sig, `hover over ${n}`).toHaveText(META[n].signature);
+        await page.clock.runFor(400); // the hover delay passes, the tooltip renders
+        let got = await readSig();
+        for (let k = 0; got !== META[n].signature && k < 5; k++) {
+          await page.clock.runFor(200);
+          got = await readSig();
+        }
+        expect(got, `hover over ${n}`).toBe(META[n].signature);
       }
     });
   }
