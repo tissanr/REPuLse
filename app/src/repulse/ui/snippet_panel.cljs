@@ -179,17 +179,26 @@
          "</div>"
          "<div class=\"snippet-meta-row\">"
          (render-stars id my-rating can-star avg-rating star-count)
-         "<button class=\"snippet-report-btn\" data-id=\"" safe-id "\""
-         (when-not can-star " disabled title=\"Log in or use a community snippet to report\"")
-         ">&#9872; report</button>"
-         (when can-delete
-           (str "<button class=\"snippet-delete-btn\" data-id=\"" safe-id "\""
-                " title=\"Delete your snippet\">delete</button>"))
          "</div>"
+         ;; Footer: code toggle on the left, quiet moderation actions on the
+         ;; right of the same line (issue #73 — they used to share the star row
+         ;; and wrapped into the neighbouring card).
+         "<div class=\"snippet-card-footer\">"
          "<details class=\"snippet-code-details\">"
          "<summary class=\"snippet-code-summary\">{ } code</summary>"
          "<pre class=\"snippet-code-block\">" (escape-html code) "</pre>"
          "</details>"
+         "<div class=\"snippet-mod-actions\">"
+         "<button class=\"snippet-report-btn\" data-id=\"" safe-id "\""
+         (if can-star
+           " title=\"Report this snippet\""
+           " disabled title=\"Log in or use a community snippet to report\"")
+         ">&#9872; report</button>"
+         (when can-delete
+           (str "<button class=\"snippet-delete-btn\" data-id=\"" safe-id "\""
+                " title=\"Delete your snippet\">&#10005; delete</button>"))
+         "</div>"
+         "</div>"
          "</div>")))
 
 (defn- render-cards!
