@@ -107,11 +107,14 @@
                       :pending       (.-pending d)
                       :queueCapDrops (.-queueCapDrops d)
                       :voiceCapDrops (.-voiceCapDrops d)
-                      :nonfiniteKills (.-nonfiniteKills d)})))))
+                      :nonfiniteKills (.-nonfiniteKills d)
+                      :voicesStolen  (.-voicesStolen d)})))))
 
 (defn engine-stats
   "Promise of the live WASM engine's counters as a JS object
-   {voices pending queueCapDrops voiceCapDrops nonfiniteKills}; resolves nil
+   {voices pending queueCapDrops voiceCapDrops nonfiniteKills voicesStolen}
+   (QA6: voices = sounding voices without the stolen ones fading out;
+   voiceCapDrops = new voices dropped because all fade slots were busy); resolves nil
    while the worklet is not ready (or after 2 s without an answer)."
   []
   (js/Promise.

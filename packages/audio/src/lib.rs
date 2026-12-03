@@ -10,6 +10,22 @@ extern "C" {
     fn warn(s: &str);
 }
 
+// ── Denormal flushing (Phase QA6) ──────────────────────────────────────────
+// WebAssembly has no flush-to-zero mode: subnormal floats take the slow path
+// on x86. Filter state, delay lines and decaying gains flush values below
+// this floor (−400 dBFS, far above f32::MIN_POSITIVE ≈ 1.18e-38) to 0.
+
+const DENORMAL_FLOOR: f32 = 1e-20;
+
+#[inline]
+fn flush_denormal(x: f32) -> f32 {
+    if x.abs() < DENORMAL_FLOOR {
+        0.0
+    } else {
+        x
+    }
+}
+
 // ── Biquad filter (Direct Form I) ──────────────────────────────────────────
 
 #[derive(Clone, Copy)]
@@ -132,9 +148,11 @@ impl Biquad {
     }
 
     fn tick(&mut self, x: f32) -> f32 {
-        let y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2
-            - self.a1 * self.y1
-            - self.a2 * self.y2;
+        let y = flush_denormal(
+            self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2
+                - self.a1 * self.y1
+                - self.a2 * self.y2,
+        );
         self.x2 = self.x1;
         self.x1 = x;
         self.y2 = self.y1;
@@ -652,7 +670,7 @@ impl OscVoice {
                 self.in_attack = false;
             }
         } else {
-            self.gain *= self.gain_decay;
+            self.gain = flush_denormal(self.gain * self.gain_decay);
         }
         if self.glide_left > 0 {
             self.freq *= self.glide_mul;
@@ -821,7 +839,7 @@ impl NoiseVoice {
             }
         };
         let out = s * self.gain;
-        self.gain *= self.gain_decay;
+        self.gain = flush_denormal(self.gain * self.gain_decay);
         out
     }
 }
@@ -1130,10 +1148,10 @@ impl DrumVoice {
                 let s = (self.phase[0] * TAU).sin() as f32;
                 self.phase[0] = frac(self.phase[0] + f / srd);
                 let mut out = s * self.body_gain;
-                self.body_gain *= self.body_decay;
+                self.body_gain = flush_denormal(self.body_gain * self.body_decay);
                 if self.click_gain > 1e-6 {
                     out += lcg_next(&mut self.noise_state) * self.click_gain;
-                    self.click_gain *= self.click_decay;
+                    self.click_gain = flush_denormal(self.click_gain * self.click_decay);
                 }
                 out
             }
@@ -1146,13 +1164,13 @@ impl DrumVoice {
                     self.phase[i] = frac(self.phase[i] + self.freq[i] * k / srd);
                 }
                 let body = 0.5 * body as f32 * self.body_gain;
-                self.body_gain *= self.body_decay;
+                self.body_gain = flush_denormal(self.body_gain * self.body_decay);
                 let w = lcg_next(&mut self.noise_state);
                 let noise = match self.f1.as_mut() {
                     Some(f) => f.tick(w),
                     None => w,
                 } * self.noise_gain;
-                self.noise_gain *= self.noise_decay;
+                self.noise_gain = flush_denormal(self.noise_gain * self.noise_decay);
                 body * self.body_mix + noise * self.noise_mix
             }
             DrumModel::Metal => {
@@ -1208,7 +1226,7 @@ impl DrumVoice {
                 self.in_attack = false;
             }
         } else {
-            self.body_gain *= self.body_decay;
+            self.body_gain = flush_denormal(self.body_gain * self.body_decay);
         }
     }
 
@@ -1345,7 +1363,7 @@ impl Voice {
                 *phase += *freq / sr as f64;
                 wrap_cycle(phase);
                 let out = s * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 out
             }
             Voice::Snare {
@@ -1358,11 +1376,11 @@ impl Voice {
                 tone_gain_decay,
             } => {
                 let body = bpf.tick(lcg_next(noise_state)) * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 let crack = (*phase * TAU).sin() as f32 * *tone_gain * 0.35;
                 *phase += 180.0 / sr as f64;
                 wrap_cycle(phase);
-                *tone_gain *= *tone_gain_decay;
+                *tone_gain = flush_denormal(*tone_gain * *tone_gain_decay);
                 body + crack
             }
             Voice::Hihat {
@@ -1372,7 +1390,7 @@ impl Voice {
                 gain_decay,
             } => {
                 let out = hpf.tick(lcg_next(noise_state)) * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 out
             }
             Voice::Tone {
@@ -1391,7 +1409,7 @@ impl Voice {
                         *in_attack = false;
                     }
                 } else {
-                    *gain *= *gain_decay;
+                    *gain = flush_denormal(*gain * *gain_decay);
                 }
                 let s = (*phase * TAU).sin() as f32;
                 *phase += *freq * pitch / sr as f64;
@@ -1468,10 +1486,10 @@ impl Voice {
                     ((read_pos as isize + vib_offset).rem_euclid(*buf_len as isize)) as usize;
                 let x = buf[vib_pos];
                 let y = *brightness * x + (1.0 - *brightness) * *lp_prev;
-                let y_fb = y * *feedback;
+                let y_fb = flush_denormal(y * *feedback);
                 buf[*write_pos] = y_fb;
                 *write_pos = (*write_pos + 1) % *buf_len;
-                *lp_prev = y;
+                *lp_prev = flush_denormal(y);
                 *vib_phase += 2.0 * std::f32::consts::PI * *vib_rate / sr;
                 if *vib_phase >= std::f32::consts::TAU {
                     *vib_phase -= std::f32::consts::TAU;
@@ -1518,6 +1536,44 @@ impl Voice {
                 *gain < 1e-5
             }
             Voice::KarplusStrong { gain, .. } => *gain < 1e-4,
+        }
+    }
+
+    /// Phase QA6: past the envelope peak, only falling (these voices have no
+    /// note-off). Kick, Snare, Hihat, Noise and KarplusStrong start at peak.
+    fn is_released(&self) -> bool {
+        match self {
+            Voice::Tone { in_attack, .. } => !*in_attack,
+            Voice::Osc(o) => !o.in_attack,
+            Voice::Drum(d) => !d.in_attack && d.burst_left == 0,
+            Voice::FM {
+                env_phase,
+                attack_time,
+                ..
+            } => *env_phase >= *attack_time,
+            Voice::Kick { .. }
+            | Voice::Snare { .. }
+            | Voice::Hihat { .. }
+            | Voice::Noise(_)
+            | Voice::KarplusStrong { .. } => true,
+        }
+    }
+
+    /// Phase QA6: current envelope level (not the post-insert output), the
+    /// "quietest" measure of the steal order.
+    fn level(&self) -> f32 {
+        match self {
+            Voice::Tone { gain, .. }
+            | Voice::Kick { gain, .. }
+            | Voice::Hihat { gain, .. }
+            | Voice::FM { gain, .. }
+            | Voice::KarplusStrong { gain, .. } => *gain,
+            Voice::Osc(o) => o.gain,
+            Voice::Noise(n) => n.gain,
+            Voice::Snare {
+                gain, tone_gain, ..
+            } => gain.max(*tone_gain),
+            Voice::Drum(d) => d.body_gain.max(d.noise_gain).max(d.click_gain),
         }
     }
 }
@@ -2008,6 +2064,11 @@ struct ActiveVoice {
     dead: bool,
     /// Phase VIZ1: per-track meter slot 0..N_METERS, or -1 (not metered).
     meter: i8,
+    /// Phase QA6: stolen at the voice cap; fades out over `steal_fade_len`
+    /// samples, then is removed at the end of the block.
+    stolen: bool,
+    /// Phase QA6: fade samples left while `stolen`.
+    fade_left: u32,
 }
 
 // ── Per-track meters (Phase VIZ1) ─────────────────────────────────────────
@@ -2121,9 +2182,43 @@ struct Scheduled {
     voice: ActiveVoice,
 }
 
-/// Voices sounding at once. A due event while the engine is full is dropped
-/// (no voice stealing) and counted in `voice_cap_drops`.
+/// Voices sounding at once, not counting stolen voices that fade out. A due
+/// event while 256 voices sound steals one (Phase QA6), see `admit`.
 const MAX_VOICES: usize = 256;
+/// Stolen voices fading out at once; extra slots reserved in `voices`.
+const MAX_FADING: usize = 64;
+const VOICE_SLOTS: usize = MAX_VOICES + MAX_FADING;
+const STEAL_FADE_SECS: f32 = 0.005;
+
+/// Phase QA6: length of the steal fade in samples (220 at 44.1 kHz).
+fn steal_fade_len(sr: f32) -> u32 {
+    ((sr * STEAL_FADE_SECS).round() as u32).max(1)
+}
+
+/// Phase QA6 steal order: a dead voice, else the oldest released voice, else
+/// the quietest (envelope level); ties go to the oldest (lowest index).
+/// Voices already stolen are never picked. One scan, no allocation.
+fn pick_victim(voices: &[ActiveVoice]) -> Option<usize> {
+    let mut released: Option<usize> = None;
+    let mut quietest: Option<(usize, f32)> = None;
+    for (i, av) in voices.iter().enumerate() {
+        if av.stolen {
+            continue;
+        }
+        if av.dead {
+            return Some(i);
+        }
+        if released.is_none() && av.voice.is_released() {
+            released = Some(i);
+        }
+        let lv = av.voice.level();
+        match quietest {
+            Some((_, q)) if lv >= q => {}
+            _ => quietest = Some((i, lv)),
+        }
+    }
+    released.or(quietest.map(|(i, _)| i))
+}
 /// Events waiting for their onset. A trigger while the queue is full is
 /// dropped and counted in `queue_cap_drops`.
 const MAX_PENDING: usize = 8192;
@@ -2242,7 +2337,8 @@ fn params_v3(params: &[f32]) -> EventParams {
 #[wasm_bindgen]
 pub struct AudioEngine {
     sample_rate: f32,
-    /// Sounding voices, capacity MAX_VOICES (never grows in `render`).
+    /// Sounding voices plus stolen voices fading out, capacity VOICE_SLOTS
+    /// (never grows in `render`).
     voices: Vec<ActiveVoice>,
     /// Phase QA2: voices built at trigger time, sorted by ascending onset
     /// time; equal times keep trigger order. The scheduler triggers in time
@@ -2262,6 +2358,10 @@ pub struct AudioEngine {
     queue_cap_drops: u32,
     voice_cap_drops: u32,
     nonfinite_kills: u32,
+    /// Phase QA6: voices stolen at the voice cap (saturating).
+    voices_stolen: u32,
+    /// Phase QA6: steal fade length in samples, `steal_fade_len(sr)`.
+    steal_fade_len: u32,
     /// Phase VIZ1: meter slot for the next scheduled event (-1 = none);
     /// set by `meter_next`, consumed by the next trigger call.
     next_meter: i8,
@@ -2445,9 +2545,16 @@ impl AudioEngine {
         self.queue_cap_drops
     }
 
-    /// Due events dropped because MAX_VOICES voices were already sounding.
+    /// Due events dropped at the voice cap because all MAX_FADING fade slots
+    /// were busy (Phase QA6; normally 0, the cap steals a voice instead).
     pub fn voice_cap_drops(&self) -> u32 {
         self.voice_cap_drops
+    }
+
+    /// Phase QA6: voices stolen (faded out over 5 ms) to admit a new voice
+    /// while MAX_VOICES were sounding.
+    pub fn voices_stolen(&self) -> u32 {
+        self.voices_stolen
     }
 
     /// Voices removed because they produced a non-finite sample.
@@ -2455,10 +2562,11 @@ impl AudioEngine {
         self.nonfinite_kills
     }
 
-    /// Phase TEST2: voices currently sounding (≤ MAX_VOICES). Read-only;
-    /// the render path does not touch it.
+    /// Phase TEST2: voices currently sounding (≤ MAX_VOICES); since QA6
+    /// stolen voices that fade out are not counted. Read-only; the render
+    /// path does not touch it.
     pub fn active_voice_count(&self) -> u32 {
-        self.voices.len() as u32
+        self.voices.iter().filter(|v| !v.stolen).count() as u32
     }
 
     /// Phase TEST2: triggered voices waiting for their start time
@@ -2473,7 +2581,7 @@ impl AudioEngine {
     fn with_sample_rate(sample_rate: f32) -> AudioEngine {
         AudioEngine {
             sample_rate,
-            voices: Vec::with_capacity(MAX_VOICES),
+            voices: Vec::with_capacity(VOICE_SLOTS),
             pending: VecDeque::with_capacity(PENDING_RESERVE),
             noise_seed: 0xDEAD_BEEF,
             amp_transition: None,
@@ -2484,6 +2592,8 @@ impl AudioEngine {
             queue_cap_drops: 0,
             voice_cap_drops: 0,
             nonfinite_kills: 0,
+            voices_stolen: 0,
+            steal_fade_len: steal_fade_len(sample_rate),
             next_meter: -1,
             meter_rings: vec![0.0; N_METERS * METER_LEN],
             meter_pos: 0,
@@ -2583,7 +2693,7 @@ impl AudioEngine {
     ///
     /// Phase QA2: no heap allocation. Voices were built at trigger time;
     /// due ones are popped off the sorted queue into `voices` (capacity
-    /// MAX_VOICES). Removing finished voices frees their buffers here.
+    /// VOICE_SLOTS). Removing finished voices frees their buffers here.
     fn render(&mut self, n: usize, current_time: f64, out: &mut [f32], sends: bool) {
         let sr = self.sample_rate;
         let block_end = current_time + n as f64 / sr as f64;
@@ -2591,6 +2701,7 @@ impl AudioEngine {
 
         let stride = n * 2;
         let decay = self.meter_decay;
+        let fade_len = self.steal_fade_len;
         for i in 0..n {
             // VIZ1: this sample's mono dry sum per meter slot.
             let mut macc = [0.0f32; N_METERS];
@@ -2645,6 +2756,14 @@ impl AudioEngine {
                     kills = kills.saturating_add(1);
                     continue;
                 }
+                // QA6: a stolen voice fades out linearly over fade_len samples.
+                let (sa, sb) = if av.stolen {
+                    let g = av.fade_left as f32 / fade_len as f32;
+                    av.fade_left = av.fade_left.saturating_sub(1);
+                    (sa * g, sb * g)
+                } else {
+                    (sa, sb)
+                };
                 let angle = (av.pan + 1.0) / 2.0 * std::f32::consts::FRAC_PI_2;
                 let (vl, vr) = (sa * angle.cos(), sb * angle.sin());
                 l += vl;
@@ -2690,21 +2809,37 @@ impl AudioEngine {
             for (s, &v) in macc.iter().enumerate() {
                 let v = if v.is_finite() { v } else { 0.0 };
                 self.meter_rings[s * METER_LEN + pos] = v;
-                let p = self.meter_peaks[s] * decay;
+                let p = flush_denormal(self.meter_peaks[s] * decay);
                 self.meter_peaks[s] = if v.abs() > p { v.abs() } else { p };
             }
             self.meter_pos = (pos + 1) % METER_LEN;
         }
-        self.voices.retain(|av| !av.dead && !av.voice.is_silent());
+        self.voices
+            .retain(|av| !(av.dead || av.voice.is_silent() || (av.stolen && av.fade_left == 0)));
         self.nonfinite_kills = self.nonfinite_kills.saturating_add(kills);
     }
 
-    /// Move a due voice into `voices` (applying its hat choke), or drop it
-    /// when MAX_VOICES are sounding. Never grows `voices`.
+    /// Move a due voice into `voices` (applying its hat choke). When
+    /// MAX_VOICES non-stolen voices sound, steal one first (Phase QA6,
+    /// `pick_victim`); the victim fades out in one of the MAX_FADING extra
+    /// slots. Only when every fade slot is busy is the new voice dropped.
+    /// Never grows `voices` (capacity VOICE_SLOTS).
     fn admit(&mut self, voice: ActiveVoice) {
-        if self.voices.len() >= MAX_VOICES {
-            bump(&mut self.voice_cap_drops);
-            return;
+        let fading = self.voices.iter().filter(|v| v.stolen).count();
+        if self.voices.len() - fading >= MAX_VOICES {
+            let victim = if fading < MAX_FADING {
+                pick_victim(&self.voices)
+            } else {
+                None
+            };
+            let Some(i) = victim else {
+                bump(&mut self.voice_cap_drops);
+                return;
+            };
+            let av = &mut self.voices[i];
+            av.stolen = true;
+            av.fade_left = self.steal_fade_len;
+            bump(&mut self.voices_stolen);
         }
         if let Voice::Drum(d) = &voice.voice {
             if d.choke != 0 {
@@ -2996,6 +3131,8 @@ impl AudioEngine {
             mods,
             dead: false,
             meter: -1,
+            stolen: false,
+            fade_left: 0,
         })
     }
 }
@@ -4593,7 +4730,8 @@ mod syn6_tests {
         let mut out = Vec::with_capacity(16384);
         for _ in 0..8192 {
             let s = hpf.tick(lcg_next(&mut state)) * gain;
-            gain *= decay;
+            // QA6: the engine flushes decaying gains below 1e-20 to 0.
+            gain = flush_denormal(gain * decay);
             out.push((0.0 + s * angle.cos()).clamp(-1.0, 1.0));
             out.push((0.0 + s * angle.sin()).clamp(-1.0, 1.0));
         }
@@ -5017,6 +5155,8 @@ mod syn6_tests {
 mod alloc_count;
 #[cfg(test)]
 mod qa2_tests;
+#[cfg(test)]
+mod qa6_tests;
 #[cfg(test)]
 mod test2_tests;
 #[cfg(test)]
