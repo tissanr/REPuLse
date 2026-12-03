@@ -116,13 +116,16 @@ npm run test` on the unchanged branch (841 tests, 6,541 assertions, 0 failures o
 ### 1. Toolchain pins
 
 - `.nvmrc`: `24`. `package.json`: `"engines": {"node": "24.x"}`.
-- `rust-toolchain.toml`: `channel = "1.100.1"` (targets/components unchanged, plus
-  `llvm-tools-preview` for coverage).
-- `dtolnay/rust-toolchain` steps read the toolchain file (no `@stable`).
+- `rust-toolchain.toml`: `channel = "1.100.1"` (targets/components unchanged). The
+  coverage job adds `llvm-tools-preview` itself, so local installs stay lean.
+- CI installs Rust with `rustup toolchain install`, which reads the toolchain file (no
+  `dtolnay/rust-toolchain@stable`).
 
 ### 2. Composite action `.github/actions/setup/action.yml`
 
-Inputs (all default `false`): `java`, `rust`, `wasm-pack`, `npm-ci` (default `true`).
+Inputs: `node` and `npm-ci` (default `true`), `java`, `rust`, `wasm-pack` (default
+`false`), `cargo-cache-key`. The wasm-pack download lives in `scripts/install-wasm-pack.sh`
+(version + SHA-256 in one place), shared with `scripts/vercel-build.sh`.
 Steps: `actions/setup-node` with `node-version-file: .nvmrc` and npm cache; Temurin 21 +
 `~/.m2` cache keyed on `shadow-cljs.edn` (when `java`); Rust from `rust-toolchain.toml` +
 Cargo cache keyed on `Cargo.lock` and the toolchain file (when `rust`); wasm-pack release
@@ -132,8 +135,9 @@ tarball into `~/.local/bin` with SHA-256 check (when `wasm-pack`); `npm ci`.
 
 - `ci.yml`, `lint.yml`: `on.push.branches: [main, dev]`; `concurrency` (D6); every job
   uses the composite action; job names unchanged (D2).
-- `Test (cljs.test)`: `npx shadow-cljs compile test && npx c8 --reporter=text-summary
-  node out/test.js`, summary appended to `$GITHUB_STEP_SUMMARY`.
+- `Test (cljs.test)`: `npm run test:coverage` (`shadow-cljs compile test` + `c8 node
+  out/test.js`); `.c8rc.json` limits the report to `repulse.*` namespaces without tests;
+  summary and per-file table appended to `$GITHUB_STEP_SUMMARY`.
 - `Rust audio tests`: `taiki-e/install-action` for `cargo-llvm-cov`, then
   `cargo llvm-cov --manifest-path packages/audio/Cargo.toml --summary-only` → step summary.
 - `Rust lint (clippy + fmt)`: drop `cargo test`.
@@ -158,7 +162,8 @@ packages/audio/src/
   sends.rs          meter/bus constants, Sends
   events.rs         EventParams, Scheduled, caps, parse_freq, params_v3, CurveType, Transition
   engine.rs         AudioEngine (both impl blocks, #[wasm_bindgen]), OUT_BOUND, clamp_out
-  tests/            transition.rs, engine.rs, tl7a_insert.rs, sends.rs, tl7c.rs, syn6.rs
+  tests/            transition.rs, engine.rs, tl7a_insert.rs, sends.rs, tl7c.rs, syn6.rs,
+                    declared in lib.rs with #[path] so module names stay *_tests
                     (+ existing alloc_count.rs, qa2_tests.rs, viz1_tests.rs stay where they are)
 ```
 
@@ -177,14 +182,14 @@ packages/core/src/repulse/core/
   signals.cljs     Phase I combinators, TL2 RNG (*rand-seed*), signals, shaping (503–727)
   structure.cljs   TL3: euclid, boolean structure, repetition, windows, rotation, chunks,
                    meters (728–1078)
-  zoom.cljs        TL3b (1079–1350)
+  windowing.cljs   TL3b (1079–1350); not `zoom`, which would clash with the var core/zoom
   random.cljs      TL4 + TL4b (1351–1663)
   layering.cljs    TL5 (1664–1819)
 packages/core/src/repulse/core.cljs   facade: ns docstring + (def x sub/x) for all 200 public vars
 ```
 
-Each sub-namespace requires only lower ones (base ← signals ← structure ← zoom ← random ←
-layering, skipping links they don't need). `:refer-clojure :exclude` moves with the
+Each sub-namespace requires only lower ones (base ← signals ← structure ← windowing ←
+random ← layering, skipping links they don't need). `:refer-clojure :exclude` moves with the
 names. `core/specs.cljs` stays. `core_test.cljs` is unchanged and still tests through
 `repulse.core`. A check script (`scripts/check-facade.mjs`, used once in step 9, not
 committed) confirms that every public name of the old `repulse.core` exists in the new one.
@@ -193,39 +198,51 @@ committed) confirms that every public name of the old `repulse.core` exists in t
 
 ```
 app/src/repulse/audio/
-  graph.cljs       context, master chain, worklet/recorder init, track nodes, meter slots,
-                   offline graphs, output routing                         (1–294)
-  js_voices.cljs   JS fallback voices (295–603)
-  js_inserts.cljs  JS-path per-event inserts, disconnect sweep (657–827)
-  play.cljs        worklet dispatch, event-output, play-event, offline worklet (604–656, 828–1174)
-  capture.cljs     song mode + real-time capture (1483–1665)
-  meters.cljs      heard clock + per-track meters (1885–1967)
-  tempo.cljs       tap tempo, MIDI clock sync (1968–2035)
-app/src/repulse/audio.cljs   scheduler state, tweens, query errors, bpm, visual sync,
-                   schedule-cycle!, tick!, transport + facade re-exports
+  graph.cljs        graph state atoms, master chain, track nodes, meter slots, offline
+                    graphs, output routing                        (16–92, 199–294)
+  js_voices.cljs    JS fallback voices (295–603)
+  js_inserts.cljs   JS-path per-event inserts, disconnect sweep (657–827)
+  play.cljs         worklet dispatch, event-output, play-event, offline worklet
+                    (604–656, 828–1174)
+  scheduler.cljs    scheduler state, tweens, query errors, bpm, visual sync,
+                    schedule-cycle!, playing?, audible-cycle (1175–1482, 1873–1884)
+  meters.cljs       heard clock + per-track meters (1885–1967)
+  tempo_sync.cljs   tap tempo, MIDI clock sync (1968–2035); not `tempo`, the alias of
+                    repulse.tempo
+app/src/repulse/audio.cljs   re-exports + AudioContext creation (worklet/recorder init),
+                    song mode + capture, transport (93–198, 1483–1872)
 ```
+
+Layering was checked with a def-level dependency scan: no sub-namespace uses anything
+above it. Song mode/capture and the transport call each other (`tick!` → `stop!`,
+`finish-capture!` → `stop!`), and the recorder message handler is capture code, so
+context creation, capture and transport stay together in `repulse.audio`. The former
+`(declare on-meter-buffer!)` is replaced by a private alias of `meters/on-meter-buffer!`.
 
 Shared atoms (`ctx`, `scheduler-state`, `track-nodes`, `master-gain`, …) are defined
 once in the lowest namespace that needs them and re-exported, so `reset!` on
-`audio/scheduler-state` in tests still hits the same atom. If TEST2 has landed, its
-`engine-stats` goes to `graph.cljs` and `capture-live!` to `capture.cljs`.
+`audio/scheduler-state` in tests still hits the same atom. If TEST2 lands after QA7, its
+`engine-stats` belongs in `graph.cljs` and `capture-live!` next to the capture code in
+`repulse.audio` (TEST2 had not landed when QA7 was implemented).
 
 ### 7. Assistant Markdown renderer
 
-Move `inline-md` and `render-md-block` (and their helpers) to
-`app/src/repulse/ui/markdown.cljs` (public, pure); `assistant_panel.cljs` requires it.
-New `app/src/repulse/ui/markdown_test.cljs`, registered in `test_runner.cljs`: headings,
-both list kinds, inline code immune to bold/italic, paragraphs, and HTML escaping of
-`<script>` input.
+Move `inline-md` and `render-md-block` to `app/src/repulse/ui/markdown.cljs` (public,
+pure); `assistant_panel.cljs` requires it. New `app/src/repulse/ui/markdown_test.cljs`,
+registered in `test_runner.cljs`: headings, both list kinds, list continuation, inline
+code, paragraphs, and HTML escaping of `<script>` input. Known issue found while writing
+the tests (left unchanged, it is not a move): contrary to its docstring, `**x**` inside
+backticks still becomes `<strong>`.
 
 ### 8. Long functions
 
 - `eval-form` (`packages/lisp/src/repulse/lisp/eval.cljs`): each special-form branch
   becomes a private `eval-<form>` function; `eval-form` keeps the dispatch `cond` and the
   same branch order.
-- `evaluate-staged*` (`eval_orchestrator.cljs`): split into named private steps (parse +
-  eval, error report, track reconciliation, warnings, playback start), called in the same
-  order with the same arguments.
+- `evaluate-staged*` (`eval_orchestrator.cljs`): split into `reset-eval-state!`,
+  `run-code`, `result-value`, `probe-new-tracks`, `report-probe-error!`,
+  `commit-success!`, `show-result!`, `hot-swap-underscore!`, `reconcile-declared!` and
+  `report-track-warnings!`, called in the same order with the same arguments.
 
 ### 9. Docs
 
@@ -250,10 +267,10 @@ both list kinds, inline code immune to bold/italic, paragraphs, and HTML escapin
 
 | Area | Files |
 |---|---|
-| CI | `.github/actions/setup/action.yml` (new), `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, `scripts/vercel-build.sh` |
-| Toolchain | `.nvmrc` (new), `package.json`, `package-lock.json`, `rust-toolchain.toml` |
+| CI | `.github/actions/setup/action.yml` (new), `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, `.github/dependabot.yml`, `scripts/install-wasm-pack.sh` (new), `scripts/vercel-build.sh` |
+| Toolchain | `.nvmrc` (new), `.c8rc.json` (new), `.gitignore`, `package.json`, `package-lock.json`, `rust-toolchain.toml` |
 | Rust | `packages/audio/src/lib.rs` → `util.rs`, `dsp/`, `voices/`, `inserts.rs`, `sends.rs`, `events.rs`, `engine.rs`, `tests/` |
-| Core | `packages/core/src/repulse/core.cljs`, `packages/core/src/repulse/core/{base,signals,structure,zoom,random,layering}.cljs` |
+| Core | `packages/core/src/repulse/core.cljs`, `packages/core/src/repulse/core/{base,signals,structure,windowing,random,layering}.cljs` |
 | App | `app/src/repulse/audio.cljs`, `app/src/repulse/audio/*.cljs`, `app/src/repulse/ui/{assistant_panel,markdown,markdown_test}.cljs`, `app/src/repulse/eval_orchestrator.cljs`, `packages/lisp/src/repulse/lisp/eval.cljs`, `packages/core/src/repulse/test_runner.cljs`, `app/src/repulse/voices_test.cljs` + path comments |
 | Docs | `ROADMAP.md`, `docs/ROADMAP-ARCHIVE.md` (new), `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `.claude/commands/*.md`, `docs/{ARCHITECTURE,CONTRIBUTING,SYNTHESIS-COVERAGE}.md` |
 
