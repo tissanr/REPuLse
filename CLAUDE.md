@@ -209,8 +209,8 @@ unit of work per run:
    **🧑** phases are never picked. Stories are closed when their phase lands on `dev`.
 
 **Source of truth:** the *Implementation order* table in `ROADMAP.md` holds every phase
-and its status; `ROADMAP.md` keeps the sections of planned and deferred phases,
-`docs/ROADMAP-ARCHIVE.md` those of delivered ones; `PROMPTS/PHASE-*.md` holds each spec.
+and its status; `ROADMAP.md` keeps the sections of planned phases,
+`docs/ROADMAP-ARCHIVE.md` those of delivered (✅) and deferred (⏸) ones; `PROMPTS/PHASE-*.md` holds each spec.
 There is no other status table to update.
 
 ### Rule 1 — Creating a phase

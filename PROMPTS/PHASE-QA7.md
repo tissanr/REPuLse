@@ -246,7 +246,7 @@ backticks still becomes `<strong>`.
 
 ### 9. Docs
 
-- `docs/ROADMAP-ARCHIVE.md` (D8), `ROADMAP.md` < 600 lines.
+- `docs/ROADMAP-ARCHIVE.md` (D8), `ROADMAP.md` < 700 lines.
 - `AGENTS.md`, `GEMINI.md`: one line each pointing to `CLAUDE.md`.
 - `CLAUDE.md`: fix stale paths (`lib.rs` → module paths), mention `.nvmrc`/Node 24, move
   nothing else out.
@@ -286,8 +286,10 @@ backticks still becomes `<strong>`.
       renders (QA2) are identical, WASM JS bindings are byte-identical.
 - [ ] Markdown renderer has its own namespace and tests; `eval-form` and
       `evaluate-staged*` are split into named steps.
-- [ ] `ROADMAP.md` is under 600 lines, and `/auto-phase --dry-run` still selects the
-      correct next phase.
+- [ ] `ROADMAP.md` is under 700 lines (owner decision 2026-12-03: archive delivered,
+      deferred and split sections verbatim and leave planned sections unreworded; that
+      leaves ~670 lines, not the outline's 600), and the pipeline still selects the
+      correct next phase (table statuses match the former section headings).
 - [ ] `AGENTS.md` and `GEMINI.md` point to `CLAUDE.md`; no doc references `lib.rs` for code
       that moved.
 - [ ] `npm run test:all`, `npx shadow-cljs compile app` and clj-kondo are clean.
