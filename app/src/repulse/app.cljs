@@ -422,6 +422,15 @@
                  :tutorialChapters (fn [] (clj->js tutorial/tutorial-chapters))
                  ;; Phase TEST3 (e2e/smoke.spec.ts): is the scheduler running?
                  :playing      (fn [] (boolean (audio/playing?)))
+                 ;; Phase TEST2 (e2e/helpers/live.ts): the live WASM engine's
+                 ;; voice/drop counters, and N seconds of the live master output.
+                 :engineStats  (fn [] (audio/engine-stats))
+                 :captureLive  (fn [secs]
+                                 (-> (audio/capture-live! secs)
+                                     (.then (fn [{:keys [sample-rate left right]}]
+                                              #js {:sampleRate sample-rate
+                                                   :left  (js/Array.from left)
+                                                   :right (js/Array.from right)}))))
                  :audioBackend (fn [] (if (and @audio/worklet-ready? @audio/recorder-node)
                                         "audioworklet+wasm" "js"))
                  ;; Phase SK1 (e2e/stems-midi.spec.ts): the last song buffer's

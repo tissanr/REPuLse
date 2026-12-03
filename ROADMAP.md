@@ -16,9 +16,12 @@
   the pipeline auto-merges) are not tested after the merge. Order: **QA7** (🧑: CI on
   `dev`, Node 24, coverage, file splits), **TEST4**, **TEST2** (🤖, expanded from a stub
   to a full spec: live capture and engine counters, Web MIDI mock, network fixtures).
+- **TEST2 delivered (2026-12-03):** live-path capture and engine counters
+  (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
+  sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
 - **Next for the unattended pipeline:** TEST4 (e2e coverage expansion: generated tests
   from `builtin_meta.edn`, demos and tutorial, measured e2e coverage, fuzzing, added
-  2026-11-27), then TEST2. Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
+  2026-11-27; merged into `dev`). Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
   in table order) into `needs-review` PRs that wait for the human check; MST1 waits for
   its owner decisions. VIZ1 is implemented (2026-11-24); WS6 and QA1–QA4 are delivered.
 - **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
@@ -40,7 +43,7 @@
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
   and QA5 parts 1–3.
 - **Side track open:** DOC1, UI1, R3, PLUG1, O2, PL1; quality track QA5 (🧑), QA6 (🤖👂;
-  waits for TEST2's MIDI mock, runs before N1).
+  TEST2's MIDI mock is in place, runs before N1).
 
 The *Status* column in the [implementation order](#implementation-order) table shows
 every phase at a glance. Keep this box and that column current whenever a phase is
@@ -96,7 +99,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 0 | TEST3 | ✅ | Release-protocol automation: UI workflows & measured sound | 🤖 | full | sonnet |
 | 0 | QA7 | 📋 | CI, tooling & code structure (CI on `dev`, Node 24, coverage, file splits) | 🧑 | outline | sonnet |
 | 0 | TEST4 | 📋 | E2E coverage expansion: generated, measured, fuzzed | 🤖 | full | opus |
-| 0 | TEST2 | 📋 | Live-path test harness: AudioWorklet + WASM, Web MIDI mock, network fixtures | 🤖 | full | opus |
+| 0 | TEST2 | ✅ | Live-path test harness: AudioWorklet + WASM, Web MIDI mock, network fixtures | 🤖 | full | opus |
 | **Quality** | | | **Quality track (no milestone, from the 2026-11-20 review)** | | | |
 | 0a | QA1 | ✅ | Robust language & pattern engine | 🤖 | full | opus |
 | 0b | QA2 | ✅ | Hardened, allocation-free audio engine | 🤖 | full | opus |
@@ -1900,7 +1903,7 @@ See full spec: [PROMPTS/PHASE-TEST4.md](PROMPTS/PHASE-TEST4.md)
 
 ---
 
-## Phase TEST2 — Live-Path Test Harness: AudioWorklet + WASM, Web MIDI Mock & Network Fixtures 📋 *planned*
+## Phase TEST2 — Live-Path Test Harness: AudioWorklet + WASM, Web MIDI Mock & Network Fixtures ✅ *delivered*
 
 > **Tooling** (no milestone, after TEST4 in the implementation order) · **Automation:** 🤖 auto
 
@@ -1917,6 +1920,24 @@ mocked network. Unblocks more automated acceptance in QA6, N1, SMP1 and SK3–SK
   clock out/in, CC mapping; the QA6 bugs pinned with `test.fail()`
 - GitHub sample-repo fixtures and `e2e/samples-net.spec.ts`; `docs/TESTPLAN.md` no longer
   lists the live path as future work
+
+**Delivered:**
+- `active_voice_count` / `pending_voice_count` on `AudioEngine` (+ `test2_tests.rs`), a worklet
+  `stats` message, `audio/engine-stats` and `audio/capture-live!` on the existing recorder worklet
+  (`(export :song :realtime)` unchanged); `__REPULSE_APP__.engineStats()` / `captureLive(secs)`
+- `e2e/helpers/live.ts` (`loadLive`, `playAndCapture`, `captureLive`, `engineStats`,
+  `waitForIdleEngine`) and `e2e/live-audio.spec.ts` L1–L12, every threshold with a `// measured:`
+  comment; release item #108 now has a live-path test (L8)
+- `e2e/helpers/midi-mock.ts` and `e2e/midi.spec.ts` D1–D7: `midi-out` notes/channel/velocity
+  (#133 now covered), clock out, CC mapping, sync + CC, sync off; D1b (`midi-out` never requests
+  access) and D4 (`midi-sync!` never attaches its clock handler) pinned with `test.fail()` for
+  QA6; `gen-examples` runs the MIDI examples against the mock instead of accepting "no access"
+- `e2e/fixtures/samples/` + `e2e/helpers/sample-fixtures.ts › routeFixtureRepo` and
+  `e2e/samples-net.spec.ts` N1–N4 (`github:` import, live playback, `main` → `master`
+  fallback, broken `.edn` manifest)
+- `docs/TESTPLAN.md`, `CLAUDE.md`, `docs/CONTRIBUTING.md` name the new helpers; QA6 and SMP1 specs
+  point at them. Found while testing (not fixed): `(export N)` renders silence after an eval
+  that contained `(fx :off :compressor)`; MIDI clock out runs ~4 % fast (whole-ms `setInterval`)
 
 See full spec: [PROMPTS/PHASE-TEST2.md](PROMPTS/PHASE-TEST2.md)
 

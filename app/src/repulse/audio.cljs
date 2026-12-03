@@ -92,6 +92,41 @@
 
 (declare on-meter-buffer!)
 
+;;; Engine counters (Phase TEST2) — the worklet answers {type: "stats", id}
+;;; with the WASM engine's voice and drop counters. Test/diagnostic only.
+
+(defonce ^:private stats-counter (atom 0))
+(defonce ^:private stats-pending (atom {}))   ; id -> resolve fn
+
+(defn- on-engine-stats! [^js d]
+  (let [id (.-id d)]
+    (when-let [resolve (get @stats-pending id)]
+      (swap! stats-pending dissoc id)
+      (resolve (when (some? (.-voices d))
+                 #js {:voices        (.-voices d)
+                      :pending       (.-pending d)
+                      :queueCapDrops (.-queueCapDrops d)
+                      :voiceCapDrops (.-voiceCapDrops d)
+                      :nonfiniteKills (.-nonfiniteKills d)})))))
+
+(defn engine-stats
+  "Promise of the live WASM engine's counters as a JS object
+   {voices pending queueCapDrops voiceCapDrops nonfiniteKills}; resolves nil
+   while the worklet is not ready (or after 2 s without an answer)."
+  []
+  (js/Promise.
+   (fn [resolve _]
+     (if-let [^js node (and @worklet-ready? @worklet-node)]
+       (let [id (swap! stats-counter inc)]
+         (swap! stats-pending assoc id resolve)
+         (js/setTimeout (fn []
+                          (when (contains? @stats-pending id)
+                            (swap! stats-pending dissoc id)
+                            (resolve nil)))
+                        2000)
+         (.. node -port (postMessage #js {:type "stats" :id id})))
+       (resolve nil)))))
+
 (defn- init-worklet!
   "Register the AudioWorkletProcessor. The main thread fetches the WASM bytes
    and transfers them as an ArrayBuffer; the worklet uses initSync to compile
@@ -115,6 +150,7 @@
                                            (js/console.log "[REPuLse] audio backend: audioworklet+wasm"))
                                "error" (js/console.warn "[REPuLse] Worklet WASM error:" (.-message d))
                                "meter" (on-meter-buffer! (.-buf ^js d))
+                               "stats" (on-engine-stats! d)
                                nil))))
                    ;; Fetch raw WASM bytes on the main thread and transfer the
                    ;; ArrayBuffer to the worklet.  The worklet uses initSync()
@@ -1612,12 +1648,15 @@
              st))))
 
 (defn- finish-capture! [late?]
-  (when-let [{:keys [resolve left right frames sample-rate]} @capture-ctl]
+  (when-let [{:keys [kind resolve left right frames sample-rate]} @capture-ctl]
     (reset! capture-ctl nil)
-    (swap! scheduler-state assoc :capture nil)
-    (let [on-end (:on-song-end @scheduler-state)]
-      (stop!)
-      (when on-end (on-end)))
+    ;; Phase TEST2: a live capture (capture-live!) only records — playback
+    ;; goes on. A song capture ends the song.
+    (when-not (= :live kind)
+      (swap! scheduler-state assoc :capture nil)
+      (let [on-end (:on-song-end @scheduler-state)]
+        (stop!)
+        (when on-end (on-end))))
     (resolve {:left left :right right :sample-rate sample-rate
               :frames frames :late (boolean late?)})))
 
@@ -1655,6 +1694,53 @@
          :else
          (do (reset! capture-ctl {:resolve resolve :reject reject})
              (swap! scheduler-state assoc :capture {:status :waiting :tail (or tail 0)})))))))
+
+;; Phase TEST2: frames between "now" and the first recorded frame, so the
+;; recorder's start frame is still ahead when the message arrives.
+(def ^:private live-capture-lead-secs 0.02)
+
+(defn capture-live!
+  "Phase TEST2: record `seconds` of the live master output, starting now,
+   while whatever is playing keeps playing. Uses the same recorder worklet and
+   start/chunk/done protocol as (export :song :realtime). Returns a Promise of
+   {:sample-rate :left :right} (Float32Arrays); rejects while another capture
+   (a song export or another live capture) is armed, and when (stop) cancels."
+  [seconds]
+  (js/Promise.
+   (fn [resolve reject]
+     (let [^js node @recorder-node
+           ^js ac   @ctx
+           ctl      @capture-ctl]
+       (cond
+         (or (nil? node) (nil? ac))
+         (reject (ex-info "recorder unavailable" {}))
+
+         (not (and (number? seconds) (pos? seconds) (js/isFinite seconds)))
+         (reject (ex-info (str "capture-live! needs a positive number of seconds, got " seconds) {}))
+
+         ctl
+         (reject (ex-info (if (= :live (:kind ctl))
+                            "a live capture is already running"
+                            "an (export :song :realtime) capture is armed — live capture refused")
+                          {}))
+
+         :else
+         (let [sr     (.-sampleRate ac)
+               frames (export-frames seconds sr)
+               start  (Math/round (* (+ (.-currentTime ac) live-capture-lead-secs) sr))]
+           (reset! capture-ctl {:kind        :live
+                                :resolve     (fn [{:keys [left right sample-rate]}]
+                                               (resolve {:sample-rate sample-rate
+                                                         :left left :right right}))
+                                :reject      reject
+                                :left        (js/Float32Array. frames)
+                                :right       (js/Float32Array. frames)
+                                :frames      frames
+                                :sample-rate sr})
+           (.. node -port (postMessage #js {:type        "start"
+                                            :startFrame  start
+                                            :endFrame    (+ start frames)
+                                            :chunkFrames sr}))))))))
 
 (defn- cancel-capture! []
   (when-let [{:keys [reject]} @capture-ctl]

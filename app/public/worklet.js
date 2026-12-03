@@ -80,6 +80,19 @@ class RepulseProcessor extends AudioWorkletProcessor {
       // Phase EXP1: the offline export posts every trigger, then 'sync'; messages
       // on one port arrive in order, so 'synced' means all triggers are queued.
       this.port.postMessage({ type: 'synced', id: msg.id });
+    } else if (msg.type === 'stats') {
+      // Phase TEST2: engine counters for the live-path e2e harness
+      // (e2e/helpers/live.ts). Read on request only — process() is untouched.
+      const e = this.engine;
+      this.port.postMessage({
+        type: 'stats',
+        id: msg.id,
+        voices: e ? e.active_voice_count() : null,
+        pending: e ? e.pending_voice_count() : null,
+        queueCapDrops: e ? e.queue_cap_drops() : null,
+        voiceCapDrops: e ? e.voice_cap_drops() : null,
+        nonfiniteKills: e ? e.nonfinite_kills() : null,
+      });
     } else if (msg.type === 'transition') {
       if (this.engine) {
         this.engine.start_transition(
