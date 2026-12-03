@@ -106,7 +106,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 0c | QA3 | ✅ | App robustness & keyboard accessibility | 🤖 | full | opus |
 | 0d | QA4 | ✅ | One source for builtins, strict lint, shared helpers | 🤖 | full | sonnet |
 | 0e | QA5 | 📋 | Security & backend hardening | 🧑 | outline | opus |
-| 0f | QA6 | 📋 | Audio & MIDI timing quality | 🤖👂 | outline | opus |
+| 0f | QA6 | 📋 | Audio & MIDI timing quality | 🤖👂 | full | opus |
 | **Release** | | | **Release track (no milestone, after M1 and M2)** | | | |
 | 0h | V1 | 📋 | Version 1 launch: public address, first impression & 1.0.0 release | 🧑 | full | sonnet |
 | **M1** | | | **Tidal-Lisp core** | | | |
