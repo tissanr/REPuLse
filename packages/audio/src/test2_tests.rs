@@ -25,7 +25,10 @@ fn voice_counters_track_pending_and_active() {
         let t = (b * FRAMES) as f64 / SR as f64;
         e.process_block_into(FRAMES as u32, t);
         let (a, p) = (e.active_voice_count(), e.pending_voice_count());
-        assert!(a <= 3 && p <= 3 && a + p <= 3, "block {b}: active {a} pending {p}");
+        assert!(
+            a <= 3 && p <= 3 && a + p <= 3,
+            "block {b}: active {a} pending {p}"
+        );
         if a == 3 {
             assert_eq!(p, 0, "pending drains as voices start");
             saw_three = true;
@@ -36,7 +39,10 @@ fn voice_counters_track_pending_and_active() {
         }
     }
     assert!(saw_three, "active_voice_count reaches 3");
-    assert!(idle_at.is_some(), "active_voice_count returns to 0 within 1 s");
+    assert!(
+        idle_at.is_some(),
+        "active_voice_count returns to 0 within 1 s"
+    );
     assert_eq!(e.pending_voice_count(), 0);
     assert_eq!(e.voice_cap_drops(), 0);
     assert_eq!(e.queue_cap_drops(), 0);
