@@ -779,11 +779,12 @@ footer {
   overflow-x: auto;
 }
 
-/* ── Snippet meta row (star + report) ────────────────────────────────────────*/
+/* ── Snippet meta row (stars + avg rating) ───────────────────────────────────*/
 
 .snippet-meta-row {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  min-width: 0;
   margin-top: 2px;
 }
 
@@ -793,6 +794,7 @@ footer {
   align-items: center;
   gap: 1px;
   flex: 1;
+  min-width: 0;
 }
 
 .snippet-star {
@@ -803,6 +805,7 @@ footer {
   padding: 0 2px;
   cursor: pointer;
   line-height: 1;
+  flex-shrink: 0;
   transition: color 0.1s, transform 0.08s;
 }
 
@@ -822,43 +825,77 @@ footer {
   font-size: 0.6rem;
   color: var(--dim);
   margin-left: 5px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Card footer: "{ } code" toggle left, report / delete right ─────────────
+   Both live in grid row 1; the <details> spans the full width so its code
+   block opens below the whole footer line, while the moderation actions sit
+   on top of the summary line's right end (issue #73).                      */
+
+.snippet-card-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+.snippet-card-footer > .snippet-code-details {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.snippet-card-footer .snippet-code-summary {
+  width: fit-content;
+  line-height: 20px;
+  padding: 0;
+}
+
+.snippet-card-footer .snippet-code-summary:hover { color: var(--text); }
+
+.snippet-mod-actions {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
   white-space: nowrap;
 }
 
-.snippet-report-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--dim);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  padding: 2px 5px;
-  border-radius: 3px;
-  cursor: pointer;
-  opacity: 0.5;
-  transition: opacity 0.1s, color 0.1s;
-}
-
-.snippet-report-btn:hover:not(:disabled) { opacity: 1; color: #e06c75; }
-.snippet-report-btn:disabled             { opacity: 0.2; cursor: default; }
-
+.snippet-report-btn,
 .snippet-delete-btn {
   background: transparent;
   border: 1px solid transparent;
   color: var(--dim);
   font-family: var(--font-mono);
   font-size: 0.65rem;
-  padding: 2px 5px;
+  line-height: 18px;
+  padding: 0 5px;
   border-radius: 3px;
   cursor: pointer;
-  opacity: 0.55;
-  transition: opacity 0.1s, color 0.1s, border-color 0.1s;
+  white-space: nowrap;
+  transition: color 0.1s, border-color 0.1s, background-color 0.1s;
 }
 
-.snippet-delete-btn:hover {
-  opacity: 1;
+.snippet-report-btn:hover:not(:disabled),
+.snippet-report-btn:focus-visible,
+.snippet-delete-btn:hover,
+.snippet-delete-btn:focus-visible {
   color: #e06c75;
   border-color: rgba(224, 108, 117, 0.45);
+  background: rgba(224, 108, 117, 0.08);
 }
+
+.snippet-report-btn:disabled { opacity: 0.4; cursor: default; }
 
 /* ── Sort / author filter in toolbar ─────────────────────────────────────────*/
 
@@ -2059,8 +2096,7 @@ footer {
 
 .snippet-author,
 .snippet-desc,
-.snippet-avg-rating,
-.snippet-report-btn {
+.snippet-avg-rating {
   color: var(--dim);
 }
 
@@ -2078,9 +2114,7 @@ footer {
   border-color: #0e1628;
 }
 
-.snippet-btn,
-.snippet-report-btn,
-.snippet-delete-btn {
+.snippet-btn {
   border-color: var(--bd);
   color: var(--mid);
   border-radius: 0;
@@ -2097,6 +2131,16 @@ footer {
 .snippet-star:hover:not(:disabled) {
   color: var(--yellow);
 }
+
+.snippet-report-btn,
+.snippet-delete-btn {
+  color: var(--mid);
+  font-size: 10px;
+}
+
+.snippet-card-footer { border-top-color: var(--bd-dk); }
+.snippet-card-footer .snippet-code-summary { font-size: 10px; color: var(--mid); }
+.snippet-card-footer .snippet-code-summary:hover { color: var(--text); }
 
 .snippet-code-block {
   background: var(--bg-bt);
