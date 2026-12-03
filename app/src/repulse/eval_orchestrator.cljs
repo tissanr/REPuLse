@@ -328,6 +328,196 @@
             ;; no-op after commit-staging!; discards on error or throw
             (fx/discard-staging!))))))
 
+(defn- reset-eval-state!
+  "Per-evaluation resets before the code runs."
+  []
+  (swap! eval-generation inc)
+  (builtins/ensure-env!)
+  ;; Global FX are no longer reset here (QA3 A4): they are reset by
+  ;; fx/commit-staging! once the evaluation succeeded, so removed or partial
+  ;; (fx ...) calls still cannot inherit values from an earlier evaluation.
+  ;; Clear per-evaluation duplicate-track detector
+  (reset! builtins/seen-tracks #{})
+  ;; Clear the per-evaluation eval warnings (Phase WS3: slider clamps)
+  (reset! builtins/eval-warnings [])
+  (b-viz/reset-calls!)
+  ;; Clear the per-evaluation (master …) state (Phase WS2)
+  (b-fx/reset-master-run!)
+  ;; Clear tracks/song/play-from/export collected by the previous evaluation
+  (song-transport/reset-pending!)
+  (reset! b-tracks/whole-buffer-upd nil))
+
+(defn- run-code
+  "Evaluate the code (or the project) in env → {:value :bases :order}.
+   Project mode (Phase SONG4): evaluate from the main buffer with `use`
+   enabled; every source position is global (offset per buffer).
+   WS5: mute!/unmute!/solo! refuse to run inside a reconciling eval."
+  [code project reconcile? env]
+  (reset! b-tracks/reconciling? (boolean reconcile?))
+  (try
+    (if project
+      (project-eval/run-project project env)
+      {:value (lisp/eval-string code env)})
+    (finally (reset! b-tracks/reconciling? false))))
+
+(defn- result-value
+  "The value to play or show for a successful evaluation."
+  [result run-song reconcile? project code]
+  ;; WS2: `(song …)` followed by `(master …)` still reports the song.
+  (let [v (:result result)]
+    (cond
+      (and run-song (b-fx/master-result? v)) run-song
+      ;; WS5: a trailing (def …) binds, it doesn't play
+      (and reconcile? (core/pattern? v)
+           (def-final? (if project (project/code-of project (:main project)) code)))
+      nil
+      :else v)))
+
+(defn- probe-new-tracks
+  "QA1 decision 3: query every new track (and a pattern result) for cycle 0
+   before anything starts. A throw is an eval error; nothing is activated or
+   retired. Returns the probe error or nil."
+  [val]
+  (sound-check/probe-error
+   (cond-> @song-transport/pending-tracks
+     (core/pattern? val) (conj [:_ val])
+     (and (map? val) (not (core/pattern? val))
+          (or (:note val) (:bank val) (:synth val)))
+     (conj [:_ (core/pure val)]))))
+
+(defn- report-probe-error!
+  [{:keys [track message from to]} project set-output!]
+  (let [msg (if (= track :_)
+              (str "pattern fails at cycle 0: " message)
+              (str "track " track " fails at cycle 0: " message))
+        src (if from
+              {:from from :to to}
+              (select-keys (get @song-transport/pending-track-srcs track) [:from :to]))]
+    (song-transport/reset-pending!)
+    (report-eval-error! {:message msg :source src} project set-output!)
+    {:ok? false :error msg}))
+
+(defn- commit-success!
+  "QA3 A4: the evaluation succeeded — apply its staged global (fx …) calls (a
+   whole program resets the master chain first), remember the project layout
+   and clear stale diagnostics."
+  [val project reconcile? bases order opts]
+  (when-not (::nested? opts)
+    (fx/commit-staging! (boolean (or reconcile? @b-tracks/whole-buffer-upd))))
+  (when project
+    (reset! last-bases bases)
+    (reset! last-order order))
+  ;; Clear stale diagnostics only when there is a real result.
+  ;; A nil val means the command handled output itself (e.g. (upd), (stop))
+  ;; and may have already set its own diagnostics — don't clobber them.
+  (if project
+    (buffers/clear-all-diagnostics!)
+    (when (some? val)
+      (when-let [view @editor/editor-view]
+        (set-diagnostics! view nil nil nil)))))
+
+(defn- show-result!
+  "Play or display the evaluation's value. Tracks were already activated."
+  [val run-song {:keys [on-beat on-event set-playing! set-output! underscore?]}]
+  (cond
+    ;; Song value — tracks were activated under it above
+    (song/song? val)
+    (set-output! (str "song: " (count (:sections val)) " sections · "
+                      (song/song-length val) " bars · "
+                      (.toFixed (song/song-duration-secs val (audio/get-bpm)) 1)
+                      " s at " (Math/round (audio/get-bpm)) " BPM"
+                      (let [cnt (fn [k] (reduce + (map (comp count k) (:sections val))))
+                            pl  (fn [n w] (when (pos? n) (str " · " n " " w (when (> n 1) "s"))))]
+                        (str (pl (cnt :automations) "automation")
+                             (pl (cnt :fills) "fill")))
+                      " · :end :"
+                      (name (:end val)))
+                 :success)
+
+    ;; Pattern — the anonymous :_ track (legacy single-pattern mode).
+    ;; WS5 decision 4: no stop! — :_ is hot-swapped in place next to
+    ;; the named tracks, keeping the cycle position. play-track!
+    ;; creates the track node so :track-fx (per-track fx in ->>) apply.
+    (core/pattern? val)
+    (do
+      ;; replaces stop!'s old job of leaving song mode
+      (when-not run-song (audio/clear-song!))
+      (audio/play-track! :_ val on-beat on-event)
+      (fx/apply-track-effects! :_ (:track-fx val))
+      (vreset! underscore? true)
+      (set-playing! true)
+      (set-output! "playing pattern — Alt+Enter to re-evaluate, (stop) to stop" :success))
+
+    ;; Plain event-value map: (sound :tabla 0), (noise), (fm :c4), etc.
+    ;; Auto-wrap in pure so users don't need to write (pure (fm :c4)).
+    (and (map? val) (or (:note val) (:bank val) (:synth val)))
+    (do
+      (when-not run-song (audio/clear-song!))
+      (audio/play-track! :_ (core/pure val) on-beat on-event)
+      (vreset! underscore? true)
+      (set-playing! true)
+      (set-output! "playing — Alt+Enter to re-evaluate, (stop) to stop" :success))
+
+    ;; stop fn was called directly — handled inside stop fn
+    (nil? val)
+    nil
+
+    ;; Pre-formatted string (e.g. sample-banks, track ops) — display as-is
+    (string? val)
+    (set-output! val :success)
+
+    :else
+    (set-output! (str "=> " (pr-str (leval/deep-unwrap val))) :success)))
+
+(defn- hot-swap-underscore!
+  "Legacy :_ track hot-swap. When the last form is not a pattern (e.g.
+   (defsynth lfo ...) follows (def bass ...)), the scheduler's :_ track is never
+   updated because no play-track! call is made. After evaluation, if :_ is
+   active and this evaluation (re)defined exactly one pattern, update :_ with it
+   so slider changes and re-evaluations are reflected immediately. Only defs
+   bound by *this* evaluation count: *defs* outlives the buffer, so a stale def
+   from an earlier buffer must not replace the playing pattern when the command
+   bar evaluates e.g. a number."
+  [val env defs-before {:keys [on-beat on-event underscore?]}]
+  (when (and (not (core/pattern? val))
+             (contains? (:tracks @audio/scheduler-state) :_))
+    (when-let [pat (song-transport/hot-swap-def
+                    defs-before (some-> (:*defs* env) deref))]
+      (audio/play-track! :_ pat on-beat on-event)
+      (fx/apply-track-effects! :_ (:track-fx pat))
+      (vreset! underscore? true))))
+
+(defn- reconcile-declared!
+  "Reconciliation (Phase WS5): what plays is exactly what the code declares.
+   (upd) / F9 in a single-buffer project evaluated the whole program too."
+  [val activated reconcile? {:keys [set-playing! set-output! underscore?]}]
+  (when-let [upd-eval (or (when reconcile? {})
+                          @b-tracks/whole-buffer-upd)]
+    (let [declared (cond-> activated
+                     (or @underscore? (:underscore? upd-eval))
+                     (conj [:_ {:mute? false :solo? false}]))]
+      (when (reconcile! declared)
+        (set-playing! false)
+        (when-not (string? val)
+          (set-output! "nothing to play" :success))))))
+
+(defn- report-track-warnings!
+  "Warnings about this evaluation's tracks: continuous signals with no rhythm,
+   orbits outside 0–3 (TL7b), unknown sound names. Tracks defined by this
+   evaluation, plus the anonymous :_ track. In project mode the unknown-sound
+   ranges are placed in the active buffer."
+  [slider-diags code project last-output set-output!]
+  (report-structureless-signals! (sort (conj @builtins/seen-tracks :_))
+                                 last-output set-output!)
+  (report-orbit-warnings! (sort (conj @builtins/seen-tracks :_))
+                          last-output set-output!)
+  (report-unknown-sounds! slider-diags
+                          (conj @builtins/seen-tracks :_)
+                          (if project
+                            (or (project/code-of project (:active project)) "")
+                            code)
+                          @last-output set-output!))
+
 (defn- evaluate-staged* [code {:keys [project reconcile?] :as opts}]
   (let [{:keys [on-beat make-stop-fn set-playing!]} @cbs
         ;; Remember the last output message so an unknown-sound warning can be
@@ -336,34 +526,11 @@
         set-output! (fn [msg status]
                       (vreset! last-output msg)
                       ((:set-output! @cbs) msg status))]
-    (swap! eval-generation inc)
-    (builtins/ensure-env!)
-    ;; Global FX are no longer reset here (QA3 A4): they are reset by
-    ;; fx/commit-staging! once the evaluation succeeded, so removed or partial
-    ;; (fx ...) calls still cannot inherit values from an earlier evaluation.
-    ;; Clear per-evaluation duplicate-track detector
-    (reset! builtins/seen-tracks #{})
-    ;; Clear the per-evaluation eval warnings (Phase WS3: slider clamps)
-    (reset! builtins/eval-warnings [])
-    (b-viz/reset-calls!)
-    ;; Clear the per-evaluation (master …) state (Phase WS2)
-    (b-fx/reset-master-run!)
-    ;; Clear tracks/song/play-from/export collected by the previous evaluation
-    (song-transport/reset-pending!)
-    (reset! b-tracks/whole-buffer-upd nil)
+    (reset-eval-state!)
     ;; Keep stop fn up to date (in case env was reset)
     (let [env    (assoc @builtins/env-atom "stop" (make-stop-fn))
           defs-before (some-> (:*defs* env) deref)
-          ;; Project mode (Phase SONG4): evaluate from the main buffer with
-          ;; `use` enabled; every source position is global (offset per buffer).
-          ;; WS5: mute!/unmute!/solo! refuse to run inside a reconciling eval.
-          {result :value bases :bases order :order}
-          (do (reset! b-tracks/reconciling? (boolean reconcile?))
-              (try
-                (if project
-                  (project-eval/run-project project env)
-                  {:value (lisp/eval-string code env)})
-                (finally (reset! b-tracks/reconciling? false))))
+          {result :value bases :bases order :order} (run-code code project reconcile? env)
           on-event (if project (project-highlighter bases) editor/highlight-range!)]
       (if (lisp/eval-error? result)
         ;; WS5 decision 3: an error retires nothing and changes no mute state.
@@ -371,164 +538,33 @@
             {:ok? false :error (:message result)})
         (let [slider-diags (slider-warning-diags @builtins/eval-warnings project bases)
               run-song @song-transport/pending-song
-              ;; WS2: `(song …)` followed by `(master …)` still reports the song.
-              val      (let [v (:result result)]
-                         (cond
-                           (and run-song (b-fx/master-result? v)) run-song
-                           ;; WS5: a trailing (def …) binds, it doesn't play
-                           (and reconcile? (core/pattern? v)
-                                (def-final? (if project (project/code-of project (:main project)) code)))
-                           nil
-                           :else v))
-              underscore? (volatile! false)
-              ;; QA1 decision 3: query every new track (and a pattern result)
-              ;; for cycle 0 before anything starts. A throw is an eval error;
-              ;; nothing is activated or retired.
-              probe (sound-check/probe-error
-                     (cond-> @song-transport/pending-tracks
-                       (core/pattern? val) (conj [:_ val])
-                       (and (map? val) (not (core/pattern? val))
-                            (or (:note val) (:bank val) (:synth val)))
-                       (conj [:_ (core/pure val)])))]
+              val      (result-value result run-song reconcile? project code)
+              probe    (probe-new-tracks val)]
           (if probe
-            (let [{:keys [track message from to]} probe
-                  msg (if (= track :_)
-                        (str "pattern fails at cycle 0: " message)
-                        (str "track " track " fails at cycle 0: " message))
-                  src (if from
-                        {:from from :to to}
-                        (select-keys (get @song-transport/pending-track-srcs track) [:from :to]))]
-              (song-transport/reset-pending!)
-              (report-eval-error! {:message msg :source src} project set-output!)
-              {:ok? false :error msg})
-          (do
-          ;; QA3 A4: the evaluation succeeded — apply its staged global
-          ;; (fx …) calls (a whole program resets the master chain first).
-          (when-not (::nested? opts)
-            (fx/commit-staging! (boolean (or reconcile? @b-tracks/whole-buffer-upd))))
-          (when project
-            (reset! last-bases bases)
-            (reset! last-order order))
-          ;; Clear stale diagnostics only when there is a real result.
-          ;; A nil val means the command handled output itself (e.g. (upd), (stop))
-          ;; and may have already set its own diagnostics — don't clobber them.
-          (if project
-            (buffers/clear-all-diagnostics!)
-            (when (some? val)
-              (when-let [view @editor/editor-view]
-                (set-diagnostics! view nil nil nil))))
-          ;; SONG1: start the tracks collected during evaluation (under the
-          ;; buffer's song, if any), then apply (play-from …) / (export :song).
-          ;; WS5: returns the declared tracks with their :mute/:solo flags.
-          (let [activated (song-transport/activate-buffer! {:on-beat      on-beat
-                                                            :on-event     on-event
-                                                            :set-playing! set-playing!})]
-            (cond
-              ;; Song value — tracks were activated under it above
-              (song/song? val)
-              (set-output! (str "song: " (count (:sections val)) " sections · "
-                                (song/song-length val) " bars · "
-                                (.toFixed (song/song-duration-secs val (audio/get-bpm)) 1)
-                                " s at " (Math/round (audio/get-bpm)) " BPM"
-                                (let [cnt (fn [k] (reduce + (map (comp count k) (:sections val))))
-                                      pl  (fn [n w] (when (pos? n) (str " · " n " " w (when (> n 1) "s"))))]
-                                  (str (pl (cnt :automations) "automation")
-                                       (pl (cnt :fills) "fill")))
-                                " · :end :"
-                                (name (:end val)))
-                           :success)
-
-              ;; Pattern — the anonymous :_ track (legacy single-pattern mode).
-              ;; WS5 decision 4: no stop! — :_ is hot-swapped in place next to
-              ;; the named tracks, keeping the cycle position. play-track!
-              ;; creates the track node so :track-fx (per-track fx in ->>) apply.
-              (core/pattern? val)
-              (do
-                ;; replaces stop!'s old job of leaving song mode
-                (when-not run-song (audio/clear-song!))
-                (audio/play-track! :_ val on-beat on-event)
-                (fx/apply-track-effects! :_ (:track-fx val))
-                (vreset! underscore? true)
-                (set-playing! true)
-                (set-output! "playing pattern — Alt+Enter to re-evaluate, (stop) to stop" :success))
-
-              ;; Plain event-value map: (sound :tabla 0), (noise), (fm :c4), etc.
-              ;; Auto-wrap in pure so users don't need to write (pure (fm :c4)).
-              (and (map? val) (or (:note val) (:bank val) (:synth val)))
-              (do
-                (when-not run-song (audio/clear-song!))
-                (audio/play-track! :_ (core/pure val) on-beat on-event)
-                (vreset! underscore? true)
-                (set-playing! true)
-                (set-output! "playing — Alt+Enter to re-evaluate, (stop) to stop" :success))
-
-              ;; stop fn was called directly — handled inside stop fn
-              (nil? val)
-              nil
-
-              ;; Pre-formatted string (e.g. sample-banks, track ops) — display as-is
-              (string? val)
-              (set-output! val :success)
-
-              :else
-              (set-output! (str "=> " (pr-str (leval/deep-unwrap val))) :success))
-
-            ;; WS2: one-time console hint for master + top-level (fx …)
-            (b-fx/loose-fx-hint!)
-
-            ;; ── Legacy :_ track hot-swap ──────────────────────────────────────
-            ;; When the last form is not a pattern (e.g. (defsynth lfo ...) follows
-            ;; (def bass ...)), the scheduler's :_ track is never updated because
-            ;; no play-track! call is made.  After evaluation, if :_ is active and
-            ;; this evaluation (re)defined exactly one pattern, update :_ with it
-            ;; so slider changes and re-evaluations are reflected immediately.
-            ;; Only defs bound by *this* evaluation count: *defs* outlives the
-            ;; buffer, so a stale def from an earlier buffer must not replace the
-            ;; playing pattern when the command bar evaluates e.g. a number.
-            (when (and (not (core/pattern? val))
-                       (contains? (:tracks @audio/scheduler-state) :_))
-              (when-let [pat (song-transport/hot-swap-def
-                              defs-before (some-> (:*defs* env) deref))]
-                (audio/play-track! :_ pat on-beat on-event)
-                (fx/apply-track-effects! :_ (:track-fx pat))
-                (vreset! underscore? true)))
-
-            ;; ── Reconciliation (Phase WS5) ────────────────────────────────────
-            ;; What plays is exactly what the code declares. (upd) / F9 in a
-            ;; single-buffer project evaluated the whole program too.
-            (when-let [upd-eval (or (when reconcile? {})
-                                    @b-tracks/whole-buffer-upd)]
-              (let [declared (cond-> activated
-                               (or @underscore? (:underscore? upd-eval))
-                               (conj [:_ {:mute? false :solo? false}]))]
-                (when (reconcile! declared)
-                  (set-playing! false)
-                  (when-not (string? val)
-                    (set-output! "nothing to play" :success)))))
-
-            ;; WS3: clamped (slider …) values; FX1: unknown fx parameters and
-            ;; values. Last, so no later status line ("nothing to play")
-            ;; overwrites them.
-            (report-slider-warnings! slider-diags last-output set-output!))
-
-          ;; ── Continuous signals with no rhythm ─────────────────────────────
-          (report-structureless-signals! (sort (conj @builtins/seen-tracks :_))
-                                         last-output set-output!)
-
-          ;; ── Orbits outside 0–3 (TL7b) ─────────────────────────────────────
-          (report-orbit-warnings! (sort (conj @builtins/seen-tracks :_))
-                                  last-output set-output!)
-
-          ;; ── Unknown sound names ───────────────────────────────────────────
-          ;; Tracks defined by this evaluation, plus the anonymous :_ track.
-          ;; In project mode the warning ranges are placed in the active buffer.
-          (report-unknown-sounds! slider-diags
-                                  (conj @builtins/seen-tracks :_)
-                                  (if project
-                                    (or (project/code-of project (:active project)) "")
-                                    code)
-                                  @last-output set-output!)
-          {:ok? true})))))))
+            (report-probe-error! probe project set-output!)
+            (let [ctx {:on-beat      on-beat
+                       :on-event     on-event
+                       :set-playing! set-playing!
+                       :set-output!  set-output!
+                       :underscore?  (volatile! false)}]
+              (commit-success! val project reconcile? bases order opts)
+              ;; SONG1: start the tracks collected during evaluation (under the
+              ;; buffer's song, if any), then apply (play-from …) / (export :song).
+              ;; WS5: returns the declared tracks with their :mute/:solo flags.
+              (let [activated (song-transport/activate-buffer! {:on-beat      on-beat
+                                                                :on-event     on-event
+                                                                :set-playing! set-playing!})]
+                (show-result! val run-song ctx)
+                ;; WS2: one-time console hint for master + top-level (fx …)
+                (b-fx/loose-fx-hint!)
+                (hot-swap-underscore! val env defs-before ctx)
+                (reconcile-declared! val activated reconcile? ctx)
+                ;; WS3: clamped (slider …) values; FX1: unknown fx parameters and
+                ;; values. Last, so no later status line ("nothing to play")
+                ;; overwrites them.
+                (report-slider-warnings! slider-diags last-output set-output!))
+              (report-track-warnings! slider-diags code project last-output set-output!)
+              {:ok? true})))))))
 
 (defn evaluate!
   "Evaluate a single code string (command bar, (upd), tap, demos, …).
