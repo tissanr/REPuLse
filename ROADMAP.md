@@ -4,7 +4,7 @@
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 14 / 16 | MST1 (🤖👂), TL8 (🤖) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
 | **M2** Full songs | 10 / 12 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
@@ -16,6 +16,9 @@
   the pipeline auto-merges) are not tested after the merge. Order: **QA7** (🧑: CI on
   `dev`, Node 24, coverage, file splits), **TEST4**, **TEST2** (🤖, expanded from a stub
   to a full spec: live capture and engine counters, Web MIDI mock, network fixtures).
+- **TL8 delivered (2026-12-03):** comparisons, rounding, `reset`/`restart`, `pace`/`gap`,
+  `/` slow in mini-notation, `note` and per-event `bank`; `docs/STRUDEL-PARITY.md` has no 📋 row
+  outside M3 any more.
 - **TEST2 delivered (2026-12-03):** live-path capture and engine counters
   (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
   sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
@@ -125,7 +128,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 9a | SYN6 | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | FX1 | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
 | 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
-| 9d | TL8 | 📋 | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
+| 9d | TL8 | ✅ | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
 | **M2** | | | **Full songs** | | | |
 | 10 | SONG1 | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
 | 11 | SONG2 | ✅ | Song-time automation & transitions | 🤖 | full | sonnet |
@@ -1134,7 +1137,7 @@ See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
 ---
 
-## Phase TL8 — Strudel Parity Remainder: Comparisons, Rounding, Reset & Steps 📋 *planned*
+## Phase TL8 — Strudel Parity Remainder: Comparisons, Rounding, Reset & Steps ✅ *delivered*
 
 > **Milestone 1** · **Automation:** 🤖 auto
 
@@ -1151,6 +1154,27 @@ Strudel tutorials translate one to one.
   numeric `"3/2"` stays a rational)
 - `(note pat)` and a patternable per-event `(bank :tr909 pat)` next to the global
   `(bank :prefix)`
+
+**Delivered:**
+- Core: optional `:steps` metadata (set by `pure`, `silence`, `seq*`, `timecat`/mini-notation
+  sequences, `polymeter`, `gap`; kept by `fast`/`slow`/`pace`), `pace`, `gap`, `keep-if`,
+  `apply-pat`, `fmap-num`, `reset-on` / `restart-on`, `params/note`; unit tests for each
+- Lisp: `lt gt lte gte eq ne keep and-pat or-pat` through the TL1 operator family (new `:reset`
+  and `:restart` modes), dual `mod pow abs round floor ceil log2` (numbers in, number out;
+  pattern in, pattern out; `round` half-up), `silence gap pace keep-if reset restart apply-pat
+  squeeze note`
+- Mini-notation `/n` slow (`"hh/2"`, `"[bd sd]/2"`, `"<a b>/2"`); `"3/2"` stays a rational and
+  a `/` not followed by a number stays in the word, so slash chords (`"C/E"`) are unchanged
+- Per-event `(bank prefix pat)` stored as `:bank-prefix` (not `:bank`, which already names the
+  sample in `(sound :bd 2)` events); the drum route in `audio.cljs` prefers it over the global
+  prefix; the TEST1 harness env now has `bank`; `e2e/tl8-bank.spec.ts`
+- 22 new `builtin_meta.edn` entries (+ `mod`, `abs`, `bank`, `eq` updated), generated files
+  regenerated; `docs/USAGE.md` and `docs/STRUDEL-PARITY.md` updated (summary recomputed: the
+  📋 column holds only the three M3 rows)
+- Deviations: the keyword `:eq` (effect) and the function `eq` share one `builtin_meta.edn`
+  entry; `seq` keeps strings as plain values, so the mini-notation `/` is reached with `(~ …)` or a
+  patternable argument; `(mod pat n)` and `(mod n pat)` both read "the pattern is the value"
+  so `->>` chains work
 
 See full spec: [PROMPTS/PHASE-TL8.md](PROMPTS/PHASE-TL8.md)
 

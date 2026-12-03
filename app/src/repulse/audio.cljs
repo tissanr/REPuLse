@@ -1072,7 +1072,9 @@
              (let [hz (theory/note->hz note)]
                (or (when-not offline? (wasm! (str hz)))
                    (pitch! (make-sine ac t hz decay-v amp-v attack-v pan-v (js-dest tone-dur)))))
-             (let [route (voices/drum-route note @samples/active-bank-prefix samples/has-bank?)]
+             (let [route (voices/drum-route note
+                                            (or (:bank-prefix value) @samples/active-bank-prefix)
+                                            samples/has-bank?)]
                (case (:kind route)
                  :sample
                  (let [bank  (:bank route)

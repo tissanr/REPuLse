@@ -8,6 +8,7 @@
             [repulse.samples :as samples]
             [repulse.song :as song]
             [repulse.song-transport :as song-transport]
+            [repulse.env.builtins.samples :as b-samples]
             [repulse.env.builtins.song :as b-song]
             [repulse.env.builtins.viz :as b-viz]
             [repulse.tracks-model :as tracks-model]
@@ -20,7 +21,10 @@
   "Pattern-only env; given an audio context, also defsynth and (bus …) on it."
   ;; VIZ1: the visualizers decorate patterns only — the harness has them so
   ;; tests can check that events are unchanged.
-  ([] (merge (leval/make-env (fn [] nil) (fn [_] nil)) (b-viz/make-builtins {})))
+  ;; TL8: (bank prefix pat) is per-event, so the harness evaluates it too —
+  ;; only "bank"; (samples! …) would hit the network.
+  ([] (merge (leval/make-env (fn [] nil) (fn [_] nil)) (b-viz/make-builtins {})
+             (select-keys (b-samples/make-builtins {}) ["bank"])))
   ([ac]
    (assoc (make-test-env)
           :*register-synth-fn* synth/register-synth!
