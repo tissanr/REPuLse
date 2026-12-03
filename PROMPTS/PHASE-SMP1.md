@@ -1,4 +1,4 @@
-# Phase SMP1 — Own Samples & Audio Input
+# Phase SMP1 — Own Samples, Audio Input & Loop-Region Export
 
 > **Automation:** 🤖👂 auto + human check — import, storage, registration and the
 > recording timing are testable with Playwright (file chooser, fake microphone via
@@ -19,7 +19,8 @@ For a sketchpad that is the shortest path from idea to pattern: drop your drum f
 or sing/play two bars into the microphone, and pattern it right away. SMP1 adds local
 sample banks that persist in the browser (IndexedDB) and `(rec …)`, which records a
 whole number of cycles from the audio input, quantised to the cycle grid, into a sample
-bank.
+bank. A small third part closes the round trip back to a DAW: `(export :song :from :b
+:to :c)` renders only some sections instead of the whole song.
 
 ```lisp
 ;; Before — only remote samples:
@@ -35,6 +36,9 @@ bank.
 (rec :vox 2)
 (loop-at 2 (seq :vox))               ; the take, fitted to 2 cycles
 (forget-samples :vox)                ; delete it again
+
+;; Export only the chorus and the bridge (sections :b … :c) as WAV:
+(export :song :from :b :to :c)
 ```
 
 ## Background
@@ -66,6 +70,23 @@ bank.
   `tempo/time-at-cycle` → `start-frame`, `export-frames`.
 - `status_head.cljs` shows a REC status while a song capture runs
   (`status_model/rec-status-text`).
+
+### Song export today (`app/src/repulse/env/builtins/export.cljs`, `song_transport.cljs`)
+
+- `parse-song-opts` (pure) accepts `[:tail s]` and `[:realtime]` in any order and
+  returns `{:tail :realtime?}` or `{:error str}`. `export-song` validates and sets
+  `song-transport/pending-export` `{:kind :song …}`; the export starts after the buffer
+  has evaluated.
+- `song_transport.cljs` › `export-job` builds the offline job
+  `{:kind :song :tracks … :song s :tail tail :cycle-dur cd}` and the filename
+  `repulse-song-<n>bars.wav`. The real-time path restarts the song through
+  `replay-buffer!` / `audio/set-song!`, which already take `{:start-bar …}` and `:end`.
+- `offline_render.cljs` renders `:song` as one pass from bar 0
+  (`song/song-duration-secs`).
+- `packages/core/src/repulse/song.cljs`: resolved sections carry `:start` / `:end`
+  bars; `section-start-bar` returns the first section with that name; `song-length`
+  is `:total`. `play-from` (`env/builtins/song.cljs`) resolves a section name or bar
+  number with the typo hint `Unknown section … — did you mean …?`.
 
 ### Storage precedent (`app/src/repulse/history_idb.cljs`)
 
@@ -110,6 +131,24 @@ only and never required by a test namespace; the pure logic lives in `history.cl
   (list of local banks, `:rec` takes marked), `forget-samples` (delete one bank, or all
   with `:all` — asks `confirm`). Sharing: a project link that references a local bank gets
   the warning `Note: :vox is a local sample bank and is not included in the link`.
+- **D7. Loop-region export `(export :song … :from a :to b)`.**
+  - `a` and `b` are section names or integer bars, and both are optional.
+  - `:from :b` starts at the start bar of the first section named `:b`.
+  - `:to :c` ends at the end bar of the first section named `:c` that starts at or after
+    the `:from` bar, so the section is included.
+  - A bar number for `:to` is exclusive (`:from 8 :to 16` = bars 8–15).
+  - Default: from bar 0 to the song's end.
+  - Errors:
+    - An unknown name uses `play-from`'s message and typo hint.
+    - `to ≤ from` gives `Error: :to must come after :from`.
+    - A bar outside the song uses `play-from`'s range message.
+  - Works with the offline render and with `:realtime`, and combines with `:tail`.
+  - Rendering starts at the `from` bar with the song state at that bar: song-time
+    automation (SONG2) and fills are functions of song time, so they are rendered as if
+    the song had played from bar 0. The only exception is effect tails from before
+    `from`, which are not included. Document this.
+  - The filename gets the range: `repulse-song-b-c.wav` or `repulse-song-bars8-16.wav`.
+  - `(export :stems)` with `:from` / `:to` is out of scope.
 
 ## Implementation
 
@@ -142,9 +181,27 @@ only and never required by a test namespace; the pure logic lives in `history.cl
      contains `:t`, the stored take is 2.0 s ± 1 block long, `estimatePitch` ≈ 440 Hz,
      and `(seq :t)` exports non-silent. Use a separate Playwright project for the fake
      device flags.
-9. **Docs**: `docs/USAGE.md` "Own samples & recording" section (drop, button, `rec`,
+9. **Loop-region export (D7)**:
+   - `export.cljs`: extend `parse-song-opts` with `:from` / `:to`, kept pure, with unit
+     tests. Resolve names and bars against `(song-transport/current-song)` in
+     `export-song`, reusing a resolver shared with `play-from`. Move it into `song.cljs`
+     (core) as a pure `resolve-bar`, and have `play-from` call it too so both use one
+     error text.
+   - `song_transport.cljs` / `offline_render.cljs`: the job gets `:from-bar` / `:to-bar`.
+     The offline render queries events from the `from` bar's time to the `to` bar's time
+     plus the tail. The real-time path passes `{:start-bar from}` and `:end` to the
+     existing restart.
+   - Status text uses `song-summary` with the range (`bars 8–15 of 32`). Filename per D7.
+   - Tests:
+     - CLJS tests for option parsing and bar resolution.
+     - Playwright in `e2e/song.spec.ts`: `(export :song :from :b :to :b)` on a 3-section
+       song downloads a WAV whose length equals section `:b`'s duration plus the tail
+       (± one 128-frame block), and its first onset matches `:b`'s first event.
+     - An unknown section gives the typo hint.
+10. **Docs**: `docs/USAGE.md` "Own samples & recording" section (drop, button, `rec`,
    `local-samples`, `forget-samples`, storage limits, links don't carry local samples);
-   `README.md` quick-start line.
+   the export section gets `:from` / `:to` with an example and the note that effect
+   tails from before `:from` are not included; `README.md` quick-start line.
 
 ## Files to change
 
@@ -159,10 +216,15 @@ only and never required by a test namespace; the pure logic lives in `history.cl
 | `app/src/repulse/ui/status_model.cljs`, `status_head.cljs` | REC text for input takes |
 | `app/src/repulse/env/builtins/samples.cljs` | `rec`, `local-samples`, `forget-samples` |
 | `app/src/repulse/session.cljs` | share-link warning |
+| `packages/core/src/repulse/song.cljs` + test | pure `resolve-bar` (section name or bar) |
+| `app/src/repulse/env/builtins/song.cljs` | `play-from` uses `resolve-bar` |
+| `app/src/repulse/env/builtins/export.cljs` | `:from` / `:to` in `parse-song-opts` and `export-song` |
+| `app/src/repulse/song_transport.cljs`, `offline_render.cljs` | render a bar range; range filename |
 | `app/src/repulse/content/builtin_meta.edn` + `npm run gen:ai-docs` | names |
 | `app/public/css/…` | drop overlay style |
 | `playwright.config.ts` | second Chromium project with fake media flags |
 | `e2e/local-samples.spec.ts`, `e2e/rec.spec.ts`, `e2e/fixtures/local-kit/` | tests |
+| `e2e/song.spec.ts` | loop-region export test |
 | `docs/USAGE.md`, `README.md`, `ROADMAP.md` | docs |
 
 ## Definition of done
@@ -186,7 +248,15 @@ only and never required by a test namespace; the pure logic lives in `history.cl
       stuck REC status.
 - [ ] A share link of a project using `:my-kit` shows the local-bank warning.
 - [ ] No CSP change: `e2e/smoke.spec.ts` (production headers) stays green.
-- [ ] `builtin_meta.edn` entries for `rec`, `local-samples`, `forget-samples`;
+- [ ] `(export :song :from :b :to :b)` on a song with sections `:a` (4 bars), `:b` (8), `:c` (4) writes
+      `repulse-song-b-b.wav` with the length of 8 bars plus the tail (± one block), and
+      `(export :song :from 4 :to 12 :realtime)` captures the same bars in real time.
+- [ ] `(export :song :from :bb)` gives `Unknown section bb — did you mean b?`;
+      `(export :song :from :c :to :a)` gives `Error: :to must come after :from`.
+- [ ] `play-from` behaves exactly as before (its existing tests stay green) after moving
+      to the shared `resolve-bar`.
+- [ ] `builtin_meta.edn` entries for `rec`, `local-samples`, `forget-samples`, and the
+      `export` signature/doc updated with `:from` / `:to`;
       `check:ai-docs` clean; `npm run test:all` and `npx shadow-cljs compile app` pass.
 - [ ] Human check (🤖👂): record two bars of a real instrument or voice over a running beat
       and confirm the loop sits on the grid; drop a real sample folder.
@@ -203,3 +273,5 @@ only and never required by a test namespace; the pure logic lives in `history.cl
   Chrome, Firefox and Safari.
 - Don't change `recorder-processor.js` or the master-tap recorder used by
   `(export :song :realtime)`.
+- No `:from` / `:to` for `(export :stems)` or MIDI export, and no loop-region
+  *playback* (`play-from` already covers starting at a section).
