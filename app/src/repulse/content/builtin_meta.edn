@@ -883,8 +883,8 @@
               :category "special"
               :returns "any"
               :side-effects []
-              :examples ["(-> x (f a) (g b))"
-                         "(-> (seq :c4 :e4) (fast 2))"]
+              :examples ["(-> 60 (+ 7) (- 12))"
+                         "(-> {:note :c4} (assoc :amp 0.5) (get :amp))"]
               :see-also ["->>"]}
 
  :amp        {:type "function"
@@ -1673,7 +1673,7 @@
               :side-effects []
               :description "Classical nylon-string guitar. Soft fingertip attack (excitation 0.60), darker timbre, treble rolloff above 3.5 kHz."
               :examples ["(->> (scale :major :c4 (seq 0 2 4 5)) (synth :nylon))"
-                         "(->> (chord :minor :a3 (slow 2 (seq 0 2 4))) (synth :nylon) (amp 0.7))"]
+                         "(->> (chord :minor :a3) (synth :nylon) (amp 0.7))"]
               :see-also ["western" "lute" "harp" "synth"]}
 
  :guitar     {:type "keyword"
@@ -1694,7 +1694,7 @@
               :category "synth"
               :returns "event-param-map"
               :side-effects []
-              :examples ["(->> (chord :major :c4 (slow 2 (seq 0 2 4 7 4 2))) (synth :harp))"
+              :examples ["(->> (chord :major :c4) (synth :harp))"
                          "(->> (scale :major :c5 (seq 0 2 4 5)) (synth :harp) (amp 0.7))"]
               :see-also ["western" "pizz" "lute" "koto" "mandolin" "synth"]}
 
@@ -1836,7 +1836,7 @@
               :description "FM electric piano (Rhodes-style) — high modulator ratio (14×) gives metallic shimmer; zero sustain means it fades naturally after the transient."
               :returns "event-param-map"
               :side-effects []
-              :examples ["(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11))) (synth :epiano))"
+              :examples ["(->> (chord :major7 :c4) (synth :epiano))"
                          "(->> (scale :major :c4 (seq 0 2 4 5)) (synth :epiano) (amp 0.5))"]
               :see-also ["bell" "marimba" "fm" "synth"]}
 
@@ -2343,7 +2343,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(mix (sin freq) (tri freq))"
-                         "(mix (lpf 2000 a) (hpf 500 b))"]
+                         "(mix (lpf 2000 (saw freq)) (hpf 500 (sin freq)))"]
               :see-also ["gain" "sin" "defsynth"]}
 
  :gain       {:type "function"
@@ -2365,7 +2365,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(delay-node 0.25 (saw freq))"
-                         "(mix sig (gain 0.5 (delay-node 0.5 sig)))"]
+                         "(mix (saw freq) (gain 0.5 (delay-node 0.5 (saw freq))))"]
               :see-also ["mix" "gain" "defsynth"]}
 
  :env-perc   {:type "function"
@@ -2376,7 +2376,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(env-perc 0.01 0.3 (sin freq))"
-                         "(env-perc attack decay (lpf 2000 (saw freq)))"]
+                         "(env-perc 0.005 0.2 (lpf 2000 (saw freq)))"]
               :see-also ["env-asr" "env" "env-gen" "gain" "defsynth"]}
 
  :env-asr    {:type "function"
@@ -2387,7 +2387,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(env-asr 0.1 1.0 0.5 (sin freq))"
-                         "(env-asr 0.02 0.8 0.3 (lpf cutoff (saw freq)))"]
+                         "(env-asr 0.02 0.8 0.3 (lpf 1200 (saw freq)))"]
               :see-also ["env-perc" "env" "env-gen" "defsynth"]}
 
  :env        {:type "function"
@@ -2397,8 +2397,8 @@
               :category "ugen"
               :returns "EnvelopeDescriptor"
               :side-effects []
-              :examples ["(env [0 1 0] [0.01 0.5] [:lin :exp])"
-                         "(env [0 1 0.5 0] [0.01 0.1 0.5])"]
+              :examples ["(env-gen (env [0 1 0] [0.01 0.5] [:lin :exp]) (sin freq))"
+                         "(env-gen (env [0 1 0.5 0] [0.01 0.1 0.5]) (saw freq))"]
               :see-also ["env-gen" "env-perc" "env-asr"]}
 
  :env-gen    {:type "function"
@@ -2430,7 +2430,7 @@
               :category "ugen"
               :returns "nil"
               :side-effects ["audio"]
-              :examples ["(out :lfo (sin 4))" "(out :send (gain 0.3 sig))"]
+              :examples ["(out :lfo (sin 4))" "(out :send (gain 0.3 (sin freq)))"]
               :see-also ["in" "bus"]}
 
  :in         {:type "function"
@@ -3002,7 +3002,7 @@
                     :category "session"
                     :returns "String"
                     :side-effects ["storage" "dom" "audio"]
-                    :examples ["(restore! \"take A\")" "(restore! 12)"]
+                    :examples ["(restore! \"take A\")" "(restore! 1)"]
                     :see-also ["snapshot!" "history" "snapshots"]}
  :rename-snapshot! {:type "function"
                     :detail "(rename-snapshot! \"take A\" \"verse\") — rename a snapshot"
@@ -3095,7 +3095,7 @@
               :returns "any"
               :side-effects []
               :examples ["(if (> x 0) :bd :sd)"
-                         "(if (= (mod cycle 4) 0) (fast 2 pat) pat)"]
+                         "(if (> n 1) (fast 2 pat) pat)"]
               :see-also ["let" "do"]}
 
  :do         {:type "keyword"
@@ -3190,7 +3190,7 @@
               :category "util"
               :returns "vector"
               :side-effects []
-              :examples ["(conj [1 2 3] 4)" "(conj patterns new-pat)"]
+              :examples ["(conj [1 2 3] 4)" "(conj patterns (seq :hh))"]
               :see-also ["cons" "concat" "vec"]}
 
  :count      {:type "function"
@@ -3240,7 +3240,7 @@
               :category "util"
               :returns "boolean"
               :side-effects []
-              :examples ["(empty? [])" "(empty? (filter odd? (range 4)))"]
+              :examples ["(empty? [])" "(empty? (filter (fn [i] (> i 9)) (range 4)))"]
               :see-also ["count" "first"]}
 
  :cons       {:type "function"
@@ -3291,7 +3291,7 @@
               :category "util"
               :returns "sequence"
               :side-effects []
-              :examples ["(filter even? (range 8))"
+              :examples ["(filter (fn [i] (= 0 (mod i 2))) (range 8))"
                          "(filter (fn [x] (> x 2)) [1 2 3 4])"]
               :see-also ["map" "reduce" "empty?"]}
 
@@ -3322,7 +3322,7 @@
               :category "util"
               :returns "number"
               :side-effects []
-              :examples ["(mod 7 4)" "(mod cycle 3)"]
+              :examples ["(mod 7 4)" "(mod 10 3)"]
               :see-also ["quot" "abs"]}
 
  :quot       {:type "function"
@@ -3342,7 +3342,7 @@
               :category "util"
               :returns "number"
               :side-effects []
-              :examples ["(abs -5)" "(abs (- x y))"]
+              :examples ["(abs -5)" "(abs (- x n))"]
               :see-also ["mod" "max" "min"]}
 
  :max        {:type "function"
@@ -3502,7 +3502,7 @@
               :category "util"
               :returns "boolean"
               :side-effects []
-              :examples ["(not true)" "(not (empty? xs))"]
+              :examples ["(not true)" "(not (empty? degrees))"]
               :see-also ["and" "or" "if"]}
 
  :and        {:type "keyword"
@@ -3512,7 +3512,7 @@
               :category "special"
               :returns "any"
               :side-effects []
-              :examples ["(and (> x 0) (< x 10))" "(and pat1 pat2)"]
+              :examples ["(and (> x 0) (< x 10))" "(and x (seq :bd :sd))"]
               :see-also ["or" "not" "if"]}
 
  :or         {:type "keyword"
@@ -3553,7 +3553,7 @@
               :category "util"
               :returns "number"
               :side-effects []
-              :examples ["(* 2 3)" "(* factor n)"]
+              :examples ["(* 2 3)" "(* 2 n)"]
               :see-also ["+" "-" "/"]}
 
  :/          {:type "function"
@@ -3635,7 +3635,7 @@
               :category "util"
               :returns "any"
               :side-effects []
-              :examples ["(get m :key)" "(get m :k default)"]
+              :examples ["(get m :key)" "(get m :missing 0)"]
               :see-also ["assoc" "merge" "keys"]}
 
  :assoc      {:type "function"
@@ -3655,7 +3655,7 @@
               :category "util"
               :returns "map"
               :side-effects []
-              :examples ["(merge {:a 1} {:b 2})" "(merge defaults overrides)"]
+              :examples ["(merge {:a 1} {:b 2})" "(merge {:amp 0.8 :pan 0} {:pan 0.5})"]
               :see-also ["assoc" "get"]}
 
  :keys       {:type "function"

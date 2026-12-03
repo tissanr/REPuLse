@@ -10,7 +10,13 @@ npm run test:rust     # Rust AudioEngine tests
 npm run test:e2e      # Browser offline audio tests
 npm run test:all      # Full local verification suite
 ./scripts/test-all.sh # Same full suite
+npm run test:e2e:coverage  # e2e on Chromium with V8 coverage → coverage/e2e/summary.md (+ .json)
+npm run test:e2e:browsers  # also Firefox and WebKit, tests tagged @cross only
 ```
+
+`test:e2e:browsers` needs `npx playwright install firefox webkit` once. Fuzz knobs:
+`REPULSE_FUZZ_SEED=<seed>` (the seed is in the test title) and `REPULSE_FUZZ_N=<count>`
+(default 200).
 
 Run `npm run test:all` after every code phase before marking the phase delivered.
 For docs-only or prompt-only changes, `npm test` is the minimum acceptable check.
@@ -38,6 +44,88 @@ For docs-only or prompt-only changes, `npm test` is the minimum acceptable check
 | Messages | inspector notes, loose-fx hint, command-bar slider, export guard (`e2e/messages.spec.ts`) | `npm run test:e2e` |
 | Measured sound | filter centroid, amp/slider RMS, `rate` pitch, `accelerate` glide, master-reverb tail (`e2e/audio-properties.spec.ts`) | `npm run test:e2e` |
 | Release build | WASM build and shadow-cljs release build | CI `release-build` |
+| Every documented example | one test per `builtin_meta.edn` name: each example runs (harness, `defsynth` for UGens, or the full app with tracks/song/snapshot context and mocked network), finite event bounds, ≥ 1 event in 4 cycles for source/transform, finite PCM for audio/synth/param/effect; allow-lists that fail when stale (`e2e/gen-examples.spec.ts`) | `npm run test:e2e` |
+| Demos and tutorial | all 9 demos and 8 chapters load from the command bar, play with Alt+Enter and schedule onsets; sample manifests routed to a local WAV fixture (`e2e/gen-content.spec.ts`) | `npm run test:e2e` |
+| Editor sweeps | E7 highlight class of every env name, E8 hover signature of every documented name (4 parallel chunks), E9 completion for every 11th name (`e2e/editor.spec.ts`) | `npm run test:e2e` |
+| Error catalogue | exact texts of the did-you-mean, reader, track-option, sound, synth-voice, snapshot and invalid-argument messages, underline on the token (`e2e/error-messages.spec.ts`) | `npm run test:e2e` |
+| Fuzz | 200 seeded programs as `(track :fz …)`: no page error, typed output, < 2 s; the app still plays afterwards (`e2e/fuzz.spec.ts`, generator `e2e/helpers/fuzz-gen.ts`, known failures `e2e/fixtures/fuzz-known.txt`) | `npm run test:e2e` |
+| Layout | ARIA snapshots of 8 layout states, editor ≥ 500 px, no horizontal overflow, status head visible at 1280×800 and 1024×700 (`e2e/layout.spec.ts`) | `npm run test:e2e` |
+| Snippet submit | share modal: code/BPM prefill, required title, tag chips and typed tags, POST body, server error, Escape/backdrop (`e2e/snippet-submit-modal.spec.ts`) | `npm run test:e2e` |
+| AI tools | every read-only tool, Freesound, web search and BPM proposal through a mocked model; OpenAI and Google request/response formats (`e2e/ai-tools.spec.ts`) | `npm run test:e2e` |
+| Signed-in session | fake Supabase session: header name, community library with my ratings, star/report/delete with the bearer token, sign-out (`e2e/auth-session.spec.ts`) | `npm run test:e2e` |
+| Cross-browser | Firefox + WebKit for `@cross` tests (smoke S1–S2, editor E1–E5, `audio-render`, `gen-examples` harness route, `error-messages`) | `npm run test:e2e:browsers` (opt-in, not in CI) |
+
+## Measured E2E Coverage
+
+`npm run test:e2e:coverage` (Phase TEST4) records V8 coverage of every REPuLse namespace
+the e2e pages load — the app build (`/js/cljs-runtime/repulse.*.js`) and the TEST1 harness
+build (`/test-js/…`, mapped onto the app files; the builds differ only in gensym numbers) —
+and writes `coverage/e2e/summary.md` / `.json`: per namespace, function and byte coverage
+and the never-called functions (demunged; anonymous ones by line of the compiled file).
+
+How functions are counted: a multi-arity or variadic CLJS function (dispatcher plus one JS
+function per arity) is one function, called when any arity ran. Code the compiler generates
+for `defrecord` / `deftype` / `reify` / `defprotocol` (cljs.core protocol methods, `getBasis`,
+printers, `map->X`, protocol dispatch fallbacks) is not counted. V8 lists a function nested
+in a never-called function only as part of its parent, so such functions are not counted
+either. Byte coverage counts every byte of the compiled file.
+
+| Measured on 2026-11-28 (local, Chromium) | All namespaces (app + core + lisp) | App namespaces only | Bytes |
+|---|---:|---:|---:|
+| Baseline: the e2e suite before TEST4 (31 specs, 324 tests) | 78.0 % (3333/4275) | 84.1 % (2521/2998) | 66.2 % |
+| After TEST4 parts A and D (generated, fuzz, layout specs) | 88.4 % | 86.3 % | 72.5 % |
+| Final, after part C (submit modal, AI tools, signed-in session) | **89.8 %** (4212/4690) | **88.4 %** (2794/3160) | 74.3 % |
+
+The rise is **+11.8 percentage points** over all namespaces and +4.3 over the app
+namespaces alone, short of the +15 the TEST4 spec asked for (see the TEST4 PR). Most of the
+rest is reachable only through hardware (MIDI), a real login or AI key, long real-time
+captures, or error branches of network code.
+
+The 15 lowest namespaces at the baseline:
+
+| Namespace | Functions | Function % | Byte % |
+|---|---:|---:|---:|
+| `repulse.envelope` | 0/8 | 0 | 32.7 |
+| `repulse.lisp.builtins.types` | 1/8 | 12.5 | 46.1 |
+| `repulse.lisp.builtins.collection` | 10/34 | 29.4 | 27.8 |
+| `repulse.env.builtins.content` | 1/3 | 33.3 | 23.2 |
+| `repulse.lisp.builtins.random` | 10/28 | 35.7 | 36.6 |
+| `repulse.api` | 5/13 | 38.5 | 24.3 |
+| `repulse.lisp.builtins.arith` | 4/9 | 44.4 | 32.6 |
+| `repulse.lisp.builtins.signals` | 6/13 | 46.2 | 44.7 |
+| `repulse.plugins` | 8/17 | 47.1 | 58.4 |
+| `repulse.lisp.builtins.math` | 14/29 | 48.3 | 31 |
+| `repulse.ai.injection-guard` | 3/6 | 50 | 26.8 |
+| `repulse.auth` | 6/12 | 50 | 41.9 |
+| `repulse.env.builtins.session` | 2/4 | 50 | 13.5 |
+| `repulse.env.builtins.song` | 5/10 | 50 | 26.9 |
+| `repulse.ui.snippet-submit-modal` | 11/22 | 50 | 50.2 |
+
+The 15 lowest after TEST4:
+
+| Namespace | Functions | Function % | Byte % |
+|---|---:|---:|---:|
+| `repulse.envelope` | 1/8 | 12.5 | 36 |
+| `repulse.env.builtins.session` | 4/8 | 50 | 42.3 |
+| `repulse.specs` | 37/65 | 56.9 | 85.3 |
+| `repulse.env.builtins.song` | 8/14 | 57.1 | 45.3 |
+| `repulse.plugins` | 11/18 | 61.1 | 81.3 |
+| `repulse.history-idb` | 9/14 | 64.3 | 58.9 |
+| `repulse.snippets.sandbox` | 46/67 | 68.7 | 56.3 |
+| `repulse.ai.models` | 29/41 | 70.7 | 34.2 |
+| `repulse.song` | 52/72 | 72.2 | 36.2 |
+| `repulse.api` | 16/22 | 72.7 | 68.6 |
+| `repulse.plugins.compressor` | 6/8 | 75 | 78.1 |
+| `repulse.ui.modal-stack` | 6/8 | 75 | 86.4 |
+| `repulse.midi` | 25/33 | 75.8 | 65.8 |
+| `repulse.ai.agent-loop` | 21/27 | 77.8 | 55.6 |
+| `repulse.session` | 30/38 | 78.9 | 51.1 |
+
+Namespaces still under 40 % function coverage, and why:
+
+| Namespace | Coverage | Reason |
+|---|---:|---|
+| `repulse.envelope` | 12.5 % | Its curve samplers (`lin`/`exp`/`sin`/`welch`/custom) build the `env-gen` breakpoint tables of a `defsynth` envelope; the e2e examples reach only `total-duration`. Every function is unit-tested in `packages/core/src/repulse/envelope_test.cljs`. |
 
 ## Release-Protocol Coverage
 
@@ -199,7 +287,7 @@ AudioContext -> AudioWorkletNode -> Rust/WASM AudioEngine -> captured PCM
 - Randomized pattern determinism for `choose`, `sometimes`, `degrade`, and related
   functions.
 - External network flows such as Freesound and remote sample repository loading.
-- Editor interaction beyond what `editor`, `project-share` and `snippets-lib` specs cover (see the coverage table below).
+- Editor interaction beyond what `editor`, `project-share` and `snippets-lib` specs cover (see the coverage table above).
 - MIDI hardware input/output behavior.
 
 ## Adding Coverage For New Phases
@@ -216,6 +304,9 @@ When adding a feature, update the closest layer:
 
 If a phase adds user-facing syntax, also update README/USAGE docs and keep the
 syntax highlighting/completion/AI-docs workflows in sync.
+
+New built-ins get tested by `gen-examples` automatically through their
+`builtin_meta.edn` examples. Make each example runnable on its own.
 
 Manual checks (what needs ears, a device, a login or the deployment) go in the PR, not in a file: every
 PR's description ends with a `## Test protocol` task list that the reviewer ticks off on

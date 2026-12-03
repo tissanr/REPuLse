@@ -1664,3 +1664,24 @@
          (err-msg "(stakc :bd)")))
   (testing "a short typo is not matched to a name two edits away"
     (is (= "Undefined symbol: sqe" (err-msg "(sqe :bd)")))))
+
+;;; ── Phase TEST4: host errors from wrong arguments are typed messages ───
+;;; e2e/fuzz.spec.ts found these; before, the output was the host TypeError text
+;;; "Cannot read properties of undefined (reading 'cljs$core$IFn$_invoke$arity$1')".
+
+(deftest test4-host-errors-are-typed
+  (is (= "off: invalid arguments (1 argument given)" (err-msg "(off 11)")))
+  (is (= "jux: invalid arguments (0 arguments given)" (err-msg "(jux)")))
+  (is (= "apply: invalid arguments (0 arguments given)" (err-msg "(apply)")))
+  (testing "the innermost call is named, not the enclosing one"
+    (is (= "jux: invalid arguments (0 arguments given)" (err-msg "(fast 2 (jux))"))))
+  (testing "a CLJS arity error is reported the same way"
+    (is (= "chord: invalid arguments (3 arguments given)" (err-msg "(chord :major :c4 (seq 0 2))"))))
+  (testing "typed errors pass through unchanged"
+    (is (= "Undefined symbol: nope" (err-msg "(nope 1)")))
+    (is (re-find #"^Expected a number" (err-msg "(fast :x (seq :bd))"))))
+  (testing "signal rejects a non-function at eval time, not at query time"
+    (is (= "signal expects a function of time, e.g. (signal (fn [t] (* t 2)))"
+           (err-msg "(signal 5)")))
+    (is (= "signal expects a function of time, e.g. (signal (fn [t] (* t 2)))"
+           (err-msg "(signal)")))))

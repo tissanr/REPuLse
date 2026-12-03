@@ -2513,7 +2513,7 @@ tuning needed — just name the instrument:
      (amp 0.7))
 
 ;; Rhodes electric piano chord
-(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11)))
+(->> (chord :major7 :c4)
      (synth :epiano)
      (amp 0.5))
 
@@ -5466,7 +5466,20 @@ Error: seq is not a function  (when called wrong)
 Typo detection uses Levenshtein distance, and the allowed distance grows with the length of
 the name you typed: 1 edit for names of up to 4 letters, 2 for up to 8, 3 for longer ones.
 `(palindrom …)` suggests `palindrome` and `(stakc …)` suggests `stack`, while `(sqe …)` (two
-edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion.
+edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion. When
+two names are equally close, the one sharing the longer prefix with what you typed wins, then
+the alphabetically first: `(sek …)` suggests `seq` (not `set`).
+
+A built-in called with arguments it cannot use names itself and counts the arguments,
+and the underline sits on the name:
+
+```
+Error: off: invalid arguments (1 argument given)
+Error: chord: invalid arguments (3 arguments given)
+Error: signal expects a function of time, e.g. (signal (fn [t] (* t 2)))
+```
+
+Check the built-in's signature in its hover doc (or `docs/ai/builtins.json`).
 
 Unknown sound names are reported as warnings rather than errors — the code still plays:
 

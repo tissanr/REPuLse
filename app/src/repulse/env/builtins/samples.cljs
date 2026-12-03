@@ -17,6 +17,9 @@
        ([flt] (samples/format-banks (leval/unwrap flt))))
 
    "bank"
+   ;; TEST4: prefix arrives source-wrapped, so test the unwrapped value —
+   ;; (bank nil) used to fail with "Doesn't support name".
    (fn [prefix]
-     (samples/set-bank-prefix! (leval/unwrap prefix))
-     (str "bank: " (if prefix (name (leval/unwrap prefix)) "cleared")))})
+     (let [p (leval/unwrap prefix)]
+       (samples/set-bank-prefix! p)
+       (str "bank: " (if p (name p) "cleared"))))})

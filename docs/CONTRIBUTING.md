@@ -253,6 +253,8 @@ npm test              # CLJS unit and integration tests (core, lisp, selected ap
 npm run test:rust     # Rust AudioEngine tests
 npm run test:e2e      # Playwright offline-audio browser tests
 npm run test:all      # all three
+npm run test:e2e:coverage   # e2e with V8 coverage → coverage/e2e/summary.md
+npm run test:e2e:browsers   # also Firefox and WebKit, @cross tests only
 ```
 
 Before the first `npm run test:e2e`, install the browser once:
@@ -268,6 +270,20 @@ read the WAV of `(export …)` from the full app); they do not capture the produ
 AudioWorklet + WASM path live. The e2e server (`scripts/serve-static.mjs`) sends the
 `vercel.json` headers, including the CSP, so a CSP violation fails `e2e/smoke.spec.ts`. [TESTPLAN.md](TESTPLAN.md) has the
 full coverage map.
+
+**Generated and fuzz tests (Phase TEST4).** `e2e/gen-examples.spec.ts` evaluates every example in
+`builtin_meta.edn`, so a new built-in is tested as soon as its examples are written: make each
+example runnable on its own. `e2e/fuzz.spec.ts` runs 200 generated programs from a fixed seed
+(the seed is in the test title). To reproduce a failure, run
+`REPULSE_FUZZ_SEED=<seed> npx playwright test e2e/fuzz.spec.ts`; the failing program is also
+written to `test-results/fuzz-<seed>-<index>.lisp`. `REPULSE_FUZZ_N=2000` runs more programs.
+A crash you cannot fix goes into `e2e/fixtures/fuzz-known.txt` with a reason.
+
+**E2E coverage.** `npm run test:e2e:coverage` runs the suite on Chromium with V8 coverage and
+writes `coverage/e2e/summary.md` (per-namespace function and byte coverage, sorted from the
+lowest, plus every never-called function) and `coverage/e2e/summary.json`. Use it to find the
+code no e2e test reaches. `npm run test:e2e:browsers` adds Firefox and WebKit for the tests
+tagged `@cross` (install them first: `npx playwright install firefox webkit`).
 
 ---
 
