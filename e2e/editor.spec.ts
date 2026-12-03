@@ -315,7 +315,7 @@ test.describe('E8: hover shows the builtin_meta.edn signature for every document
 test('E9: typing the first 3 characters of every 11th name offers it', async ({ page }) => {
   await load(page);
   const sample = Object.keys(META).sort().filter((_, i) => i % 11 === 0);
-  expect(sample.length).toBe(40);
+  expect(sample.length).toBe(42); // ceil(names / 11); TL8 added 22 names
   const popup = page.locator('.cm-tooltip-autocomplete');
   const missing: string[] = [];
   for (const n of sample) {
