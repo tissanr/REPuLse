@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase WS2 — (master …) form, outline group and inspector block against the
 // real app page.

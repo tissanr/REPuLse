@@ -14,7 +14,12 @@
    "brand" core/brand "berlin" core/berlin
 
    ;; Constructors
+   ;; TEST4 (fuzz): validate here — a non-function used to fail only when the
+   ;; pattern was queried, with a host TypeError.
    "signal" (fn [f]
+              (when-not (fn? f)
+                (throw (ex-info "signal expects a function of time, e.g. (signal (fn [t] (* t 2)))"
+                                {:type :eval-error})))
               (core/signal (fn [t] (u/unwrap (f (core/rat->float t))))))
    "steady" (fn [v] (core/steady (u/unwrap v)))
    "irand"  (fn [n] (core/irand (u/pat-arg n)))

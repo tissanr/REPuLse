@@ -30,8 +30,35 @@
   [f]
   (let [f (u/unwrap f)] (fn [v] (u/unwrap (f v)))))
 
+(defn- bools+p
+  "Builtin (f trigger pat) with curried form (f trigger); trigger patternable."
+  [f]
+  (fn
+    ([t]   (let [t (u/pat-arg t)] (fn [p] (f t (u/pat-arg p)))))
+    ([t p] (f (u/pat-arg t) (u/pat-arg p)))))
+
+(defn- apply-fns
+  "A Lisp function, or a pattern of functions, made safe for core/apply-pat."
+  [f]
+  (let [f (u/unwrap f)]
+    (if (core/pattern? f)
+      (core/fmap (fn [g] (if (fn? (u/unwrap g)) (xf g) g)) f)
+      (xf f))))
+
 (defn make-builtins []
-  {"struct"  (n+p core/struct)
+  {"silence" core/silence
+   "gap"     (fn [n] (core/gap (u/->num n)))
+   "pace"    (fn
+               ([n]   (let [n (u/pat-arg n)] (fn [p] (core/pace n (u/pat-arg p)))))
+               ([n p] (core/pace (u/pat-arg n) (u/pat-arg p))))
+   "keep-if" (bools+p core/keep-if)
+   "reset"   (bools+p core/reset-on)
+   "restart" (bools+p core/restart-on)
+   "apply-pat"
+   (fn
+     ([f]   (let [f (apply-fns f)] (fn [p] (core/apply-pat f (u/unwrap p)))))
+     ([f p] (core/apply-pat (apply-fns f) (u/unwrap p))))
+   "struct"  (n+p core/struct)
    "mask"    (n+p core/mask)
    "invert"  (p1 core/invert)
    "brak"    (p1 core/brak)

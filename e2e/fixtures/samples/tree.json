@@ -1,0 +1,14 @@
+{
+  "sha": "0000000000000000000000000000000000000000",
+  "url": "https://api.github.com/repos/test/repo/git/trees/main",
+  "tree": [
+    { "path": "README.md", "mode": "100644", "type": "blob", "size": 42 },
+    { "path": "kick", "mode": "040000", "type": "tree" },
+    { "path": "kick/kick1.wav", "mode": "100644", "type": "blob", "size": 3572 },
+    { "path": "kick/kick2.wav", "mode": "100644", "type": "blob", "size": 3572 },
+    { "path": "snare", "mode": "040000", "type": "tree" },
+    { "path": "snare/snare1.wav", "mode": "100644", "type": "blob", "size": 3572 },
+    { "path": "snare/snare2.wav", "mode": "100644", "type": "blob", "size": 3572 }
+  ],
+  "truncated": false
+}

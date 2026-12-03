@@ -38,11 +38,20 @@
         (<= n 8) 2
         :else    3))
 
+(defn common-prefix-length
+  "Number of leading elements a and b share."
+  [a b]
+  (count (take-while true? (map = a b))))
+
 (defn typo-hint
   "The element of known closest to name, when it is within max-typo-distance of
-   name's length; otherwise nil. On equal distances the last candidate wins."
+   name's length; otherwise nil. On equal distances the candidate sharing the
+   longer prefix with name wins, then the alphabetically first, so the hint never
+   depends on the order of known (an env is a hash map)."
   [name known]
   (when (seq known)
-    (let [best (apply min-key #(levenshtein name (str %)) known)]
+    (let [score (fn [k] (let [s (str k)]
+                          [(levenshtein name s) (- (common-prefix-length name s)) s]))
+          best  (reduce (fn [a b] (if (neg? (compare (score b) (score a))) b a)) known)]
       (when (<= (levenshtein name (str best)) (max-typo-distance (count name)))
         best))))

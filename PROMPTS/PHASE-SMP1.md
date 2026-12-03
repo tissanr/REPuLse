@@ -9,7 +9,9 @@
 **Milestone:** 4 — Sketchpad
 **Depends on:** TL6 (`loop-at`, sample playback control), SK2 (IndexedDB pattern in
 `history_idb.cljs`), EXP1/SONG1 (`recorder-processor.js` frame-exact recorder) — all
-delivered. Recommended: TEST2 (`captureLive`, network fixtures) for the e2e tests.
+delivered. Recommended: TEST2 for the e2e tests — `captureLive` / `playAndCapture` from
+`e2e/helpers/live.ts` for recorded takes, `routeFixtureRepo` from
+`e2e/helpers/sample-fixtures.ts` for network sample fixtures.
 
 ## Goal
 
