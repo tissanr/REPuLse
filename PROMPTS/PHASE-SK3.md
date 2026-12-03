@@ -4,7 +4,9 @@
 > **Automation:** 🤖👂 auto + human check — quantising and code generation are pure functions testable with synthetic MIDI note streams, and the record flow can be driven in Playwright with a mocked Web MIDI input; final acceptance needs a person playing a real keyboard against the click.
 
 **Milestone:** M4 — Sketchpad
-**Depends on:** SONG4 (insert into a new buffer), TL1 (patterned params); KIT1 (`velocity` parameter — falls back to `amp` if KIT1 is not delivered yet). Phase N (Web MIDI access) already delivered.
+**Depends on:** SONG4 (insert into a new buffer), TL1 (patterned params); KIT1 (`velocity` parameter — falls back to `amp` if KIT1 is not delivered yet). Phase N (Web MIDI access) already delivered. Recommended: TEST2 — feed note input
+through `e2e/helpers/midi-mock.ts` so capture, quantising and code generation are tested
+without a keyboard.
 
 ## Goal
 

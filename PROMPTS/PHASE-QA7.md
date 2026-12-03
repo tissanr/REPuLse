@@ -5,6 +5,9 @@
 
 **Milestone:** none (quality track)
 **Depends on:** QA1–QA4 delivered (they touch the files that get split, and QA4 adds the strict lint gate).
+**Order:** Tooling block, before TEST4 and TEST2 (reordered 2026-12-03). TEST2 does not edit
+`.github/workflows/`; it relies on this phase for CI on pushes to `dev`. If TEST2 lands
+first, split `audio.cljs` on top of its `engine-stats` / `capture-live!` additions.
 
 ## Goal
 
