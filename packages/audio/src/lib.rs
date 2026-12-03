@@ -36,10 +36,10 @@ mod transition_tests;
 #[cfg(test)]
 #[path = "tests/sends.rs"]
 mod send_tests;
-// ── Phase TL7c: envelopes, pitch, vowel, coarse, postgain ────────────────
 #[cfg(test)]
 #[path = "tests/syn6.rs"]
 mod syn6_tests;
+// ── Phase TL7c: envelopes, pitch, vowel, coarse, postgain ────────────────
 #[cfg(test)]
 #[path = "tests/tl7c.rs"]
 mod tl7c_tests;

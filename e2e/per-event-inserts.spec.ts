@@ -152,7 +152,7 @@ test('events without inserts create no extra filter or shaper nodes', async ({ p
 });
 
 // JS↔WASM parity. PARITY_DB is the WASM render of the same parameters, pinned in
-// packages/audio/src/lib.rs (tl7a_insert_tests::PARITY_DB): the 5th (1308 Hz,
+// packages/audio/src/tests/tl7a_insert.rs (tl7a_insert_tests::PARITY_DB): the 5th (1308 Hz,
 // nearest 1200 Hz) and 15th (3924 Hz, nearest 4000 Hz) harmonics of a C4 saw
 // through lpf 1200 / resonance 4, in dB relative to the 262 Hz fundamental.
 const PARITY_DB = [-4.69, -44.36];

@@ -366,7 +366,7 @@ effect plugins (`(fx …)`, global chain or per track) and no per-event effects 
 
 Things the inventory turned up in existing code and docs:
 
-- USAGE.md documents `(synth :trumpet-cup)`, but neither `fm_preset` in `lib.rs` nor the
+- USAGE.md documents `(synth :trumpet-cup)`, but neither `fm_preset` in `voices/fm.rs` nor the
   dispatch set in `audio.cljs` knows it. It falls through to a plain sine. SYN6 adds the
   preset and a warning for unknown voice names.
 - `:synth-brass`, `:harmon-out` and `:harmon-in` work but are missing from the USAGE.md

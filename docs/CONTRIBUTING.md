@@ -236,7 +236,7 @@ drift.
 
 ### Adding a synthesized voice
 
-Voices live in `packages/audio/src/lib.rs`. Read the "WASM synthesis — architectural
+Voices live in `packages/audio/src/voices/` (the `Voice` enum in `voices/mod.rs`, one file per model). Read the "WASM synthesis — architectural
 decisions" section of [CLAUDE.md](../CLAUDE.md) first: the render callback must stay
 allocation-free. Rebuild with `npm run build:wasm` and test with `npm run test:rust`.
 

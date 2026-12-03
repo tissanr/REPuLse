@@ -27,7 +27,7 @@
       @last-heard)))
 
 ;; Ping-pong meter buffers: :latest holds the last snapshot from the worklet
-;; (rings, peaks, RMS — lib.rs meter_snapshot layout), :spare is sent with the
+;; (rings, peaks, RMS — engine.rs meter_snapshot layout), :spare is sent with the
 ;; next request. One request is in flight at a time.
 (def ^:private meter-snapshot-len (+ (* n-meter-slots meter-len) (* 2 n-meter-slots)))
 (defonce ^:private meter-bufs

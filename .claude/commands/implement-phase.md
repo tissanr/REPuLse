@@ -78,6 +78,7 @@ Update `README.md` too if the phase adds user-facing syntax or changes the quick
 - Add a **Delivered:** section with 2–6 bullet points summarising what was built (match the style of existing delivered phases)
 - In the **Implementation order** table, set the phase's *Status* cell from 📋 to ✅
 - In **Where we stand** at the top, bump the milestone's *Delivered* count, drop the phase from *Still open*, update the *Next* lines if they named it, and set the date
+- Move the whole delivered section to the end of `docs/ROADMAP-ARCHIVE.md` (keeps `ROADMAP.md` short; it holds only planned phases) and link the table row's phase name to its archive anchor, like the other ✅ rows
 
 ### 7. Write the test protocol (Rule 5)
 

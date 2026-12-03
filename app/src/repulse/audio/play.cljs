@@ -45,7 +45,7 @@
     (.. ^js node -port
         (postMessage
           (cond-> (if (or ins snd pm)
-            ;; Slot layout = lib.rs trigger_v3 (appended, never reordered):
+            ;; Slot layout = engine.rs trigger_v3 (appended, never reordered):
             ;; 0–3 voice · 4–11 inserts · 12–14 room delay orbit · 15–40 TL7c.
             ;; 41–43 SYN6 cutoff LFO (after TL7c's slots).
             (let [lfo (:lp-lfo ins)
