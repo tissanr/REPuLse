@@ -53,6 +53,9 @@ For docs-only or prompt-only changes, `npm test` is the minimum acceptable check
 | Snippet submit | share modal: code/BPM prefill, required title, tag chips and typed tags, POST body, server error, Escape/backdrop (`e2e/snippet-submit-modal.spec.ts`) | `npm run test:e2e` |
 | AI tools | every read-only tool, Freesound, web search and BPM proposal through a mocked model; OpenAI and Google request/response formats (`e2e/ai-tools.spec.ts`) | `npm run test:e2e` |
 | Signed-in session | fake Supabase session: header name, community library with my ratings, star/report/delete with the bearer token, sign-out (`e2e/auth-session.spec.ts`) | `npm run test:e2e` |
+| Live audio path | `captureLive` of the real AudioContext → `repulse-processor` worklet → recorder: onsets, amp, pan, decay, voice cleanup and cap (engine counters), FM/pluck/oscillator voices, master reverb, track filter, orbit send, limiter plugin, live ↔ offline-export parity (`e2e/live-audio.spec.ts` L1–L12) | `npm run test:e2e` |
+| Web MIDI (mocked) | fake `requestMIDIAccess`: `midi-out` notes/channel/velocity, clock out, clock in, CC mapping, sync + CC, sync off; known bugs pinned with `test.fail()` for QA6 (`e2e/midi.spec.ts` D1–D7) | `npm run test:e2e` |
+| Sample repo over the network (mocked) | `(samples! "github:test/repo")` from a local fixture repo: banks, live playback, main → master fallback, broken `.edn` manifest (`e2e/samples-net.spec.ts` N1–N4, `e2e/fixtures/samples/`) | `npm run test:e2e` |
 | Cross-browser | Firefox + WebKit for `@cross` tests (smoke S1–S2, editor E1–E5, `audio-render`, `gen-examples` harness route, `error-messages`) | `npm run test:e2e:browsers` (opt-in, not in CI) |
 
 ## Measured E2E Coverage
@@ -170,12 +173,12 @@ others are pre-ticked in Teil 2 with their test name.
 | 95 | Inspector with the AI rail open | `ai-rail.spec › A13` | TEST3 |
 | 98 | Master reverb tail in the export | `audio-properties.spec › M5` | TEST3 |
 | 107 | Only one export at a time | `messages.spec › R107` | TEST3 |
-| 108 | Live playback: e-piano with reverb sounds as before | export path: `export-parity.spec › FM e-piano exports…`, `audio-properties.spec › M5`; the live AudioWorklet path is TEST2 | covered |
+| 108 | Live playback: e-piano with reverb sounds as before | live path: `live-audio.spec › L8` (FM e-piano + master reverb, tail > 10× the dry tail); export path: `export-parity.spec › FM e-piano exports…`, `audio-properties.spec › M5` | covered |
 | 110 | Track FX in playback: duller drums | `audio-properties.spec › M1` | TEST3 |
 | 122 | Velocity and chords in MIDI export | `midi_export_test › amp->velocity-test`; `stems-midi.spec › (midi-export :song) downloads…` | covered |
 | 131 | `(export :song)` with master FX | `export-parity.spec › offline (export :song) matches the real-time capture`; `audio-properties.spec › M5` | covered |
 | 132 | `(export :song :realtime)` | `export-parity.spec › :realtime keeps the SONG1 capture and its messages` | covered |
-| 133 | Live `midi-out` velocity | needs a MIDI device | manual — MIDI device |
+| 133 | Live `midi-out` velocity | `midi.spec › D2` (mocked output: `(amp 0.5)` → velocity 64); a real device stays a hardware check | covered |
 | 134 | Stems in a DAW | needs a DAW | manual — DAW |
 | 135 | `pick` with a map | `core_test › tl4b-pick-name`; `integration_test › tl4b-lisp-pick` | covered |
 | 136 | `pick` with mini-notation | `integration_test › tl4b-lisp-pick` | covered |
@@ -238,7 +241,8 @@ others are pre-ticked in Teil 2 with their test name.
 | 222 | `(synth :saw)` arpeggio | `integration_test` (the `(synth :saw …)` assertions near line 215); `per-event-inserts.spec › lpf 400 lowers the 8th saw harmonic…` | covered |
 | 223 | Login, insert a snippet | real GitHub OAuth login | manual — login |
 
-Totals: 47 covered, 39 TEST3, 14 manual (of 100).
+Totals: 48 covered, 39 TEST3, 13 manual (of 100). Phase TEST2 moved #133 (live `midi-out`
+velocity) from manual to covered and added the live-path test to #108.
 
 Test names are `<spec>.spec.ts › <test id or title>` for Playwright and
 `<file>_test › <deftest>` for ClojureScript. `messages.spec` holds the checks that no
@@ -270,25 +274,36 @@ other spec asserted (R45, R46, R59, R84, R107).
 
 ## Browser Audio Boundary
 
-TEST1 browser tests use `OfflineAudioContext` and report the `"offline-js"`
-backend. They verify the offline render/export-style path, not live production
-AudioWorklet + WASM capture.
+Three paths render audio in the browser tests:
 
-Production browser audio capture is TEST2 scope:
+| Path | What runs | Used by |
+|---|---|---|
+| TEST1 offline harness | `test-harness.html`, `OfflineAudioContext`, the `"offline-js"` backend (JS voices, no FX chains) | `audio-render`, `audio-properties` M2–M4, `gen-examples` |
+| EXP1 offline WASM | the full app's `(export N)`: `OfflineAudioContext` + the WASM worklet + the real FX plugins, read from the downloaded WAV (`e2e/helpers/app-export.ts`) | `export-parity`, `audio-properties` M1/M5, `fx-effects` |
+| TEST2 live path | the full app playing in a real `AudioContext`: scheduler → `trigger_v2`/`trigger_v3` → `repulse-processor` AudioWorklet (Rust/WASM `AudioEngine`) → master FX → recorder worklet | `live-audio`, `samples-net` N2 |
 
 ```text
-AudioContext -> AudioWorkletNode -> Rust/WASM AudioEngine -> captured PCM
+AudioContext -> AudioWorkletNode -> Rust/WASM AudioEngine -> master FX -> recorder -> captured PCM
 ```
+
+Live-path helpers (`e2e/helpers/live.ts`): `loadLive`, `playAndCapture(page, code,
+{warmup, seconds})` (evaluates, records, stops), `captureLive`, `engineStats` (voices,
+pending, drop and non-finite counters of the live engine) and `waitForIdleEngine`. The app
+exposes `__REPULSE_APP__.captureLive(secs)` and `engineStats()` for them; `captureLive`
+uses the same recorder worklet and protocol as `(export :song :realtime)`. Live captures
+have no PCM goldens (start phase and block timing vary); exact engine output stays guarded
+by QA2's `golden_render_matches`.
 
 ## What Is Not Fully Covered Yet
 
-- Live browser AudioWorklet + WASM PCM capture.
-- Full effect-plugin audio output through the production graph.
-- Randomized pattern determinism for `choose`, `sometimes`, `degrade`, and related
-  functions.
-- External network flows such as Freesound and remote sample repository loading.
+- MIDI **hardware**: the mock (`e2e/helpers/midi-mock.ts`) checks the bytes REPuLse sends
+  and how it reacts to input, not timing against a real device or DAW.
+- Freesound search (needs a user API key and goes through the AI agent) and loading from
+  the real GitHub (`samples-net` uses a local fixture repo).
 - Editor interaction beyond what `editor`, `project-share` and `snippets-lib` specs cover (see the coverage table above).
-- MIDI hardware input/output behavior.
+
+Randomness is deterministic and covered by unit tests: `time->rand` / `time->rands` are
+seeded by the event time (`core_test › sometimes-deterministic` and the TL4 tests).
 
 ## Adding Coverage For New Phases
 
@@ -300,7 +315,13 @@ When adding a feature, update the closest layer:
 - Rust synthesis behavior: add `AudioEngine` tests.
 - Browser rendering behavior: add Playwright tests through the TEST1 harness if
   the offline path is sufficient.
-- Production live audio behavior: use or extend the future TEST2 harness.
+- Production live audio behavior: `loadLive` + `playAndCapture` / `captureLive` and
+  `engineStats` / `waitForIdleEngine` from `e2e/helpers/live.ts` (see `live-audio.spec.ts`).
+- Web MIDI: `installMidiMock` before the page loads, then `midiSent` / `midiReceive`
+  (`window.__MIDI_MOCK__`) from `e2e/helpers/midi-mock.ts` (see `midi.spec.ts`).
+- Sample loading over the network: `routeFixtureRepo` from
+  `e2e/helpers/sample-fixtures.ts` serves `github:test/repo` from `e2e/fixtures/samples/`
+  (see `samples-net.spec.ts`).
 
 If a phase adds user-facing syntax, also update README/USAGE docs and keep the
 syntax highlighting/completion/AI-docs workflows in sync.

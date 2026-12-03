@@ -199,7 +199,7 @@ app/
   public/
     plugins/                Built-in effect and visual plugins (JS)
 api/         Vercel serverless functions (auth, snippets, AI proxy)
-e2e/         Playwright offline-audio tests
+e2e/         Playwright tests (offline and live audio, mocked MIDI and network)
 scripts/     Test runner, AI-docs generator, Vercel build script
 PROMPTS/     Phase specs, one per phase
 docs/        User and contributor documentation
@@ -251,7 +251,7 @@ See [PLUGINS.md](PLUGINS.md).
 ```bash
 npm test              # CLJS unit and integration tests (core, lisp, selected app namespaces)
 npm run test:rust     # Rust AudioEngine tests
-npm run test:e2e      # Playwright offline-audio browser tests
+npm run test:e2e      # Playwright browser tests (offline + live audio)
 npm run test:all      # all three
 npm run test:e2e:coverage   # e2e with V8 coverage → coverage/e2e/summary.md
 npm run test:e2e:browsers   # also Firefox and WebKit, @cross tests only
@@ -265,9 +265,19 @@ build only compiles namespaces reachable from `test_runner.cljs`; app-layer code
 `env/builtins/` and most of `ui/` is compiled only by the app build, so bracket mismatches and unresolved or
 unused requires there show up nowhere else.
 
-The browser tests render audio with an `OfflineAudioContext` and a JavaScript backend (or
-read the WAV of `(export …)` from the full app); they do not capture the production
-AudioWorklet + WASM path live. The e2e server (`scripts/serve-static.mjs`) sends the
+Most browser tests render audio with an `OfflineAudioContext` and a JavaScript backend (or
+read the WAV of `(export …)` from the full app). The live production path (AudioWorklet +
+WASM in a real `AudioContext`) has its own helpers (Phase TEST2):
+
+- `e2e/helpers/live.ts` — `loadLive`, `playAndCapture`, `captureLive` (records the live
+  master output), `engineStats` / `waitForIdleEngine` (the WASM engine's voice and drop
+  counters).
+- `e2e/helpers/midi-mock.ts` — `installMidiMock` (fake `requestMIDIAccess` with recording
+  outputs), `midiSent`, `midiReceive`.
+- `e2e/helpers/sample-fixtures.ts` — `routeFixtureRepo` serves `github:test/repo` from
+  `e2e/fixtures/samples/`, so `(samples! "github:…")` runs without the network.
+
+The e2e server (`scripts/serve-static.mjs`) sends the
 `vercel.json` headers, including the CSP, so a CSP violation fails `e2e/smoke.spec.ts`. [TESTPLAN.md](TESTPLAN.md) has the
 full coverage map.
 

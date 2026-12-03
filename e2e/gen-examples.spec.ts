@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, saveCoverage, startCoverage, test } from './helpers/coverage';
 import { assertFinitePcm } from './helpers/audio-analysis';
+import { installMidiMock } from './helpers/midi-mock';
 
 // Phase TEST4 A1 — every example in builtin_meta.edn (via docs/ai/builtins.json)
 // evaluates. One test per documented name, titled "<category> › <name>"; the test
@@ -16,8 +17,9 @@ import { assertFinitePcm } from './helpers/audio-analysis';
 //            evaluates it like the command bar (`__REPULSE_APP__.evaluate`), with a
 //            context of tracks and a song in the editor where the example needs one.
 //            #output must not be an error, and no page error may fire.
-// Network (gists, plugins, Freesound, AI) is mocked; headless Chromium has no MIDI,
-// so MIDI examples only must not produce an "Error: " line.
+// Network (gists, plugins, Freesound, AI) is mocked. Web MIDI is mocked too (TEST2,
+// e2e/helpers/midi-mock.ts: one fake input and output), so MIDI examples run the real
+// access path and must not produce an "Error: " or "MIDI error: " line.
 //
 // A failing example is a doc bug (fix it in builtin_meta.edn and run
 // `npm run gen:ai-docs`) or an app bug (fix it, or list it below with a reason).
@@ -129,6 +131,7 @@ test.beforeAll(async ({ browser, browserName }, info) => {
   app.on('dialog', (d) => d.dismiss().catch(() => {}));
   await app.setViewportSize({ width: 1280, height: 800 });
   await mockNetwork(app);
+  await installMidiMock(app);
   await startCoverage(app);
   await app.goto('/');
   await openApp(app);
@@ -283,11 +286,8 @@ async function appEvalOnce(name: string, code: string): Promise<Outcome> {
   }
   const o = await settledOutput();
   await app.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
-  // headless Chromium has no MIDI access: the documented no-access message is the result
-  if (meta[name]['side-effects'].includes('midi') && /^MIDI error: (NotAllowedError|NotSupportedError|SecurityError)\b/.test(o.text)) {
-    return { ok: true };
-  }
-  if (o.text.startsWith('Error: ') || o.cls.split(/\s+/).includes('error')) {
+  // TEST2: Web MIDI is mocked, so a MIDI built-in gets access and must not fail
+  if (o.text.startsWith('Error: ') || o.text.startsWith('MIDI error: ') || o.cls.split(/\s+/).includes('error')) {
     return { ok: false, error: o.text };
   }
   return { ok: true };
