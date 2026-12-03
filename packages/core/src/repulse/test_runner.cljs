@@ -35,6 +35,7 @@
             [repulse.ai.knowledge-test]
             [repulse.ai.context-test]
             [repulse.audio-clock-test]
+            [repulse.midi-clock-test]
             [repulse.ui.slider-model-test]
             [repulse.ui.status-model-test]
             [repulse.ui.outline-model-test]
@@ -78,7 +79,7 @@
                   'repulse.ai.tool-calls-test
                   'repulse.ai.knowledge-test
                   'repulse.ai.context-test
-                  'repulse.audio-clock-test
+                  'repulse.audio-clock-test 'repulse.midi-clock-test
                   'repulse.ui.slider-model-test
                   'repulse.ui.status-model-test
                   'repulse.ui.outline-model-test

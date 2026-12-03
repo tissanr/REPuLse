@@ -8,6 +8,7 @@
             [repulse.synth :as synth]
             [repulse.bus :as bus]
             [repulse.midi :as midi]
+            [repulse.midi-clock :as midi-clock]
             [repulse.preview-track :as preview-track]
             [repulse.song :as song]
             [repulse.voices :as voices]
@@ -1395,6 +1396,20 @@
      :output-latency (.-outputLatency ac)
      :base-latency   (.-baseLatency ac)}))
 
+;;; MIDI out timestamps (Phase QA6): clock pulses and midi-out notes share one
+;;; smoothed mapping from AudioContext time to performance.now() ms, so they
+;;; stay aligned and snapshot jitter (up to one render quantum) does not reach
+;;; the pulse spacing. Timestamp of context time t = offset + 1000·t.
+
+(defonce ^:private midi-offset-ms (atom nil))
+
+(defn- midi-offset!
+  "Update the smoothed offset from snap (once per pump / per schedule-cycle!)
+   and return it. audible-perf-ms is affine in t with slope 1000, so its value
+   at t = 0 is the raw offset."
+  [snap]
+  (swap! midi-offset-ms midi-clock/smooth-offset (clock/audible-perf-ms snap 0)))
+
 ;; Pending visual callbacks [{:at perf-ms :f fn}], drained by one rAF loop.
 (defonce ^:private visual-queue (atom []))
 (defonce ^:private visual-raf-id (atom nil))
@@ -1443,7 +1458,8 @@
                 note-num (when hz (midi/hz->midi (double hz)))
                 amp-v    (float (:amp value 1.0))
                 velocity (min 127 (max 0 (Math/round (* amp-v 127))))
-                ts-on    (clock/audible-perf-ms snap t)
+                ;; QA6: the smoothed offset shared with the MIDI clock out
+                ts-on    (+ (:midi-off snap) (* 1000 t))
                 ts-off   (+ ts-on (* dur 1000))]
             (when note-num
               (midi/send-note-on!  midi-ch note-num velocity ts-on)
@@ -1476,7 +1492,9 @@
 
 (defn schedule-cycle! [ac state cycle]
   (let [{:keys [tracks muted cycle-dur]} state
-        snap (clock-snapshot ac)]
+        snap (clock-snapshot ac)
+        ;; QA6: one smoothed context→performance offset per cycle for MIDI out
+        snap (assoc snap :midi-off (midi-offset! snap))]
     (if-let [{s :song origin :origin} (:song state)]
       ;; ── Song mode: the song decides which tracks sound in this bar ─────
       ;; song-onsets queries each track in song time and places the events at
@@ -2076,49 +2094,88 @@
           (set-bpm! bpm)
           bpm)))))
 
-;;; MIDI clock sync
+;;; MIDI clock sync (clock in) — Phase QA6
+;;; The :clock handler of repulse.midi's input dispatcher. Pulses are stamped
+;;; with MIDIMessageEvent.timeStamp (performance.now() base); the tempo is the
+;;; average over one beat (24 intervals), applied at most once per beat
+;;; (repulse.midi-clock/clock-in-step) through set-bpm! (QA3 anchor).
 
 (defonce ^:private midi-sync-enabled? (atom false))
-(defonce ^:private clock-pulses (atom []))
+(defonce ^:private clock-in (atom midi-clock/clock-in-init))
 
-(defn- handle-clock-pulse! []
-  (let [now (js/Date.now)]
-    (swap! clock-pulses (fn [ps]
-      (->> (conj ps now)
-           (filterv #(> % (- now 2000)))
-           (take-last 48)
-           vec)))
-    (let [ps @clock-pulses]
-      ;; Need at least 25 samples for 24 inter-pulse intervals
-      (when (>= (count ps) 25)
-        (let [diffs (map - (rest ps) ps)
-              avg   (/ (reduce + diffs) (count diffs))
-              bpm   (/ 60000.0 (* avg 24))]
-          (set-bpm! bpm))))))
+(defn- event-ms [^js e]
+  (let [ts (.-timeStamp e)]
+    (if (and (number? ts) (pos? ts)) ts (.now js/performance))))
 
-(defn- handle-clock-start! [] (reset! clock-pulses []))
-(defn- handle-clock-stop!  [] (reset! clock-pulses []))
-
-(defn- handle-midi-msg! [event]
-  (let [data (.-data event)]
-    (case (aget data 0)
-      0xF8 (handle-clock-pulse!)
-      0xFA (handle-clock-start!)
-      0xFC (handle-clock-stop!)
+(defn- handle-midi-msg! [^js event]
+  (when @midi-sync-enabled?
+    (case (aget (.-data event) 0)
+      0xF8 (let [{:keys [state bpm]} (midi-clock/clock-in-step
+                                      @clock-in (event-ms event)
+                                      (some-> (.-target event) .-id))]
+             (reset! clock-in state)
+             (when (and bpm (> (Math/abs (- bpm (get-bpm))) 0.05))
+               (set-bpm! bpm)))
+      ;; Start / Continue / Stop reset the average (they do not move the transport)
+      (0xFA 0xFB 0xFC) (reset! clock-in midi-clock/clock-in-init)
       nil)))
 
 (defn set-midi-sync!
-  "Enable or disable MIDI clock sync. Requests MIDI access on first enable."
+  "Enable or disable following the incoming MIDI clock. Enabling requests MIDI
+   access (shared, repulse.midi/ensure-access!) and registers the :clock input
+   handler next to the CC handler. Disabling removes it immediately; the tempo
+   stays at its last value."
   [enabled?]
-  (reset! midi-sync-enabled? enabled?)
+  (reset! midi-sync-enabled? (boolean enabled?))
+  (reset! clock-in midi-clock/clock-in-init)
   (if enabled?
-    (if (.-requestMIDIAccess js/navigator)
-      (-> (.requestMIDIAccess js/navigator)
-          (.then (fn [access]
-            (doseq [input (array-seq (.values (.-inputs access)))]
-              (set! (.-onmidimessage input) handle-midi-msg!))
-            (js/console.log "[REPuLse] MIDI clock sync enabled")))
-          (.catch (fn [e]
-            (js/console.warn "[REPuLse] MIDI access failed:" e))))
-      (js/console.warn "[REPuLse] Web MIDI not supported"))
-    (reset! clock-pulses [])))
+    (-> (midi/ensure-access!)
+        (.then (fn [_]
+                 (when @midi-sync-enabled?
+                   (midi/add-handler! :clock handle-midi-msg!))))
+        (.catch (fn [e] (js/console.warn "[REPuLse] MIDI clock sync unavailable:" e))))
+    (midi/remove-handler! :clock)))
+
+;;; MIDI clock out — Phase QA6
+;;; 24 ppqn pulses on the scheduler's tempo anchor, sent ahead with
+;;; output.send([0xF8], timestamp) by a 25 ms pump (it runs with the transport
+;;; stopped too). repulse.midi-clock/pulse-times places them; a tempo change
+;;; moves the pulse spacing at the bar where the audio changes tempo.
+
+;; {:interval-id id :last-t s :segs {:prev seg-or-nil :cur seg}} while running
+(defonce ^:private midi-clock-out (atom nil))
+;; Chrome throttles timers of hidden tabs to 1 s: send further ahead there.
+(def ^:private hidden-clock-window-s 1.5)
+
+(defn- pump-midi-clock! []
+  (when-let [{:keys [last-t segs]} @midi-clock-out]
+    (let [^js ac (get-ctx)
+          state  @scheduler-state
+          now    (.-currentTime ac)
+          {:keys [prev cur] :as segs} (midi-clock/next-segments segs state)
+          window (if (.-hidden js/document) hidden-clock-window-s (:lookahead state))
+          ;; pulses whose time has passed are skipped, never sent in a burst
+          ts     (midi-clock/pulse-times prev cur (max last-t now) (+ now window))
+          off    (midi-offset! (clock-snapshot ac))]
+      (doseq [t ts] (midi/send-clock-byte! 0xF8 (+ off (* 1000 t))))
+      (swap! midi-clock-out assoc :segs segs :last-t (if (seq ts) (peek ts) last-t)))))
+
+(defn stop-midi-clock!
+  "Stop the clock-out pump and send MIDI Stop (0xFC) immediately. No
+   output.clear(): it would also drop queued midi-out note-offs."
+  []
+  (when-let [{:keys [interval-id]} @midi-clock-out]
+    (js/clearInterval interval-id)
+    (reset! midi-clock-out nil)
+    (midi/send-clock-byte! 0xFC nil)))
+
+(defn start-midi-clock!
+  "Send MIDI Start (0xFA) immediately, then 24 ppqn timestamped pulses. Already
+   running → Stop, then Start."
+  []
+  (stop-midi-clock!)
+  (midi/send-clock-byte! 0xFA nil)
+  (reset! midi-clock-out {:last-t      (.-currentTime ^js (get-ctx))
+                          :segs        (midi-clock/next-segments nil @scheduler-state)
+                          :interval-id (js/setInterval pump-midi-clock! 25)})
+  (pump-midi-clock!))

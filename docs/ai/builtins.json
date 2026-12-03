@@ -4519,7 +4519,7 @@
       "bpm"
     ],
     "detail": "(midi-sync! true/false) — enable/disable MIDI clock sync",
-    "description": "Enable or disable MIDI clock synchronisation."
+    "description": "Follow the 24 ppqn MIDI clock of a connected device (tempo averaged over one beat, updated at most once per beat). (midi-sync! false) stops following immediately; the tempo stays where it is. CC mappings keep working while synced."
   },
   "midi-map": {
     "category": "midi",
@@ -4558,7 +4558,7 @@
       "midi-clock-out!"
     ],
     "detail": "(midi-out ch pat) — route pattern events as MIDI notes on channel 1–16; (midi-out ch) returns transformer",
-    "description": "Route pattern events as MIDI Note On/Off messages on the given channel (1–16). Notes are derived from note names or Hz values; amp maps to MIDI velocity. Combine with scale, chord, transpose. Requires Chrome or Edge."
+    "description": "Route pattern events as MIDI Note On/Off messages on the given channel (1–16). Notes are derived from note names or Hz values; amp maps to MIDI velocity. Combine with scale, chord, transpose. Requests MIDI access itself on first use. Requires Chrome or Edge."
   },
   "midi-clock-out!": {
     "category": "midi",
@@ -4576,7 +4576,7 @@
       "midi-out"
     ],
     "detail": "(midi-clock-out! true/false) — broadcast 24ppqn MIDI clock at current BPM",
-    "description": "Start or stop broadcasting a 24ppqn MIDI clock at the current BPM. Sends MIDI Start (0xFA) when enabled, MIDI Stop (0xFC) when disabled. Locks external DAWs and hardware to REPuLse's tempo. Requires Chrome or Edge."
+    "description": "Start or stop broadcasting a 24ppqn MIDI clock at the current BPM. Sends MIDI Start (0xFA) when enabled, MIDI Stop (0xFC) when disabled. Pulses are timestamped on the audio clock (exactly 24 per beat, aligned with the sound) and follow (bpm …) changes at the next bar, like the audio. Locks external DAWs and hardware to REPuLse's tempo. Requires Chrome or Edge."
   },
   "midi-export": {
     "category": "midi",
