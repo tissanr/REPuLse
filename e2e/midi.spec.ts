@@ -115,7 +115,14 @@ test('D3: (midi-clock-out! true) sends exactly 24 timestamped pulses per beat; f
   // QA6: measured on the timestamps the pulses are sent with (not arrival):
   // every interval 60000 / 120 / 24 = 20.833 ms.
   for (const g of gaps) expect(Math.abs(g - 20.8333)).toBeLessThanOrEqual(1);
-  expect(Math.abs(perBeat - 24)).toBeLessThanOrEqual(0.05);
+  // The timestamps carry the smoothed audio→performance offset
+  // (repulse.midi-clock/smooth-offset): it may move up to 20 ms (its re-sync
+  // threshold) in ≤ 1 ms steps, e.g. when a CI runner's latency estimate
+  // jumps; spread over the span that bends the rate by at most 20 ms / span.
+  // measured: 24.0000–24.0009 locally, 24.068 on a CI runner (bound ≈ 0.23;
+  // a wrong pulse count per beat is ≥ 1 off).
+  const spanMs = ts[ts.length - 1] - ts[0];
+  expect(Math.abs(perBeat - 24)).toBeLessThanOrEqual((24 * 20) / spanMs);
   const n = (await midiSent(page)).length;
   await page.waitForTimeout(300);
   expect((await midiSent(page)).length).toBe(n);
