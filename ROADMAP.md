@@ -5,7 +5,7 @@
 | Milestone | Delivered | Still open |
 |---|---|---|
 | **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
-| **M2** Full songs | 10 / 12 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
+| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂), WS7 (🤖) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -37,10 +37,12 @@
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
-  the rest questioned.
+  the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
+  names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
+  third part of SMP1.
 - **Next for a human session:** QA7 (before the pipeline starts TEST4/TEST2: its file
   splits conflict with phases in flight), the VIZ1 watch-and-listen check (PR on `dev`), DEMO1
-  (the last open M2 phase), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+ , then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
@@ -142,6 +144,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 13f | WS6 | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
 | 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
 | 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
+| 13i | WS7 | 📋 | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
 | **M3** | | | **Plays with others** | | | |
 | 14 | N1 | 📋 | MIDI CC → parameter mapping | 🤖👂 | full | sonnet |
 | 15 | LIVE1 | 📋 | Companion bridge: Ableton Link & OSC | 🧑 | outline | opus |
@@ -150,7 +153,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 17 | EXP1 | ✅ | Export parity: offline render with WASM voices & FX | 🤖 | outline | opus |
 | 18 | SK1 | ✅ | Stem export & full-song MIDI export | 🤖 | full | sonnet |
 | 19 | SK2 | ✅ | Session snapshots & eval history | 🤖 | full | sonnet |
-| 19a | SMP1 | 📋 | Own samples & audio input: local folders, `(rec …)` | 🤖👂 | full | opus |
+| 19a | SMP1 | 📋 | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
 | 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | outline | sonnet |
 | 21 | SK4 | 📋 | MIDI capture 2: always-on capture | 🤖👂 | outline | sonnet |
 | 22 | SK5 | 📋 | MIDI capture 3: grid & feel detection | 🤖👂 | outline | opus |
@@ -3203,6 +3206,27 @@ See full spec: [PROMPTS/PHASE-WS6.md](PROMPTS/PHASE-WS6.md)
 
 ---
 
+## Phase WS7 — Argument Hints & Rhythm Names 📋 *planned*
+
+> **Milestone 2** · **Automation:** 🤖 auto
+
+While typing inside a built-in's argument list, a hint above the cursor shows its
+signature with the current argument highlighted; hovering `euclidean` or a boolean
+`struct` with literal steps names the traditional rhythm.
+
+**Key additions:**
+- `scripts/gen_builtins.mjs` parses the `:signature` strings into an `ARGS` export in
+  `builtins.generated.js` (forms, optional groups, keyword options, rest params); no new
+  `.edn` key
+- `lisp-lang/arg-hint.js`: CM6 `StateField` + `showTooltip` above the cursor, form choice
+  by argument count and typed keywords (pure `arg-hint-core.js`), `Escape` hides it
+- `lisp-lang/rhythm-names.js`: curated table from Toussaint (2005) — `(euclidean 3 8 :bd)`
+  hover adds `3 in 8 — tresillo …`; rotations and `struct` step strings recognised
+
+See full spec: [PROMPTS/PHASE-WS7.md](PROMPTS/PHASE-WS7.md)
+
+---
+
 ## Phase VIZ1 — Honest Track Visuals & In-Code Visualizers 📋 *planned*
 
 > **Milestone 2** · **Automation:** 🤖👂 auto + human watch-and-listen check
@@ -3421,12 +3445,12 @@ See full spec: [PROMPTS/PHASE-SK2.md](PROMPTS/PHASE-SK2.md)
 
 ---
 
-## Phase SMP1 — Own Samples & Audio Input 📋 *planned*
+## Phase SMP1 — Own Samples, Audio Input & Loop-Region Export 📋 *planned*
 
 > **Milestone 4** · **Automation:** 🤖👂 auto + human check (real microphone and sample folder)
 
 Use sample folders from your own disk and record cycles from the audio input, both
-stored in the browser and playable like any bank.
+stored in the browser and playable like any bank; export only some sections of a song.
 
 **Key additions:**
 - Drag & drop and "Add samples…" (`<input webkitdirectory>`) → local banks in IndexedDB
@@ -3435,6 +3459,8 @@ stored in the browser and playable like any bank.
 - `(rec :name cycles)`: a second `recorder-processor.js` instance on the microphone
   input, quantised to the next cycle, take stored as a bank; REC status in the status head
 - `(local-samples)`, `(forget-samples :name)`; share links warn about local banks
+- `(export :song :from :b :to :c)` (section names or bars, offline and `:realtime`) via a
+  pure `song/resolve-bar` shared with `play-from`
 
 See full spec: [PROMPTS/PHASE-SMP1.md](PROMPTS/PHASE-SMP1.md)
 
