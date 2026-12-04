@@ -58,9 +58,43 @@ pub(crate) struct Scheduled {
     pub(crate) voice: ActiveVoice,
 }
 
-/// Voices sounding at once. A due event while the engine is full is dropped
-/// (no voice stealing) and counted in `voice_cap_drops`.
+/// Voices sounding at once, not counting stolen voices that fade out. A due
+/// event while 256 voices sound steals one (Phase QA6), see `admit`.
 pub(crate) const MAX_VOICES: usize = 256;
+/// Stolen voices fading out at once; extra slots reserved in `voices`.
+pub(crate) const MAX_FADING: usize = 64;
+pub(crate) const VOICE_SLOTS: usize = MAX_VOICES + MAX_FADING;
+pub(crate) const STEAL_FADE_SECS: f32 = 0.005;
+
+/// Phase QA6: length of the steal fade in samples (220 at 44.1 kHz).
+pub(crate) fn steal_fade_len(sr: f32) -> u32 {
+    ((sr * STEAL_FADE_SECS).round() as u32).max(1)
+}
+
+/// Phase QA6 steal order: a dead voice, else the oldest released voice, else
+/// the quietest (envelope level); ties go to the oldest (lowest index).
+/// Voices already stolen are never picked. One scan, no allocation.
+pub(crate) fn pick_victim(voices: &[ActiveVoice]) -> Option<usize> {
+    let mut released: Option<usize> = None;
+    let mut quietest: Option<(usize, f32)> = None;
+    for (i, av) in voices.iter().enumerate() {
+        if av.stolen {
+            continue;
+        }
+        if av.dead {
+            return Some(i);
+        }
+        if released.is_none() && av.voice.is_released() {
+            released = Some(i);
+        }
+        let lv = av.voice.level();
+        match quietest {
+            Some((_, q)) if lv >= q => {}
+            _ => quietest = Some((i, lv)),
+        }
+    }
+    released.or(quietest.map(|(i, _)| i))
+}
 /// Events waiting for their onset. A trigger while the queue is full is
 /// dropped and counted in `queue_cap_drops`.
 pub(crate) const MAX_PENDING: usize = 8192;

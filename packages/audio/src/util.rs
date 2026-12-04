@@ -56,3 +56,19 @@ pub(crate) fn arg(rest: &str, key: &str) -> Option<f32> {
 pub(crate) fn positional(rest: &str, n: usize) -> Option<&str> {
     rest.split(':').filter(|f| !f.contains('=')).nth(n)
 }
+
+// ── Denormal flushing (Phase QA6) ──────────────────────────────────────────
+// WebAssembly has no flush-to-zero mode: subnormal floats take the slow path
+// on x86. Filter state, delay lines and decaying gains flush values below
+// this floor (−400 dBFS, far above f32::MIN_POSITIVE ≈ 1.18e-38) to 0.
+
+pub(crate) const DENORMAL_FLOOR: f32 = 1e-20;
+
+#[inline]
+pub(crate) fn flush_denormal(x: f32) -> f32 {
+    if x.abs() < DENORMAL_FLOOR {
+        0.0
+    } else {
+        x
+    }
+}

@@ -1,6 +1,8 @@
 (ns repulse.audio.tempo-sync
   "Tap tempo and MIDI clock sync. Part of repulse.audio (QA7 split)."
-  (:require [repulse.audio.scheduler :refer [set-bpm!]]))
+  (:require [repulse.midi :as midi]
+            [repulse.midi-clock :as midi-clock]
+            [repulse.audio.scheduler :refer [get-bpm set-bpm!]]))
 
 ;;; Tap tempo
 
@@ -24,49 +26,44 @@
           (set-bpm! bpm)
           bpm)))))
 
-;;; MIDI clock sync
+;;; MIDI clock sync (clock in) — Phase QA6
+;;; The :clock handler of repulse.midi's input dispatcher. Pulses are stamped
+;;; with MIDIMessageEvent.timeStamp (performance.now() base); the tempo is the
+;;; average over one beat (24 intervals), applied at most once per beat
+;;; (repulse.midi-clock/clock-in-step) through set-bpm! (QA3 anchor).
 
 (defonce ^:private midi-sync-enabled? (atom false))
-(defonce ^:private clock-pulses (atom []))
+(defonce ^:private clock-in (atom midi-clock/clock-in-init))
 
-(defn- handle-clock-pulse! []
-  (let [now (js/Date.now)]
-    (swap! clock-pulses (fn [ps]
-      (->> (conj ps now)
-           (filterv #(> % (- now 2000)))
-           (take-last 48)
-           vec)))
-    (let [ps @clock-pulses]
-      ;; Need at least 25 samples for 24 inter-pulse intervals
-      (when (>= (count ps) 25)
-        (let [diffs (map - (rest ps) ps)
-              avg   (/ (reduce + diffs) (count diffs))
-              bpm   (/ 60000.0 (* avg 24))]
-          (set-bpm! bpm))))))
+(defn- event-ms [^js e]
+  (let [ts (.-timeStamp e)]
+    (if (and (number? ts) (pos? ts)) ts (.now js/performance))))
 
-(defn- handle-clock-start! [] (reset! clock-pulses []))
-(defn- handle-clock-stop!  [] (reset! clock-pulses []))
-
-(defn- handle-midi-msg! [event]
-  (let [data (.-data event)]
-    (case (aget data 0)
-      0xF8 (handle-clock-pulse!)
-      0xFA (handle-clock-start!)
-      0xFC (handle-clock-stop!)
+(defn- handle-midi-msg! [^js event]
+  (when @midi-sync-enabled?
+    (case (aget (.-data event) 0)
+      0xF8 (let [{:keys [state bpm]} (midi-clock/clock-in-step
+                                      @clock-in (event-ms event)
+                                      (some-> (.-target event) .-id))]
+             (reset! clock-in state)
+             (when (and bpm (> (Math/abs (- bpm (get-bpm))) 0.05))
+               (set-bpm! bpm)))
+      ;; Start / Continue / Stop reset the average (they do not move the transport)
+      (0xFA 0xFB 0xFC) (reset! clock-in midi-clock/clock-in-init)
       nil)))
 
 (defn set-midi-sync!
-  "Enable or disable MIDI clock sync. Requests MIDI access on first enable."
+  "Enable or disable following the incoming MIDI clock. Enabling requests MIDI
+   access (shared, repulse.midi/ensure-access!) and registers the :clock input
+   handler next to the CC handler. Disabling removes it immediately; the tempo
+   stays at its last value."
   [enabled?]
-  (reset! midi-sync-enabled? enabled?)
+  (reset! midi-sync-enabled? (boolean enabled?))
+  (reset! clock-in midi-clock/clock-in-init)
   (if enabled?
-    (if (.-requestMIDIAccess js/navigator)
-      (-> (.requestMIDIAccess js/navigator)
-          (.then (fn [access]
-            (doseq [input (array-seq (.values (.-inputs access)))]
-              (set! (.-onmidimessage input) handle-midi-msg!))
-            (js/console.log "[REPuLse] MIDI clock sync enabled")))
-          (.catch (fn [e]
-            (js/console.warn "[REPuLse] MIDI access failed:" e))))
-      (js/console.warn "[REPuLse] Web MIDI not supported"))
-    (reset! clock-pulses [])))
+    (-> (midi/ensure-access!)
+        (.then (fn [_]
+                 (when @midi-sync-enabled?
+                   (midi/add-handler! :clock handle-midi-msg!))))
+        (.catch (fn [e] (js/console.warn "[REPuLse] MIDI clock sync unavailable:" e))))
+    (midi/remove-handler! :clock)))

@@ -203,7 +203,7 @@ impl OscVoice {
                 self.in_attack = false;
             }
         } else {
-            self.gain *= self.gain_decay;
+            self.gain = flush_denormal(self.gain * self.gain_decay);
         }
         if self.glide_left > 0 {
             self.freq *= self.glide_mul;

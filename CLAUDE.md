@@ -157,9 +157,14 @@ profiling first.
 `trigger*` validate and sanitise the event (`EventParams::sanitised`, `parse_freq`),
 build the complete `ActiveVoice` and insert it into the time-sorted `pending` queue
 (`VecDeque`, reserved at construction). `render` only pops due voices into `voices`
-(capacity `MAX_VOICES = 256`); the queue holds at most `MAX_PENDING = 8192`. Over a cap
-the event is dropped and counted (no voice stealing). A voice that produces a
-non-finite sample is removed. Output goes to the pre-allocated `out` / `bus` buffers
+(at most `MAX_VOICES = 256` sounding); the queue holds at most `MAX_PENDING = 8192`.
+Over the pending cap the event is dropped and counted. At the voice cap (QA6) a due
+voice steals one: a dead voice, else the oldest released, else the quietest; the victim
+fades out over 5 ms in one of `MAX_FADING = 64` extra pre-reserved slots (`voices`
+capacity 320) and is counted in `voices_stolen`; only when all fade slots are busy is
+the new voice dropped (`voice_cap_drops`). Filter state, delay lines and decaying gains
+flush values below 1e-20 to 0 (no denormals). A voice that produces a non-finite sample
+is removed. Output goes to the pre-allocated `out` / `bus` buffers
 (`render_block*` return pointers; `worklet.js` reads WASM memory through a cached view).
 `qa2_tests::render_is_allocation_free` (counting allocator in `alloc_count.rs`) and
 `golden_render_matches` (`src/golden/qa2.bin`, never re-recorded) guard this.

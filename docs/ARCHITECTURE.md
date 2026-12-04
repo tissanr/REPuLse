@@ -143,7 +143,9 @@ AudioEngine::stop_all(&mut self)
   wait in the queue.
 - `render_block(n, t)` — called once per audio render quantum (128 samples by default);
   moves due voices from the queue into the active set (at most 256 voices sound at
-  once; no voice stealing), sums all active voices, prunes silent voices and voices
+  once; a due voice at the cap steals one — a dead voice, else the oldest released,
+  else the quietest — which fades out over 5 ms in one of 64 extra pre-reserved slots,
+  Phase QA6), sums all active voices, prunes silent voices, finished steal fades and voices
   that produced a non-finite sample, and returns a pointer to the mixed samples in a
   pre-allocated buffer in WASM memory. Performs no heap allocation.
   `render_block_buses` does the same for the dry + orbit send buses.
@@ -213,6 +215,26 @@ Sound dispatch in `play-event`:
 The two-tier fallback chain:
 - **AudioWorklet + WASM** (preferred) — console: `[REPuLse] audio backend: audioworklet+wasm`
 - **JS synthesis** (fallback) — console: `[REPuLse] audio backend: clojurescript synthesis`
+
+### `midi.cljs` / `midi_clock.cljs` — Web MIDI (Phase QA6)
+
+- **One access request per page:** every MIDI built-in (`midi-map`, `midi-out`,
+  `midi-sync!`, `midi-clock-out!`) goes through `repulse.midi/ensure-access!`.
+- **One input dispatcher:** `dispatch!` is the `onmidimessage` of every input (set on
+  grant and again on `access.onstatechange` for hot-plugged ports, which also refreshes
+  the output list). It fans each message out to a handler registry (`add-handler!` /
+  `remove-handler!`) keyed `:cc` (CC mapping), `:clock` (registered by
+  `audio/set-midi-sync!`, removed by `(midi-sync! false)`) and `:capture` (reserved for
+  SK3). A handler that throws is logged; the others still run.
+- **Clock in** (`audio.cljs`): pulses are stamped with `MIDIMessageEvent.timeStamp`;
+  `repulse.midi-clock/clock-in-step` averages 24 intervals (one beat) and applies the
+  tempo through `set-bpm!` at most once per beat.
+- **Clock out** (`audio.cljs`): a 25 ms pump sends `0xF8` with timestamps for the pulses
+  in the next 0.2 s (1.5 s in a hidden tab). `repulse.midi-clock/pulse-times` places them
+  on the scheduler's tempo anchor (96 pulses per cycle), keeping the previous tempo
+  segment so a tempo change moves the spacing at the bar where the audio changes.
+- **Shared timestamps:** clock pulses and `midi-out` notes use one smoothed
+  AudioContext → `performance.now()` offset (`midi-clock/smooth-offset`).
 
 ### `worklet.js` — AudioWorkletProcessor
 
@@ -360,6 +382,8 @@ app/src/repulse/
 ├── download.cljs                 download-parts!: one Blob → file download (WAV, zip, MIDI)
 ├── zip.cljs                      Pure STORE-only zip writer (CRC-32, headers) for stems
 ├── midi_export.cljs              Pure: events → MIDI file spec (GM drums, velocity, ticks, markers)
+├── midi.cljs                     Web MIDI access, input dispatcher + handler registry, note/clock bytes
+├── midi_clock.cljs               Pure: clock-out pulse grid, clock-in averaging, timestamp offset
 ├── env/
 │   ├── builtins.cljs             Facade: owns atoms, init!, ensure-env! assembler
 │   └── builtins/

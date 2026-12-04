@@ -1,6 +1,8 @@
 (ns repulse.audio
-  "Audio layer public API. Owns AudioContext creation (worklet + recorder init), song mode and real-time capture (SONG1), and the transport (start!, stop!, play-track!, retire-track!). The rest lives in repulse.audio.{graph,js-voices,js-inserts,play,scheduler,meters,tempo-sync} and is re-exported here, so callers keep requiring repulse.audio. with-redefs on a re-exported var only reaches callers that go through repulse.audio."
+  "Audio layer public API. Owns AudioContext creation (worklet + recorder init), song mode and real-time capture (SONG1), and the transport (start!, stop!, play-track!, retire-track!). MIDI clock out (QA6) lives here too: its pump needs get-ctx. The rest lives in repulse.audio.{graph,js-voices,js-inserts,play,scheduler,meters,tempo-sync} and is re-exported here, so callers keep requiring repulse.audio. with-redefs on a re-exported var only reaches callers that go through repulse.audio."
   (:require [repulse.bus :as bus]
+            [repulse.midi :as midi]
+            [repulse.midi-clock :as midi-clock]
             [repulse.orbits :as orbits]
             [repulse.song :as song]
             [repulse.tempo :as tempo]
@@ -94,11 +96,14 @@
                       :pending       (.-pending d)
                       :queueCapDrops (.-queueCapDrops d)
                       :voiceCapDrops (.-voiceCapDrops d)
-                      :nonfiniteKills (.-nonfiniteKills d)})))))
+                      :nonfiniteKills (.-nonfiniteKills d)
+                      :voicesStolen  (.-voicesStolen d)})))))
 
 (defn engine-stats
   "Promise of the live WASM engine's counters as a JS object
-   {voices pending queueCapDrops voiceCapDrops nonfiniteKills}; resolves nil
+   {voices pending queueCapDrops voiceCapDrops nonfiniteKills voicesStolen}
+   (QA6: voices = sounding voices without the stolen ones fading out;
+   voiceCapDrops = new voices dropped because all fade slots were busy); resolves nil
    while the worklet is not ready (or after 2 s without an answer)."
   []
   (js/Promise.
@@ -659,3 +664,47 @@
     (let [id (js/setInterval tick! 25)]
       (swap! scheduler-state assoc :interval-id id))
     (tick!)))
+
+;;; MIDI clock out — Phase QA6
+;;; 24 ppqn pulses on the scheduler's tempo anchor, sent ahead with
+;;; output.send([0xF8], timestamp) by a 25 ms pump (it runs with the transport
+;;; stopped too). repulse.midi-clock/pulse-times places them; a tempo change
+;;; moves the pulse spacing at the bar where the audio changes tempo.
+
+;; {:interval-id id :last-t s :segs {:prev seg-or-nil :cur seg}} while running
+(defonce ^:private midi-clock-out (atom nil))
+;; Chrome throttles timers of hidden tabs to 1 s: send further ahead there.
+(def ^:private hidden-clock-window-s 1.5)
+
+(defn- pump-midi-clock! []
+  (when-let [{:keys [last-t segs]} @midi-clock-out]
+    (let [^js ac (get-ctx)
+          state  @scheduler/scheduler-state
+          now    (.-currentTime ac)
+          {:keys [prev cur] :as segs} (midi-clock/next-segments segs state)
+          window (if (.-hidden js/document) hidden-clock-window-s (:lookahead state))
+          ;; pulses whose time has passed are skipped, never sent in a burst
+          ts     (midi-clock/pulse-times prev cur (max last-t now) (+ now window))
+          off    (scheduler/midi-offset! (scheduler/clock-snapshot ac))]
+      (doseq [t ts] (midi/send-clock-byte! 0xF8 (+ off (* 1000 t))))
+      (swap! midi-clock-out assoc :segs segs :last-t (if (seq ts) (peek ts) last-t)))))
+
+(defn stop-midi-clock!
+  "Stop the clock-out pump and send MIDI Stop (0xFC) immediately. No
+   output.clear(): it would also drop queued midi-out note-offs."
+  []
+  (when-let [{:keys [interval-id]} @midi-clock-out]
+    (js/clearInterval interval-id)
+    (reset! midi-clock-out nil)
+    (midi/send-clock-byte! 0xFC nil)))
+
+(defn start-midi-clock!
+  "Send MIDI Start (0xFA) immediately, then 24 ppqn timestamped pulses. Already
+   running → Stop, then Start."
+  []
+  (stop-midi-clock!)
+  (midi/send-clock-byte! 0xFA nil)
+  (reset! midi-clock-out {:last-t      (.-currentTime ^js (get-ctx))
+                          :segs        (midi-clock/next-segments nil @scheduler/scheduler-state)
+                          :interval-id (js/setInterval pump-midi-clock! 25)})
+  (pump-midi-clock!))

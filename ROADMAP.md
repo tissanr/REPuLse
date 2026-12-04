@@ -113,7 +113,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 0c | [QA3](docs/ROADMAP-ARCHIVE.md#phase-qa3--app-robustness--keyboard-accessibility--delivered) | ✅ | App robustness & keyboard accessibility | 🤖 | full | opus |
 | 0d | [QA4](docs/ROADMAP-ARCHIVE.md#phase-qa4--one-source-for-builtins-strict-lint-shared-helpers--delivered) | ✅ | One source for builtins, strict lint, shared helpers | 🤖 | full | sonnet |
 | 0e | QA5 | 📋 | Security & backend hardening | 🧑 | outline | opus |
-| 0f | QA6 | 📋 | Audio & MIDI timing quality | 🤖👂 | outline | opus |
+| 0f | QA6 | 📋 | Audio & MIDI timing quality | 🤖👂 | full | opus |
 | **Release** | | | **Release track (no milestone, after M1 and M2)** | | | |
 | 0h | V1 | 📋 | Version 1 launch: public address, first impression & 1.0.0 release | 🧑 | full | sonnet |
 | **M1** | | | **Tidal-Lisp core** | | | |
@@ -293,6 +293,23 @@ steals voices without clicks.
 - MIDI clock out scheduled with timestamps instead of `setInterval`; clock-in from event
   timestamps
 - Voice stealing with a short fade on top of QA2's cap; denormal flushing
+
+**Implemented (awaiting human check):** branch `auto/qa6` (PR #253 into `dev`). Not marked
+delivered until both human checks below are done.
+- WASM engine: at the 256-voice cap a due voice steals one (dead → oldest released →
+  quietest, ties to the oldest) and the victim fades out over 5 ms in one of 64 extra
+  pre-reserved slots; new counter `voices_stolen`; filter state, the KS delay line,
+  decaying gains and meter peaks flush values below 1e-20 (`qa6_tests.rs`, golden unchanged).
+- MIDI: one input dispatcher with a handler registry (`:cc`, `:clock`), one access request
+  per page, `midi-out` requests access itself, `(midi-sync! false)` removes the clock handler
+  at once; clock in averages event timestamps over one beat; clock out sends timestamped
+  pulses on the tempo anchor grid (new pure `repulse.midi-clock`, unit-tested).
+- `e2e/midi.spec.ts` D1–D9 without `test.fail()`; L6 asserts stealing, no drops, no clicks.
+- **Remaining human checks:** (1) hardware — REPuLse as clock master drives a sequencer/DAW
+  for 5 minutes without audible drift, and as clock slave follows a tempo change within one
+  bar; (2) listen — the 300-voice stress pattern
+  `(->> (fast 75 (seq :c4 :e4 :g4 :b4)) (synth :sine) (amp 0.02) (decay 4))` at `(bpm 120)`
+  has no clicks from voice stealing.
 
 See full spec: [PROMPTS/PHASE-QA6.md](PROMPTS/PHASE-QA6.md)
 

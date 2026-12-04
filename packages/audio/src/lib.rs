@@ -49,6 +49,8 @@ mod alloc_count;
 #[cfg(test)]
 mod qa2_tests;
 #[cfg(test)]
+mod qa6_tests;
+#[cfg(test)]
 mod test2_tests;
 #[cfg(test)]
 mod viz1_tests;

@@ -9,7 +9,8 @@ use crate::*;
 #[wasm_bindgen]
 pub struct AudioEngine {
     pub(crate) sample_rate: f32,
-    /// Sounding voices, capacity MAX_VOICES (never grows in `render`).
+    /// Sounding voices plus stolen voices fading out, capacity VOICE_SLOTS
+    /// (never grows in `render`).
     pub(crate) voices: Vec<ActiveVoice>,
     /// Phase QA2: voices built at trigger time, sorted by ascending onset
     /// time; equal times keep trigger order. The scheduler triggers in time
@@ -29,6 +30,10 @@ pub struct AudioEngine {
     pub(crate) queue_cap_drops: u32,
     pub(crate) voice_cap_drops: u32,
     pub(crate) nonfinite_kills: u32,
+    /// Phase QA6: voices stolen at the voice cap (saturating).
+    pub(crate) voices_stolen: u32,
+    /// Phase QA6: steal fade length in samples, `steal_fade_len(sr)`.
+    pub(crate) steal_fade_len: u32,
     /// Phase VIZ1: meter slot for the next scheduled event (-1 = none);
     /// set by `meter_next`, consumed by the next trigger call.
     pub(crate) next_meter: i8,
@@ -212,9 +217,16 @@ impl AudioEngine {
         self.queue_cap_drops
     }
 
-    /// Due events dropped because MAX_VOICES voices were already sounding.
+    /// Due events dropped at the voice cap because all MAX_FADING fade slots
+    /// were busy (Phase QA6; normally 0, the cap steals a voice instead).
     pub fn voice_cap_drops(&self) -> u32 {
         self.voice_cap_drops
+    }
+
+    /// Phase QA6: voices stolen (faded out over 5 ms) to admit a new voice
+    /// while MAX_VOICES were sounding.
+    pub fn voices_stolen(&self) -> u32 {
+        self.voices_stolen
     }
 
     /// Voices removed because they produced a non-finite sample.
@@ -222,10 +234,11 @@ impl AudioEngine {
         self.nonfinite_kills
     }
 
-    /// Phase TEST2: voices currently sounding (≤ MAX_VOICES). Read-only;
-    /// the render path does not touch it.
+    /// Phase TEST2: voices currently sounding (≤ MAX_VOICES); since QA6
+    /// stolen voices that fade out are not counted. Read-only; the render
+    /// path does not touch it.
     pub fn active_voice_count(&self) -> u32 {
-        self.voices.len() as u32
+        self.voices.iter().filter(|v| !v.stolen).count() as u32
     }
 
     /// Phase TEST2: triggered voices waiting for their start time
@@ -240,7 +253,7 @@ impl AudioEngine {
     pub(crate) fn with_sample_rate(sample_rate: f32) -> AudioEngine {
         AudioEngine {
             sample_rate,
-            voices: Vec::with_capacity(MAX_VOICES),
+            voices: Vec::with_capacity(VOICE_SLOTS),
             pending: VecDeque::with_capacity(PENDING_RESERVE),
             noise_seed: 0xDEAD_BEEF,
             amp_transition: None,
@@ -251,6 +264,8 @@ impl AudioEngine {
             queue_cap_drops: 0,
             voice_cap_drops: 0,
             nonfinite_kills: 0,
+            voices_stolen: 0,
+            steal_fade_len: steal_fade_len(sample_rate),
             next_meter: -1,
             meter_rings: vec![0.0; N_METERS * METER_LEN],
             meter_pos: 0,
@@ -350,7 +365,7 @@ impl AudioEngine {
     ///
     /// Phase QA2: no heap allocation. Voices were built at trigger time;
     /// due ones are popped off the sorted queue into `voices` (capacity
-    /// MAX_VOICES). Removing finished voices frees their buffers here.
+    /// VOICE_SLOTS). Removing finished voices frees their buffers here.
     pub(crate) fn render(&mut self, n: usize, current_time: f64, out: &mut [f32], sends: bool) {
         let sr = self.sample_rate;
         let block_end = current_time + n as f64 / sr as f64;
@@ -358,6 +373,7 @@ impl AudioEngine {
 
         let stride = n * 2;
         let decay = self.meter_decay;
+        let fade_len = self.steal_fade_len;
         for i in 0..n {
             // VIZ1: this sample's mono dry sum per meter slot.
             let mut macc = [0.0f32; N_METERS];
@@ -412,6 +428,14 @@ impl AudioEngine {
                     kills = kills.saturating_add(1);
                     continue;
                 }
+                // QA6: a stolen voice fades out linearly over fade_len samples.
+                let (sa, sb) = if av.stolen {
+                    let g = av.fade_left as f32 / fade_len as f32;
+                    av.fade_left = av.fade_left.saturating_sub(1);
+                    (sa * g, sb * g)
+                } else {
+                    (sa, sb)
+                };
                 let angle = (av.pan + 1.0) / 2.0 * std::f32::consts::FRAC_PI_2;
                 let (vl, vr) = (sa * angle.cos(), sb * angle.sin());
                 l += vl;
@@ -457,21 +481,37 @@ impl AudioEngine {
             for (s, &v) in macc.iter().enumerate() {
                 let v = if v.is_finite() { v } else { 0.0 };
                 self.meter_rings[s * METER_LEN + pos] = v;
-                let p = self.meter_peaks[s] * decay;
+                let p = flush_denormal(self.meter_peaks[s] * decay);
                 self.meter_peaks[s] = if v.abs() > p { v.abs() } else { p };
             }
             self.meter_pos = (pos + 1) % METER_LEN;
         }
-        self.voices.retain(|av| !av.dead && !av.voice.is_silent());
+        self.voices
+            .retain(|av| !(av.dead || av.voice.is_silent() || (av.stolen && av.fade_left == 0)));
         self.nonfinite_kills = self.nonfinite_kills.saturating_add(kills);
     }
 
-    /// Move a due voice into `voices` (applying its hat choke), or drop it
-    /// when MAX_VOICES are sounding. Never grows `voices`.
+    /// Move a due voice into `voices` (applying its hat choke). When
+    /// MAX_VOICES non-stolen voices sound, steal one first (Phase QA6,
+    /// `pick_victim`); the victim fades out in one of the MAX_FADING extra
+    /// slots. Only when every fade slot is busy is the new voice dropped.
+    /// Never grows `voices` (capacity VOICE_SLOTS).
     pub(crate) fn admit(&mut self, voice: ActiveVoice) {
-        if self.voices.len() >= MAX_VOICES {
-            bump(&mut self.voice_cap_drops);
-            return;
+        let fading = self.voices.iter().filter(|v| v.stolen).count();
+        if self.voices.len() - fading >= MAX_VOICES {
+            let victim = if fading < MAX_FADING {
+                pick_victim(&self.voices)
+            } else {
+                None
+            };
+            let Some(i) = victim else {
+                bump(&mut self.voice_cap_drops);
+                return;
+            };
+            let av = &mut self.voices[i];
+            av.stolen = true;
+            av.fade_left = self.steal_fade_len;
+            bump(&mut self.voices_stolen);
         }
         if let Voice::Drum(d) = &voice.voice {
             if d.choke != 0 {
@@ -768,6 +808,8 @@ impl AudioEngine {
             mods,
             dead: false,
             meter: -1,
+            stolen: false,
+            fade_left: 0,
         })
     }
 }

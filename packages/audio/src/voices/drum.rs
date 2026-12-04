@@ -304,10 +304,10 @@ impl DrumVoice {
                 let s = (self.phase[0] * TAU).sin() as f32;
                 self.phase[0] = frac(self.phase[0] + f / srd);
                 let mut out = s * self.body_gain;
-                self.body_gain *= self.body_decay;
+                self.body_gain = flush_denormal(self.body_gain * self.body_decay);
                 if self.click_gain > 1e-6 {
                     out += lcg_next(&mut self.noise_state) * self.click_gain;
-                    self.click_gain *= self.click_decay;
+                    self.click_gain = flush_denormal(self.click_gain * self.click_decay);
                 }
                 out
             }
@@ -320,13 +320,13 @@ impl DrumVoice {
                     self.phase[i] = frac(self.phase[i] + self.freq[i] * k / srd);
                 }
                 let body = 0.5 * body as f32 * self.body_gain;
-                self.body_gain *= self.body_decay;
+                self.body_gain = flush_denormal(self.body_gain * self.body_decay);
                 let w = lcg_next(&mut self.noise_state);
                 let noise = match self.f1.as_mut() {
                     Some(f) => f.tick(w),
                     None => w,
                 } * self.noise_gain;
-                self.noise_gain *= self.noise_decay;
+                self.noise_gain = flush_denormal(self.noise_gain * self.noise_decay);
                 body * self.body_mix + noise * self.noise_mix
             }
             DrumModel::Metal => {
@@ -382,7 +382,7 @@ impl DrumVoice {
                 self.in_attack = false;
             }
         } else {
-            self.body_gain *= self.body_decay;
+            self.body_gain = flush_denormal(self.body_gain * self.body_decay);
         }
     }
 

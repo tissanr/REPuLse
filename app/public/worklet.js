@@ -92,6 +92,8 @@ class RepulseProcessor extends AudioWorkletProcessor {
         queueCapDrops: e ? e.queue_cap_drops() : null,
         voiceCapDrops: e ? e.voice_cap_drops() : null,
         nonfiniteKills: e ? e.nonfinite_kills() : null,
+        // Phase QA6: voices stolen (5 ms fade) at the 256-voice cap.
+        voicesStolen: e ? e.voices_stolen() : null,
       });
     } else if (msg.type === 'transition') {
       if (this.engine) {
