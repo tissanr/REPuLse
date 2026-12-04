@@ -157,6 +157,22 @@
 (defn query [pat sp]
   ((:query pat) sp))
 
+;;; Step counts (Phase TL8) — optional ":steps" metadata, a rational [n d].
+;;; Only constructors (pure, silence, seq, timecat/mini sequences, gap,
+;;; polymeter) set it; fast / slow / pace keep it; every other transform
+;;; builds a fresh pattern map and so drops it (nil = unknown). Nothing but
+;;; `pace` reads it.
+
+(defn steps-of
+  "The step count of pat as a rational [n d], or nil when unknown."
+  [pat]
+  (:steps pat))
+
+(defn- with-steps
+  "pat carrying step count n (a rational pair); nil leaves pat unchanged."
+  [pat n]
+  (if n (assoc pat :steps n) pat))
+
 (defn- map-spans
   "Apply f (span → span) to the event's :part, and to its :whole when present.
    Analog events (whole = nil) keep whole = nil."
@@ -186,16 +202,18 @@
    returned by a call such as (sound :bd 0) still highlights in the editor."
   ([value] (pure value (:source (meta value))))
   ([value source]
-   (pattern
-    (fn [{:keys [start end]}]
-      (let [start-c (int (Math/floor (rat->float start)))
-            end-c   (int (Math/ceil  (rat->float end)))]
-        (for [c (range start-c end-c)
-              :let [whole (cycle-span c)
-                    part  (span-intersect whole (span start end))]
-              :when part]
-          (let [base (event value whole part)]
-            (if source (assoc base :source source) base))))))))
+   (with-steps
+     (pattern
+      (fn [{:keys [start end]}]
+        (let [start-c (int (Math/floor (rat->float start)))
+              end-c   (int (Math/ceil  (rat->float end)))]
+          (for [c (range start-c end-c)
+                :let [whole (cycle-span c)
+                      part  (span-intersect whole (span start end))]
+                :when part]
+            (let [base (event value whole part)]
+              (if source (assoc base :source source) base))))))
+     [1 1])))
 
 (defn seq*
   ([values] (seq* values nil))
@@ -203,20 +221,22 @@
    (let [n (count values)]
      (if (zero? n)
        (pattern (fn [_] []))
-       (pattern
-        (fn [{:keys [start end] :as sp}]
-          (let [start-c (int (Math/floor (rat->float start)))
-                end-c   (int (Math/ceil  (rat->float end)))]
-            (for [c (range start-c end-c)
-                  i (range n)
-                  :let [s (rat (+ (* c n) i) n)
-                        e (rat (+ (* c n) (inc i)) n)
-                        whole (span s e)
-                        part  (span-intersect whole sp)]
-                  :when part]
-              (let [base (event (nth values i) whole part)
-                    src  (when sources (nth sources i nil))]
-                (if src (assoc base :source src) base))))))))))
+       (with-steps
+         (pattern
+          (fn [{:keys [start end] :as sp}]
+            (let [start-c (int (Math/floor (rat->float start)))
+                  end-c   (int (Math/ceil  (rat->float end)))]
+              (for [c (range start-c end-c)
+                    i (range n)
+                    :let [s (rat (+ (* c n) i) n)
+                          e (rat (+ (* c n) (inc i)) n)
+                          whole (span s e)
+                          part  (span-intersect whole sp)]
+                    :when part]
+                (let [base (event (nth values i) whole part)
+                      src  (when sources (nth sources i nil))]
+                  (if src (assoc base :source src) base))))))
+         [n 1])))))
 
 (defn stack* [pats]
   (pattern
@@ -252,7 +272,7 @@
 
 ;;; ── Structure-aware application (Tidal appLeft / appRight / appBoth) ─
 
-(def silence (pattern (fn [_] [])))
+(def silence (with-steps (pattern (fn [_] [])) [1 1]))
 
 (defn- ->pat [x] (if (pattern? x) x (pure x)))
 
@@ -397,15 +417,17 @@
   (let [fr (->rat factor)]
     (if (zero? (first fr))
       silence
-      (pattern
-       (fn [sp]
-         (let [fast-sp (span (rat* (:start sp) fr) (rat* (:end sp) fr))
-               evs     (query pat fast-sp)]
-           (map (fn [e]
-                  (map-spans #(span (rat-div (:start %) fr)
-                                    (rat-div (:end %) fr))
-                             e))
-                evs)))))))
+      (with-steps
+        (pattern
+         (fn [sp]
+           (let [fast-sp (span (rat* (:start sp) fr) (rat* (:end sp) fr))
+                 evs     (query pat fast-sp)]
+             (map (fn [e]
+                    (map-spans #(span (rat-div (:start %) fr)
+                                      (rat-div (:end %) fr))
+                               e))
+                  evs))))
+        (steps-of pat)))))
 
 (defn- slow* [factor pat]
   (let [fr (->rat factor)]
@@ -803,11 +825,13 @@
         total (reduce rat+ [0 1] (map first pairs))]
     (if (empty? pairs)
       silence
-      (stack* (second (reduce (fn [[acc out] [w p]]
-                                (let [nxt (rat+ acc w)]
-                                  [nxt (conj out (compress* (rat-div acc total)
-                                                            (rat-div nxt total) p))]))
-                              [[0 1] []] pairs))))))
+      (with-steps
+        (stack* (second (reduce (fn [[acc out] [w p]]
+                                  (let [nxt (rat+ acc w)]
+                                    [nxt (conj out (compress* (rat-div acc total)
+                                                              (rat-div nxt total) p))]))
+                                [[0 1] []] pairs)))
+        total))))
 
 (defn- fastcat* [xs] (timecat (mapv (fn [x] [1 x]) xs)))
 
@@ -1044,7 +1068,9 @@
   (let [st (->rat st)]
     (if (<= (first st) 0)
       silence
-      (stack* (map (fn [[p k]] (fast* (rat-div st (->rat k)) p)) pairs)))))
+      (with-steps
+        (stack* (map (fn [[p k]] (fast* (rat-div st (->rat k)) p)) pairs))
+        st))))
 
 (defn polymeter-pats
   "pairs: [[pat step-count] …]. steps nil → first layer's count; number or pattern."
@@ -1817,3 +1843,76 @@
   ((patternify rolled-by*) t pat))
 
 (defn rolled [pat] (rolled-by [1 4] pat))
+
+;;; ── Phase TL8: steps, keep-if, apply, reset triggers ────────────────
+
+(defn- pace* [n pat]
+  (let [st (steps-of pat)]
+    (when-not st
+      (throw (ex-info "pace: pattern has no step count — build it with seq or mini-notation"
+                      {:type :eval-error})))
+    (let [nr (->rat n)]
+      (if (<= (first nr) 0)
+        silence
+        (with-steps (fast* (rat-div nr st) pat) nr)))))
+
+(defn pace
+  "Strudel pace: speed pat so that one step lasts 1/n cycle (n steps per
+   cycle). pat needs a step count — set by seq, mini-notation sequences, pure,
+   silence, gap and polymeter, and kept by fast / slow. Throws an :eval-error
+   otherwise. n may be a number, a rational or a pattern."
+  [n pat]
+  ((patternify pace*) n pat))
+
+(defn gap
+  "Silence that lasts n steps (n > 0), for use with pace."
+  [n]
+  (let [nr (->rat n)]
+    (if (<= (first nr) 0) silence (with-steps (pattern (fn [_] [])) nr))))
+
+(defn keep-if
+  "Strudel keepif: keep the events of pat whose value is paired with a truthy
+   value of bools (step-true?). Structure comes from pat; bools is queried over
+   each event's whole."
+  [bools pat]
+  (let [b (->pat bools)]
+    (pattern
+     (fn [sp]
+       (for [ev (query pat sp)
+             eb (query b (whole-or-part ev))
+             :when (step-true? (:value eb))
+             :let [p (span-intersect (:part ev) (:part eb))]
+             :when p]
+         (assoc ev :part p))))))
+
+(defn apply-pat
+  "Strudel apply: fpat is a function or a pattern of functions; each function
+   (value of an event) is applied to pat and the result plays during that event
+   (inner join)."
+  [fpat pat]
+  (if (pattern? fpat)
+    (inner-join (fmap (fn [f] (->pat (f pat))) fpat))
+    (fpat pat)))
+
+(defn fmap-num
+  "Lift a unary number function to event values. Numbers and rationals go
+   through f, maps with a numeric :note have it mapped; rests, keywords and
+   other values pass through unchanged (the same rule as pattern arithmetic)."
+  [f pat]
+  (let [app (fn [x] (if-let [n (as-number x)] (f n) x))]
+    (fmap (fn [v]
+            (if (map? v)
+              (if (contains? v :note) (update v :note app) v)
+              (app v)))
+          pat)))
+
+(defn reset-on
+  "Strudel reset: every truthy event of trig restarts the current cycle of pat
+   at the event's start (events of trig that are false or rests are ignored)."
+  [trig pat]
+  (reset-join (fmap (constantly pat) (keep-values step-true? (->pat trig)))))
+
+(defn restart-on
+  "Strudel restart: every truthy event of trig restarts pat from cycle 0."
+  [trig pat]
+  (restart-join (fmap (constantly pat) (keep-values step-true? (->pat trig)))))

@@ -70,6 +70,7 @@
    "pick-reset"       (lookup-builtin "pick-reset" core/pick-reset)
    "pick-mod-reset"   (lookup-builtin "pick-mod-reset" core/pick-mod-reset)
    "inhabit"          (lookup-builtin "inhabit" core/inhabit)
+   "squeeze"          (lookup-builtin "squeeze" core/inhabit)
    "inhabit-mod"      (lookup-builtin "inhabit-mod" core/inhabit-mod)
    "pick-f"           (pick-f-builtin "pick-f" core/pick-f)
    "pick-mod-f"       (pick-f-builtin "pick-mod-f" core/pick-mod-f)

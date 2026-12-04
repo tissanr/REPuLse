@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { assertFinitePcm, countOnsets, goertzel, mixMono, rms } from './helpers/audio-analysis';
 
 // Phase TL7a — per-event filters, shape, crush, gain and velocity, checked on the

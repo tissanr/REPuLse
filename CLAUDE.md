@@ -46,7 +46,7 @@ packages/lisp/     REPuLse-Lisp reader + evaluator
 packages/audio/    Rust crate → wasm-pack → WASM (AudioEngine)
 app/               Browser app (CLJS + CodeMirror 6 + vanilla DOM) — wires it all together
 api/               Vercel serverless functions (auth, snippets, AI proxy)
-e2e/               Playwright offline-audio tests
+e2e/               Playwright tests (offline + live audio, MIDI mock)
 PROMPTS/           Phase specs (one per phase)
 design/            UI design sources (briefs, Claude Design prototypes) — reference, not built
 ROADMAP.md         Phase status and delivery notes — the single source of truth
@@ -94,6 +94,8 @@ npm run dev:full                    # build:wasm + watch — first run of a sess
 npm run test                        # CLJS: core + lisp + app session tests
 npm run test:rust                   # Rust AudioEngine tests
 npm run test:e2e                    # Playwright offline-audio tests
+npm run test:e2e:coverage           # e2e + V8 coverage → coverage/e2e/summary.md
+npm run test:e2e:browsers           # adds Firefox + WebKit (@cross tests only)
 npm run test:all                    # all three
 
 npm run gen:grammar                 # after editing repulse-lisp.grammar
@@ -101,7 +103,9 @@ npm run gen:ai-docs                 # after editing builtin_meta.edn
 ```
 
 TEST1 browser tests use a `:test-harness` build with `OfflineAudioContext` and the
-`"offline-js"` backend — not the production AudioWorklet + WASM path (that is TEST2).
+`"offline-js"` backend. The live AudioWorklet + WASM path is tested with
+`e2e/helpers/live.ts` (`playAndCapture`, `captureLive`, `engineStats`) and Web MIDI with
+the mock in `e2e/helpers/midi-mock.ts` (TEST2).
 
 Use `preview_start` (port 3000) to verify UI changes.
 

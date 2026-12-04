@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase QA3 — dialogs, global keys and keyboard accessibility on the real app
 // page. Only the first focus() of each check is programmatic; everything else

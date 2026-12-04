@@ -2454,6 +2454,18 @@ impl AudioEngine {
     pub fn nonfinite_kills(&self) -> u32 {
         self.nonfinite_kills
     }
+
+    /// Phase TEST2: voices currently sounding (≤ MAX_VOICES). Read-only;
+    /// the render path does not touch it.
+    pub fn active_voice_count(&self) -> u32 {
+        self.voices.len() as u32
+    }
+
+    /// Phase TEST2: triggered voices waiting for their start time
+    /// (≤ MAX_PENDING). Read-only.
+    pub fn pending_voice_count(&self) -> u32 {
+        self.pending.len() as u32
+    }
 }
 
 impl AudioEngine {
@@ -5005,5 +5017,7 @@ mod syn6_tests {
 mod alloc_count;
 #[cfg(test)]
 mod qa2_tests;
+#[cfg(test)]
+mod test2_tests;
 #[cfg(test)]
 mod viz1_tests;

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase QA3 — app-layer robustness, checked on the real app page through the
 // __REPULSE_APP__ test handles: tempo anchor (no gap / no burst), the
@@ -46,6 +46,9 @@ async function altEnter(page: Page, code: string) {
 async function waitPlaying(page: Page) {
   await expect.poll(() => app<boolean>(page, 'playing'), { timeout: 15_000 }).toBe(true);
 }
+
+// Phase TEST4 D4: real-time capture and timing tests run one after another.
+test.describe.configure({ mode: 'serial' });
 
 test.afterEach(async ({ page }) => {
   await evaluate(page, '(stop)').catch(() => {});

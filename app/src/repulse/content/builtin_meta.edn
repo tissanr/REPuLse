@@ -883,8 +883,8 @@
               :category "special"
               :returns "any"
               :side-effects []
-              :examples ["(-> x (f a) (g b))"
-                         "(-> (seq :c4 :e4) (fast 2))"]
+              :examples ["(-> 60 (+ 7) (- 12))"
+                         "(-> {:note :c4} (assoc :amp 0.5) (get :amp))"]
               :see-also ["->>"]}
 
  :amp        {:type "function"
@@ -1673,7 +1673,7 @@
               :side-effects []
               :description "Classical nylon-string guitar. Soft fingertip attack (excitation 0.60), darker timbre, treble rolloff above 3.5 kHz."
               :examples ["(->> (scale :major :c4 (seq 0 2 4 5)) (synth :nylon))"
-                         "(->> (chord :minor :a3 (slow 2 (seq 0 2 4))) (synth :nylon) (amp 0.7))"]
+                         "(->> (chord :minor :a3) (synth :nylon) (amp 0.7))"]
               :see-also ["western" "lute" "harp" "synth"]}
 
  :guitar     {:type "keyword"
@@ -1694,7 +1694,7 @@
               :category "synth"
               :returns "event-param-map"
               :side-effects []
-              :examples ["(->> (chord :major :c4 (slow 2 (seq 0 2 4 7 4 2))) (synth :harp))"
+              :examples ["(->> (chord :major :c4) (synth :harp))"
                          "(->> (scale :major :c5 (seq 0 2 4 5)) (synth :harp) (amp 0.7))"]
               :see-also ["western" "pizz" "lute" "koto" "mandolin" "synth"]}
 
@@ -1836,7 +1836,7 @@
               :description "FM electric piano (Rhodes-style) — high modulator ratio (14×) gives metallic shimmer; zero sustain means it fades naturally after the transient."
               :returns "event-param-map"
               :side-effects []
-              :examples ["(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11))) (synth :epiano))"
+              :examples ["(->> (chord :major7 :c4) (synth :epiano))"
                          "(->> (scale :major :c4 (seq 0 2 4 5)) (synth :epiano) (amp 0.5))"]
               :see-also ["bell" "marimba" "fm" "synth"]}
 
@@ -2343,7 +2343,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(mix (sin freq) (tri freq))"
-                         "(mix (lpf 2000 a) (hpf 500 b))"]
+                         "(mix (lpf 2000 (saw freq)) (hpf 500 (sin freq)))"]
               :see-also ["gain" "sin" "defsynth"]}
 
  :gain       {:type "function"
@@ -2365,7 +2365,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(delay-node 0.25 (saw freq))"
-                         "(mix sig (gain 0.5 (delay-node 0.5 sig)))"]
+                         "(mix (saw freq) (gain 0.5 (delay-node 0.5 (saw freq))))"]
               :see-also ["mix" "gain" "defsynth"]}
 
  :env-perc   {:type "function"
@@ -2376,7 +2376,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(env-perc 0.01 0.3 (sin freq))"
-                         "(env-perc attack decay (lpf 2000 (saw freq)))"]
+                         "(env-perc 0.005 0.2 (lpf 2000 (saw freq)))"]
               :see-also ["env-asr" "env" "env-gen" "gain" "defsynth"]}
 
  :env-asr    {:type "function"
@@ -2387,7 +2387,7 @@
               :returns "UGen"
               :side-effects []
               :examples ["(env-asr 0.1 1.0 0.5 (sin freq))"
-                         "(env-asr 0.02 0.8 0.3 (lpf cutoff (saw freq)))"]
+                         "(env-asr 0.02 0.8 0.3 (lpf 1200 (saw freq)))"]
               :see-also ["env-perc" "env" "env-gen" "defsynth"]}
 
  :env        {:type "function"
@@ -2397,8 +2397,8 @@
               :category "ugen"
               :returns "EnvelopeDescriptor"
               :side-effects []
-              :examples ["(env [0 1 0] [0.01 0.5] [:lin :exp])"
-                         "(env [0 1 0.5 0] [0.01 0.1 0.5])"]
+              :examples ["(env-gen (env [0 1 0] [0.01 0.5] [:lin :exp]) (sin freq))"
+                         "(env-gen (env [0 1 0.5 0] [0.01 0.1 0.5]) (saw freq))"]
               :see-also ["env-gen" "env-perc" "env-asr"]}
 
  :env-gen    {:type "function"
@@ -2430,7 +2430,7 @@
               :category "ugen"
               :returns "nil"
               :side-effects ["audio"]
-              :examples ["(out :lfo (sin 4))" "(out :send (gain 0.3 sig))"]
+              :examples ["(out :lfo (sin 4))" "(out :send (gain 0.3 (sin freq)))"]
               :see-also ["in" "bus"]}
 
  :in         {:type "function"
@@ -2528,13 +2528,14 @@
  :eq         {:type "keyword"
               :detail "effect — parametric EQ: low/high shelf, two peaking bands (fx :eq :low 3 :high 2)"
               :signature "(fx :eq [:low dB] [:low-freq Hz] [:mid dB] [:mid-freq Hz] [:mid-q Q] [:mid2 dB] [:mid2-freq Hz] [:mid2-q Q] [:high dB] [:high-freq Hz])"
-              :doc "Parametric EQ: low shelf, two peaking bands, high shelf. Gains −24…24 dB (default 0, i.e. flat). :low-freq 20–1000 Hz (100), :mid-freq 100–8000 Hz (1000), :mid2-freq 200–16000 Hz (3000), :high-freq 1000–20000 Hz (8000), :mid-q / :mid2-q 0.1–10 (1). A shelf reaches half its gain at its corner frequency. No positional value."
+              :doc "Parametric EQ: low shelf, two peaking bands, high shelf. Gains −24…24 dB (default 0, i.e. flat). :low-freq 20–1000 Hz (100), :mid-freq 100–8000 Hz (1000), :mid2-freq 200–16000 Hz (3000), :high-freq 1000–20000 Hz (8000), :mid-q / :mid2-q 0.1–10 (1). A shelf reaches half its gain at its corner frequency. No positional value. Also a function (TL8): (eq [mode] x pat) is true where a value of pat equals x (boolean pattern for struct, mask, keep-if); numbers and note keywords compare numerically, rests stay rests."
               :category "effect"
               :returns "nil"
               :side-effects ["audio"]
               :examples ["(->> (seq :c2 :_ :eb2 :_) (synth :saw) (fx :eq :low 3 :low-freq 80 :mid -4 :mid-freq 400 :mid-q 1.5))"
-                         "(master (fx :eq :high 2 :high-freq 8000))"]
-              :see-also ["limiter" "gate" "fx" "master"]}
+                         "(master (fx :eq :high 2 :high-freq 8000))"
+                         "(eq :c3 (seq :c3 :d3))"]
+              :see-also ["limiter" "gate" "fx" "master" "ne"]}
 
  :limiter    {:type "keyword"
               :detail "effect — look-ahead peak limiter (fx :limiter -1); ceiling dBFS, 5 ms latency"
@@ -2716,16 +2717,17 @@
                 :see-also ["samples!" "sound"]}
 
  :bank       {:type "function"
-              :detail "(bank :prefix) — kit for bare drum names: default = synth kit; (bank :dirt) = Dirt-Samples drums; (bank :RolandTR808) = a drum machine; (bank nil) clears"
-              :signature "(bank :prefix)"
-              :doc "Choose the drum kit for bare drum names (:bd :sd :hh …). Default (no bank, (bank nil), (bank :synth)): REPuLse's synth kit. (bank :dirt): the Dirt-Samples drums. (bank :AkaiLinn) etc.: that drum machine's samples."
+              :detail "(bank :prefix) — global drum kit; (bank :prefix pat) — kit for one pattern, patternable"
+              :signature "(bank :prefix) / (bank prefix pat)"
+              :doc "One argument: choose the drum kit for bare drum names (:bd :sd :hh …) globally. Default (no bank, (bank nil), (bank :synth)): REPuLse's synth kit. (bank :dirt): the Dirt-Samples drums. (bank :AkaiLinn) etc.: that drum machine's samples. Two arguments: set the kit on each event of pat, patternable: (bank \"<tr909 tr808>\" (seq :bd :bd)) plays the tr909 kit on cycle 0 and tr808 on cycle 1. The event's bank wins over the global one."
               :category "sample"
-              :returns "string"
+              :returns "string or Pattern"
               :side-effects ["audio"]
               :examples ["(bank :dirt)"
                          "(bank :AkaiLinn)"
                          "(bank :RolandTR808)"
-                         "(bank nil)"]
+                         "(bank nil)"
+                         "(bank \"<tr909 tr808>\" (seq :bd :bd))"]
               :see-also ["sample-banks" "sound" "samples!"]}
 
  ;; ── Track management ────────────────────────────────────────────────────────
@@ -3002,7 +3004,7 @@
                     :category "session"
                     :returns "String"
                     :side-effects ["storage" "dom" "audio"]
-                    :examples ["(restore! \"take A\")" "(restore! 12)"]
+                    :examples ["(restore! \"take A\")" "(restore! 1)"]
                     :see-also ["snapshot!" "history" "snapshots"]}
  :rename-snapshot! {:type "function"
                     :detail "(rename-snapshot! \"take A\" \"verse\") — rename a snapshot"
@@ -3095,7 +3097,7 @@
               :returns "any"
               :side-effects []
               :examples ["(if (> x 0) :bd :sd)"
-                         "(if (= (mod cycle 4) 0) (fast 2 pat) pat)"]
+                         "(if (> n 1) (fast 2 pat) pat)"]
               :see-also ["let" "do"]}
 
  :do         {:type "keyword"
@@ -3190,7 +3192,7 @@
               :category "util"
               :returns "vector"
               :side-effects []
-              :examples ["(conj [1 2 3] 4)" "(conj patterns new-pat)"]
+              :examples ["(conj [1 2 3] 4)" "(conj patterns (seq :hh))"]
               :see-also ["cons" "concat" "vec"]}
 
  :count      {:type "function"
@@ -3240,7 +3242,7 @@
               :category "util"
               :returns "boolean"
               :side-effects []
-              :examples ["(empty? [])" "(empty? (filter odd? (range 4)))"]
+              :examples ["(empty? [])" "(empty? (filter (fn [i] (> i 9)) (range 4)))"]
               :see-also ["count" "first"]}
 
  :cons       {:type "function"
@@ -3291,7 +3293,7 @@
               :category "util"
               :returns "sequence"
               :side-effects []
-              :examples ["(filter even? (range 8))"
+              :examples ["(filter (fn [i] (= 0 (mod i 2))) (range 8))"
                          "(filter (fn [x] (> x 2)) [1 2 3 4])"]
               :see-also ["map" "reduce" "empty?"]}
 
@@ -3316,14 +3318,14 @@
               :see-also ["count" "map" "filter" "segment" "rangex"]}
 
  :mod        {:type "function"
-              :detail "(mod a b) — remainder"
+              :detail "(mod a b) — remainder; on a pattern, every value mod the number"
               :signature "(mod a b)"
-              :doc "The remainder of a divided by b."
+              :doc "The remainder of a divided by b. If one argument is a pattern (or mini-notation string) the result is a pattern: (mod (seq 5 7) 3) gives 2 1, and (mod 3 (seq 5 7)) reads the same way (the pattern is the value). With two patterns, a mod b per event, structure from a. Mode :in (default) :out :mix."
               :category "util"
-              :returns "number"
+              :returns "number or Pattern"
               :side-effects []
-              :examples ["(mod 7 4)" "(mod cycle 3)"]
-              :see-also ["quot" "abs"]}
+              :examples ["(mod 7 4)" "(mod 10 3)" "(mod (seq 5 7) 3)"]
+              :see-also ["quot" "abs" "pow" "round"]}
 
  :quot       {:type "function"
               :detail "(quot a b) — integer quotient"
@@ -3336,14 +3338,14 @@
               :see-also ["mod" "abs"]}
 
  :abs        {:type "function"
-              :detail "(abs x) — absolute value"
+              :detail "(abs x) — absolute value; on a pattern, every value"
               :signature "(abs x)"
-              :doc "The absolute value of x."
+              :doc "The absolute value of x. A pattern or mini-notation string gives a pattern with the absolute value of every numeric value."
               :category "util"
-              :returns "number"
+              :returns "number or Pattern"
               :side-effects []
-              :examples ["(abs -5)" "(abs (- x y))"]
-              :see-also ["mod" "max" "min"]}
+              :examples ["(abs -5)" "(abs (seq -1 2 -3))"]
+              :see-also ["mod" "max" "min" "round"]}
 
  :max        {:type "function"
               :detail "(max a b …) — maximum"
@@ -3502,7 +3504,7 @@
               :category "util"
               :returns "boolean"
               :side-effects []
-              :examples ["(not true)" "(not (empty? xs))"]
+              :examples ["(not true)" "(not (empty? degrees))"]
               :see-also ["and" "or" "if"]}
 
  :and        {:type "keyword"
@@ -3512,7 +3514,7 @@
               :category "special"
               :returns "any"
               :side-effects []
-              :examples ["(and (> x 0) (< x 10))" "(and pat1 pat2)"]
+              :examples ["(and (> x 0) (< x 10))" "(and x (seq :bd :sd))"]
               :see-also ["or" "not" "if"]}
 
  :or         {:type "keyword"
@@ -3553,7 +3555,7 @@
               :category "util"
               :returns "number"
               :side-effects []
-              :examples ["(* 2 3)" "(* factor n)"]
+              :examples ["(* 2 3)" "(* 2 n)"]
               :see-also ["+" "-" "/"]}
 
  :/          {:type "function"
@@ -3635,7 +3637,7 @@
               :category "util"
               :returns "any"
               :side-effects []
-              :examples ["(get m :key)" "(get m :k default)"]
+              :examples ["(get m :key)" "(get m :missing 0)"]
               :see-also ["assoc" "merge" "keys"]}
 
  :assoc      {:type "function"
@@ -3655,7 +3657,7 @@
               :category "util"
               :returns "map"
               :side-effects []
-              :examples ["(merge {:a 1} {:b 2})" "(merge defaults overrides)"]
+              :examples ["(merge {:a 1} {:b 2})" "(merge {:amp 0.8 :pan 0} {:pan 0.5})"]
               :see-also ["assoc" "get"]}
 
  :keys       {:type "function"
@@ -4567,4 +4569,224 @@
   :side-effects ["dom"]
   :examples ["(track :pad (spectrum (->> (chord :minor :c3) (synth :supersaw))))"]
   :see-also ["pianoroll" "punchcard" "spiral" "scope"]}
+
+ :silence {:type "variable"
+  :detail "silence — the empty pattern (no events)"
+  :signature "silence"
+  :doc "The empty pattern: it never produces an event and counts as one step. Useful as a placeholder in (stack), (cat) or lookups; (stack silence (pure :bd)) plays only :bd."
+  :category "source"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(stack silence (pure :bd))" "(cat (seq :bd :sd) silence)"]
+  :see-also ["gap" "pure" "stack"]}
+
+ :gap {:type "function"
+  :detail "(gap n) — silence that lasts n steps (for pace)"
+  :signature "(gap n)"
+  :doc "Silence with a step count of n. Together with pace it makes a rest of n steps; on its own it is the same as silence."
+  :category "source"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(stack (gap 3) (pure :hh))" "(seq :bd (gap 2))"]
+  :see-also ["silence" "pace"]}
+
+ :pace {:type "function"
+  :detail "(pace n pat) — play n steps of pat per cycle (needs a step count)"
+  :signature "(pace n pat)"
+  :doc "Speed pat up or down so that it has n steps per cycle (one step lasts 1/n of a cycle). pat needs a step count: seq, mini-notation sequences, pure, silence, gap and polymeter have one, fast and slow keep it, other transforms drop it. Then pace raises \"pace: pattern has no step count — build it with seq or mini-notation\". n may be a pattern."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(pace 4 (seq :a :b :c))" "(pace 8 \"bd sd hh\")" "(pace 4 (fast 2 (seq :a :b)))"]
+  :see-also ["fast" "slow" "gap" "seq"]}
+
+ :keep-if {:type "function"
+  :detail "(keep-if bools pat) — keep the events of pat where bools is true"
+  :signature "(keep-if bools pat)"
+  :doc "Keep only those events of pat for which the boolean pattern is true (true, 1) at the event; rhythm comes from pat. Like mask, with booleans from a comparison such as gt."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(keep-if (seq true false true false) (seq :a :b :c :d))" "(keep-if (gt 3 (segment 4 (irand 8))) (seq :a :b :c :d))"]
+  :see-also ["mask" "struct" "gt" "keep"]}
+
+ :keep {:type "function"
+  :detail "(keep [mode] amt pat) — keep the values of pat; mode picks the rhythm"
+  :signature "(keep [mode] amt pat)"
+  :doc "Pattern arithmetic that keeps the value of pat and takes only structure from amt: (keep :out amt pat) gives pat's values in amt's rhythm. With the default mode :in it returns pat. Modes: :in :out :mix :squeeze :reset :restart."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(keep :out (seq 1 1 1 1) (seq :a :b))" "(keep :mix (seq 1 1 1) (seq :a :b))"]
+  :see-also ["add" "set" "keep-if"]}
+
+ :pow {:type "function"
+  :detail "(pow base exp) — power; on a pattern: values to the power of a number or pattern"
+  :signature "(pow base exp)"
+  :doc "Two numbers give a number: (pow 2 10) is 1024. With a pattern (or mini-notation string) the values of the pattern are raised to the other argument: (pow 2 (seq 1 2 3)) is 1 4 9. Two patterns: structure from the first (mode :in), the second (:out) or both (:mix). Note keywords and rests pass through."
+  :category "util"
+  :returns "number or Pattern"
+  :side-effects []
+  :examples ["(pow 2 10)" "(pow 2 (seq 1 2 3))" "(pow (seq 2 3) (seq 2 2 2))"]
+  :see-also ["mod" "mul" "round"]}
+
+ :lt {:type "function"
+  :detail "(lt [mode] n pat) — true where a value is less than n (boolean pattern)"
+  :signature "(lt [mode] n pat)"
+  :doc "Compare every value of pat with n: the result values are true or false, ready for struct, mask or keep-if. (lt n pat) reads as \"pat < n\". n may be a number, note keyword, pattern or mini-notation string; note keywords compare by MIDI number; rests stay rests. mode :in (default) :out :mix :squeeze :reset :restart picks the rhythm like add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(lt 2 (seq 1 2 3))" "(struct (lt 3 (segment 8 (irand 8))) (pure :hh))"]
+  :see-also ["gt" "lte" "gte" "eq" "ne" "keep-if" "struct"]}
+
+ :gt {:type "function"
+  :detail "(gt [mode] n pat) — true where a value is greater than n (boolean pattern)"
+  :signature "(gt [mode] n pat)"
+  :doc "Compare every value of pat with n: the result values are true or false, ready for struct, mask or keep-if. (gt n pat) reads as \"pat > n\". n may be a number, note keyword, pattern or mini-notation string; note keywords compare by MIDI number; rests stay rests. mode :in (default) :out :mix :squeeze :reset :restart picks the rhythm like add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(gt 3 (seq 1 5))" "(struct (gt 3 (segment 8 (irand 8))) (pure :hh))"]
+  :see-also ["lt" "lte" "gte" "eq" "ne" "keep-if" "struct"]}
+
+ :lte {:type "function"
+  :detail "(lte [mode] n pat) — true where a value is less than or equal n (boolean pattern)"
+  :signature "(lte [mode] n pat)"
+  :doc "Compare every value of pat with n: the result values are true or false, ready for struct, mask or keep-if. (lte n pat) reads as \"pat <= n\". n may be a number, note keyword, pattern or mini-notation string; note keywords compare by MIDI number; rests stay rests. mode :in (default) :out :mix :squeeze :reset :restart picks the rhythm like add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(lte 2 (seq 1 2 3))" "(struct (lte 3 (segment 8 (irand 8))) (pure :hh))"]
+  :see-also ["lt" "gt" "gte" "eq" "ne" "keep-if" "struct"]}
+
+ :gte {:type "function"
+  :detail "(gte [mode] n pat) — true where a value is greater than or equal n (boolean pattern)"
+  :signature "(gte [mode] n pat)"
+  :doc "Compare every value of pat with n: the result values are true or false, ready for struct, mask or keep-if. (gte n pat) reads as \"pat >= n\". n may be a number, note keyword, pattern or mini-notation string; note keywords compare by MIDI number; rests stay rests. mode :in (default) :out :mix :squeeze :reset :restart picks the rhythm like add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(gte 2 (seq 1 2 3))" "(struct (gte 3 (segment 8 (irand 8))) (pure :hh))"]
+  :see-also ["lt" "gt" "lte" "eq" "ne" "keep-if" "struct"]}
+
+ :ne {:type "function"
+  :detail "(ne [mode] x pat) — true where a value is not equal to x (boolean pattern)"
+  :signature "(ne [mode] x pat)"
+  :doc "Compare every value of pat with x: true or false. Numbers and note keywords compare numerically (:c3 = 48), anything else by equality. Rests stay rests. mode as in add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(ne :bd (seq :bd :sd))" "(struct (ne :bd (seq :bd :sd :bd :sd)) (pure :hh))"]
+  :see-also ["lt" "gt" "lte" "gte" "keep-if" "struct"]}
+
+ :and-pat {:type "function"
+  :detail "(and-pat [mode] b pat) — boolean and of two patterns"
+  :signature "(and-pat [mode] b pat)"
+  :doc "Boolean and per event of two boolean patterns (true/1 count as true). The names differ from the special forms and, which only work on single values. mode as in add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(and-pat (seq true true false false) (seq true false true false))"]
+  :see-also ["or-pat" "invert" "keep-if" "gt"]}
+
+ :or-pat {:type "function"
+  :detail "(or-pat [mode] b pat) — boolean or of two patterns"
+  :signature "(or-pat [mode] b pat)"
+  :doc "Boolean or per event of two boolean patterns (true/1 count as true). The names differ from the special forms or, which only work on single values. mode as in add."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(or-pat (seq true true false false) (seq true false true false))"]
+  :see-also ["and-pat" "invert" "keep-if" "gt"]}
+
+ :round {:type "function"
+  :detail "(round x) — round to the nearest whole number (halves go up); on a pattern, every value"
+  :signature "(round x)"
+  :doc "A number gives a number: (round 2.7). A pattern or mini-notation string gives a pattern with every numeric value rounded (round to the nearest whole number (halves go up)); rests and non-numbers pass through. Works in ->> chains: (->> pat round)."
+  :category "util"
+  :returns "number or Pattern"
+  :side-effects []
+  :examples ["(round (seq 1.4 1.5 -1.5))" "(->> (range 0 7 sine) (segment 8) round)"]
+  :see-also ["floor" "ceil" "log2" "abs" "segment"]}
+
+ :floor {:type "function"
+  :detail "(floor x) — round down; on a pattern, every value"
+  :signature "(floor x)"
+  :doc "A number gives a number: (floor 2.7). A pattern or mini-notation string gives a pattern with every numeric value rounded (round down); rests and non-numbers pass through. Works in ->> chains: (->> pat floor)."
+  :category "util"
+  :returns "number or Pattern"
+  :side-effects []
+  :examples ["(floor 2.7)" "(floor (seq 1.2 2.7))"]
+  :see-also ["round" "ceil" "log2" "abs" "segment"]}
+
+ :ceil {:type "function"
+  :detail "(ceil x) — round up; on a pattern, every value"
+  :signature "(ceil x)"
+  :doc "A number gives a number: (ceil 2.7). A pattern or mini-notation string gives a pattern with every numeric value rounded (round up); rests and non-numbers pass through. Works in ->> chains: (->> pat ceil)."
+  :category "util"
+  :returns "number or Pattern"
+  :side-effects []
+  :examples ["(ceil 2.1)" "(ceil (seq 1.2 2.7))"]
+  :see-also ["round" "floor" "log2" "abs" "segment"]}
+
+ :log2 {:type "function"
+  :detail "(log2 x) — base-2 logarithm; on a pattern, every value"
+  :signature "(log2 x)"
+  :doc "A number gives a number: (log2 8) is 3. A pattern or mini-notation string gives a pattern with the base-2 logarithm of every numeric value."
+  :category "util"
+  :returns "number or Pattern"
+  :side-effects []
+  :examples ["(log2 8)" "(log2 (seq 1 2 4 8))"]
+  :see-also ["pow" "round" "floor"]}
+
+ :squeeze {:type "function"
+  :detail "(squeeze ipat lookup) — alias of inhabit: squeeze the chosen pattern into each step"
+  :signature "(squeeze lookup ipat)"
+  :doc "Strudel's squeeze: one cycle of the pattern chosen by the index pattern is squeezed into each step. The same as inhabit."
+  :category "source"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(squeeze [(seq :a :b) (seq :c :d)] (seq 0 1))"]
+  :see-also ["inhabit" "inhabit-mod" "pick"]}
+
+ :reset {:type "function"
+  :detail "(reset trig pat) — restart the current cycle of pat on every true event of trig"
+  :signature "(reset trig pat)"
+  :doc "Every true (or 1) event of the trigger pattern restarts the current cycle of pat at that moment, for the length of the event. False values and rests are ignored. (reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4)) plays :c4 at step 1 and again at step 4."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4))" "(reset (seq 1 :_) (fast 2 (seq :c4 :e4 :g4 :b4)))"]
+  :see-also ["restart" "pick-reset" "struct"]}
+
+ :restart {:type "function"
+  :detail "(restart trig pat) — restart pat from cycle 0 on every true event of trig"
+  :signature "(restart trig pat)"
+  :doc "Like reset, but pat starts again from its first cycle at every true event of the trigger, instead of continuing the current cycle."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(restart (seq 1 :_ :_ 1) (cat (seq :a :b) (seq :c :d)))"]
+  :see-also ["reset" "pick-restart"]}
+
+ :apply-pat {:type "function"
+  :detail "(apply-pat f pat) — apply a function, or a pattern of functions, to pat"
+  :signature "(apply-pat f pat)"
+  :doc "Applies f to pat. f may be a function such as rev or (fast 2), or a pattern of functions: each function event is applied to pat and plays during that event (Strudel apply)."
+  :category "transform"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(apply-pat (fast 2) (seq :a :b))" "(apply-pat (seq rev identity) (seq :a :b :c))"]
+  :see-also ["every" "inside" "pick-f"]}
+
+ :note {:type "function"
+  :detail "(note pat) — set the pitch: notes (\"c3 e3\") or MIDI numbers become {:note …} events"
+  :signature "(note pat)"
+  :doc "Strudel's note(): every value becomes an event map {:note v}. Note names stay as they are, numbers are MIDI note numbers (60 is :c4), mini-notation strings are parsed. Combine with synth and parameter functions."
+  :category "param"
+  :returns "Pattern"
+  :side-effects []
+  :examples ["(note \"c3 e3 g3\")" "(->> (note (seq 48 52 55)) (synth :saw))"]
+  :see-also ["synth" "add" "scale"]}
 }

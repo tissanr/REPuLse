@@ -1,206 +1,76 @@
 # REPuLse — Future Features
 
-Unplanned feature backlog. See `ROADMAP.md` for planned phases.
+Unscheduled ideas. Reviewed 2026-11-30 against the code: delivered or already scheduled
+ideas were removed, the rest was questioned and either kept with a reason or dropped.
 
-> **Now scheduled (2026-10-26 milestone plan):** additional combinators → TL3/TL4,
-> OSC and Ableton Link → LIVE1, multi-buffer editor → SONG4, stem and MIDI export →
-> SK1, project snapshots and session journal/eval history → SK2. The entries below are
-> kept for context; the phase specs are authoritative.
->
-> **Now scheduled (2026-11-13 sound palette):** ring modulator and parametric EQ →
-> FX1; wavefolder and granular processor → FX2 (deferred). The full list of synthetic sounds and
-> effects, with status, is in [SYNTHESIS-COVERAGE.md](SYNTHESIS-COVERAGE.md).
+Where other things live:
 
----
-
-## Backlog — nice-to-haves
-
-Features that are valuable but not blocking. Pick from here when a tier is done and
-there's energy for side quests.
-
-### Additional combinators
-| Function | Description |
-|---|---|
-| `struct` | `(struct (seq true true false true) (pure :bd))` — boolean pattern as rhythmic mask |
-| `ply` | `(ply 3 pat)` — subdivide each event into n copies |
-| `chunk` | `(chunk 4 rev pat)` — apply transform to rotating quarter of pattern |
-| `range` / `segment` | Map 0–1 to numeric range; sample continuous pattern at n points |
-| Polymeter | `(polymeter 4 (seq :a :b :c))` — fit n events into m beats |
-
-### Connectivity
-| Feature | Description |
-|---|---|
-| OSC output | `(osc-out "localhost:57120" "/trigger" pat)` via WebSocket→UDP bridge (~30-line Node relay) |
-| OSC input | Receive OSC to modulate parameters. Same bridge, reverse direction. |
-| Ableton Link | Tempo sync via WebSocket bridge wrapping Link C++ SDK. Breaks zero-install; optional. |
-| CV/Gate | WebSerial/WebUSB for modular synths. Chrome only. Niche. |
-
-### Synthesis
-| Feature | Description |
-|---|---|
-| SC-style UGen aliases | Alias existing UGen names to SuperCollider conventions: `sin` → `sin-osc`, `saw` → `saw-osc`, `square` → `pulse`, `tri` → `tri-osc`. Both names coexist — no breaking changes. Trivial: one `assoc` per alias in `make-build-fn`. Valuable for users coming from SC/Overtone. |
-| Granular synthesis | AudioWorklet-based grain engine: pitch, density, spread, position |
-| Wavetable synthesis | Oscillator that scans and morphs through a table of single-cycle waves (`wt*`/`warp*` in Strudel). Out of scope for Milestone 1; needs table loading and band-limited mip-maps. |
-| Wind waveguides | Physically modelled flute, clarinet and brass (bore delay line + reed or jet nonlinearity), as SYN3 does for bowed strings. The FM presets (SYN2, SYN7) cover winds until then. |
-| Multi-operator FM | 4–6 operators with algorithms and feedback (DX-style). The 2-operator voice and its presets cover the common cases. |
-| High-fidelity piano | Full physical piano model: per-string inharmonicity (dispersion all-pass filter chain), 2–3 detuned strings per note with beating, soundboard resonance (body IIR from measured impulse responses), sympathetic string resonance, sustain-pedal parameter. Requires significantly more Rust DSP than the SYN5 lo-fi piano. |
-| Multi-buffer editor | Multiple named code buffers switchable per track |
-
-### Editor
-| Feature | Description |
-|---|---|
-| Signature hints | Tooltip showing argument names and types inside a call form, triggered on open-paren |
-
-### Timing
-| Feature | Description |
-|---|---|
-| Latency monitor | `(latency)` — scheduling stats in the status head (green/yellow/red) |
-| Jitter histogram | Visual plugin: per-event timing deviation over last N cycles |
-
-### Visual plugins
-| Feature | Description |
-|---|---|
-| Punchcard timeline | Per-track step grid (16th-note resolution) |
-| Cycle clock | Rotating circle — visual metronome |
-| Piano roll | 2D grid: time × pitch, events as rectangles |
-| Event log | Scrolling list of events as they fire |
-| Lissajous scope | X/Y stereo plot |
-| VU meters | Per-track RMS level meters |
-
-### Effect plugins
-| Feature | Description |
-|---|---|
-| Ring modulator | ✅ Done in FX1: `(fx :ring-mod …)` |
-| Parametric EQ | ✅ Done in FX1: `(fx :eq …)` |
-| Wavefolder | Soft-clip / fold wave shaping |
-| Granular processor | Chop + scatter incoming audio — AudioWorklet |
-
-### Export
-| Feature | Description |
-|---|---|
-| FLAC export | WASM FLAC encoder on top of the existing WAV export path |
+- Planned phases and their order: [`ROADMAP.md`](../ROADMAP.md).
+- Pattern vocabulary (Strudel/Tidal): [`STRUDEL-PARITY.md`](STRUDEL-PARITY.md).
+- Sounds and effects (wavetable, granular synthesis, multi-operator FM, wind waveguides,
+  high-fidelity piano): [`SYNTHESIS-COVERAGE.md`](SYNTHESIS-COVERAGE.md). They are tracked
+  there as 💤 and no longer listed here, so there is one place for the sound palette.
 
 ---
 
-## DAW Concepts (Long Horizon)
+## Candidates for a phase
 
-These features intentionally bring DAW-style workflows into REPuLse. They are not in
-scope for the current live-coding instrument but make sense as REPuLse matures toward
-a full production environment. They require the AI3+ agent layer to feel natural.
+These fit the four milestones and are worth a spec. Ordered by value for the effort.
+The two strongest candidates of the 2026-11-30 review are now phases: **TL8** (Strudel
+parity remainder) and **SMP1** (own samples & audio input). On 2026-12-03 signature hints
+(with rhythm-name hover) became **WS7** and loop-region export became part of **SMP1**.
+`morph` and the pattern decomposition view stay here on purpose: `morph` needs its
+semantics designed and is not urgent; the decomposition view waits for the VIZ1
+watch-and-listen check and TEST2, whose UI pieces and harness it builds on.
 
-| Feature | Description |
+| Idea | Why it is needed | Fits | Size |
+|---|---|---|---|
+| **`morph`** | `(morph t pat-a pat-b)` blends two patterns event by event (probabilistic, by time proximity) and works with `tween` and song-time automation (SONG2), so a song can move from verse groove to chorus groove instead of cutting. Strudel recently added a `morph` (parity row ❓); this settles that row with REPuLse semantics. | M2 | Medium, 🤖 (pure `core`) |
+| **Pattern decomposition view** | Step through `(fast 2 (every 4 rev (euclidean 5 8 :bd)))` stage by stage, see and solo each intermediate pattern. It is REPuLse's most distinctive teaching idea, and the outline (SONG3) and inline widgets (WS3/VIZ1) provide the UI building blocks. Merges the former "intermediate event overlay" and "why does this groove work" rows. | Learning | Medium, 🤖👂 (visual check) |
+
+## Backlog — keep, but not now
+
+| Idea | Verdict |
 |---|---|
-| Stem export | Render each named track to a separate WAV file simultaneously. Requires per-track `OfflineAudioContext` rendering pipeline. |
-| MIDI export | Serialise a pattern's events to a standard `.mid` file. Pure JS — no new dependencies. Useful for re-importing into a DAW for arrangement. |
-| Timeline arranger view | Visual drag-and-drop bar grid showing the `arrange` / `play-scenes` structure above the editor. Clicking a bar jumps the eval cursor to that section. Read-only initially; editable in a follow-on phase. |
-| Project branching / snapshots | Named session snapshots (not just the D2 single-slot restore). "Save as take A / take B", list, preview each, restore any. Stored in localStorage or Supabase. Complements AI4/AI5 undo. |
-| Session comparison | Load two saved snapshots side by side: diff the editor text (unified diff), A/B toggle playback. Useful for comparing AI-generated variations against the original at session granularity rather than per-edit. |
-| Loop-region export | Mark a bar range in the timeline view and render only that region to WAV/FLAC. |
+| Scale-degree labels / key detection | Label notes with their scale degree in the VIZ1 piano roll and show a detected key in the status head. Wait for VIZ1; then it is a small add-on. |
+| Arrangement energy map | A heat strip over the song outline (event density × register × track count per section). Useful before a drop, but only once songs are long enough to need it. Replaces the "tension score" and live "energy curve" rows. |
+| Session replay | Step through the SK2 eval history at the original pace, with playback. History and diff already exist (SK2); replay is the missing piece. "Export as story" (HTML journal) was dropped: low value. |
+| A/B playback of two snapshots | SK2 shows the diff; switching playback between two snapshots with one key would finish "session comparison". Small add-on to the history panel. |
+| Event log | A scrolling list of fired events (time, track, value). Mostly a debugging and teaching aid; could be a VIZ1 panel mode. |
+| MIDI output controls | `ccn` / `ccv`, program change, pitch bend, port selection (`STRUDEL-PARITY.md` 🟡/📋, M3). Belongs in an M3 phase after N1, not as a separate idea. |
 
----
+## Dropped, with reason
 
-## REPuLse as a POC: How Music Is Made
-
-REPuLse's pattern-as-pure-function model makes it uniquely suited as a *proof of
-concept platform* — a tool that doesn't just make music but explains how music works.
-Because every pattern is inspectable Lisp code and every event is a data value with a
-known time and source position, REPuLse can show the causal chain from code to sound
-in ways a DAW cannot.
-
-### Pattern archaeology
-
-Decompose a complex pattern into the layers of transforms that produce it. A visual
-"stack trace" for sound: given `(fast 2 (every 4 rev (euclidean 5 8 :bd)))`, the UI
-shows each intermediate stage — what `euclidean 5 8 :bd` produces, what `every 4 rev`
-does to it, what `fast 2` does to that — with each stage playable in isolation. Teaches
-algorithmic composition by making composition history visible.
-
-| Feature | Description |
+| Idea | Reason |
 |---|---|
-| Pattern decomposition view | Step through the transform chain of any expression, hearing and seeing each stage |
-| Intermediate event overlay | Highlight which events survive each transform (which were `rev`-ed, which were filtered) |
-| "Why does this groove work?" tooltip | On hover over a complex expression, show event density, syncopation score, and Euclidean pattern name if recognised |
+| SC-style UGen aliases (`sin-osc`, `saw-osc` …) | Contradicts the naming rule in `STRUDEL-PARITY.md` (aliases only when they add clarity) and doubles every completion entry. |
+| CV/Gate via WebSerial/WebUSB | Niche, Chrome-only. If ever needed, the LIVE1 companion bridge is the better place. |
+| Jitter histogram | Developer diagnostics; QA6 and LIVE2 cover timing quality and the latency readout. |
+| Cycle clock, Lissajous scope | Cosmetic. The status head shows bar/beat; VIZ1's `scope` covers the oscilloscope role. |
+| FLAC export | WAV and stems import into every DAW; an encoder in WASM is not worth the size. |
+| Editable timeline arranger | Code is the source of truth (WS5). The read-only part exists: outline with sections and playing-section highlight (SONG3), `play-from`, song progress in the status head. |
+| Voice-leading warnings, tension score | Music-theory policing; not what a live-coding instrument should interrupt with. |
+| Constraint watcher (voice count, repetition, silence toasts) | Toasts during a live set are noise. The runtime-aware outline (WS6) already shows per-track run state. |
+| AI-powered annotation | The assistant rail (WS4/AI3) already explains code on request. |
+| Granular processor (effect) | Already part of FX2 (deferred). |
 
-### Tension and energy curves
+## Removed — delivered or scheduled
 
-Plot the musical energy of a session over time as a real-time curve above the
-arrangement. Energy can be derived from event density, pitch register, FX wetness,
-harmonic dissonance, and track count. Composers talk about tension/release constantly
-but rarely see it quantified — REPuLse can make it visible while the pattern plays.
+Kept as a list so old links make sense.
 
-| Feature | Description |
+| Idea | Where |
 |---|---|
-| Energy curve visual plugin | Real-time line graph: event density × pitch height × FX wet per cycle |
-| Tension score | Numeric 0–1 derived from harmonic interval dissonance in active note patterns |
-| Arrangement energy map | Static heatmap over the `arrange` timeline — useful for spotting energy plateaus before the drop |
-
-### Harmonic trace
-
-As note events fire, annotate them with their harmonic context: scale degree, chord
-membership, interval from root. Turns an opaque `(scale :minor :c3 (seq 0 3 5 7))` into
-a live Roman-numeral analysis. Bridges the gap between algorithmic pattern thinking and
-traditional music theory.
-
-| Feature | Description |
-|---|---|
-| Harmonic trace overlay | Per-event label in the punchcard / piano roll: scale degree (î ĩ iii̊ …), chord symbol |
-| Key detection | Infer the current key from active note patterns; surfaced in the status head |
-| Voice-leading warnings | Soft highlight when consecutive events form parallel fifths or dissonant leaps |
-
-### Morphing and interpolation
-
-`(morph t pat-a pat-b)` — continuously interpolate between two patterns as `t` moves
-from 0 to 1. At `t=0` you hear pattern A; at `t=1` you hear pattern B; in between,
-events are probabilistically blended by proximity. A built-in that makes gradual
-transitions first-class — not a DJ crossfader but a compositional operation.
-
-| Feature | Description |
-|---|---|
-| `morph` built-in | `(morph 0.5 (seq :bd :_ :bd :_) (seq :bd :bd :sd :_))` — probabilistic blending by event proximity |
-| Tween morph | `(morph (tween 0 1 8 :linear) pat-a pat-b)` — automated transition over N cycles using the T1 tween infrastructure |
-| Morph visualisation | The punchcard timeline shows blended events as partially-opaque rectangles |
-
-### Compositional constraint feedback
-
-Soft, non-blocking feedback that watches the live session and surfaces musical
-observations as annotations — not errors. "You have 8 simultaneous voices — the mix
-may feel dense." "The bassline hasn't changed for 16 cycles." "This pattern has no
-events on beat 3 — try `(off 1/2 identity pat)`." A composition assistant that speaks
-in music theory, not code.
-
-| Feature | Description |
-|---|---|
-| Constraint watcher | Background process watching `scheduler-state`; fires observations as dismissible toasts |
-| Voice count warning | Triggers at > 6 simultaneous note events; suggests muting or thinning |
-| Repetition detector | Flags tracks that have looped unchanged for > 8 cycles without variation |
-| Silence detector | Flags if any active track produces 0 events per cycle (common mistake) |
-
-### Session journal / eval history
-
-Every Ctrl+Enter evaluation is a commit. REPuLse could surface this as a scrollable
-timeline of the session — each entry is a snapshot of the buffer at that moment,
-with playback of what it sounded like. Lets composers retrace how a piece evolved,
-recover discarded ideas, and understand their own creative process. Distinct from
-undo: the journal is append-only and never loses history.
-
-| Feature | Description |
-|---|---|
-| Eval history timeline | Scrollable list of past evaluations; click to preview that snapshot's pattern |
-| Snapshot diff | Side-by-side text diff between any two eval snapshots |
-| Session replay | Auto-advance through snapshots at real-time intervals to replay how the piece developed |
-| Export as story | Render the eval history as an annotated HTML page — the composition journal as a shareable artefact |
-
-### Pedagogical annotation mode
-
-A togglable overlay that explains *why* each expression sounds the way it does in
-music-theory terms — not what the function does (hover docs cover that) but what the
-musical result means. `(euclidean 5 8 :bd)` → "5 onsets spread across 8 steps: a
-common clave-adjacent rhythm used in Afro-Cuban and West African music." Aimed at
-learners who want to understand the musical reasoning behind the patterns they hear.
-
-| Feature | Description |
-|---|---|
-| Music-theory annotation layer | Toggle on/off; annotates recognised patterns with genre/theory context |
-| Scale / mode labels | `(scale :dorian :d3 …)` annotated with "D Dorian: minor but with a raised 6th; characteristic of modal jazz" |
-| Rhythm pattern database | JSON lookup of euclidean/tidal patterns against known musical names (clave, son, bossa, tresillo …) |
-| AI-powered annotation | When the annotation database has no match, the AI3 agent generates a music-theory explanation |
+| `struct`, `ply`, `chunk`, `range` / `segment`, `polymeter` | TL3/TL3b, delivered |
+| Multi-buffer editor | SONG4, delivered |
+| Ring modulator, parametric EQ | FX1, delivered |
+| Wavefolder | Basic version delivered: `(fx :waveshape (fold))`; a dedicated effect stays in FX2 (deferred) |
+| Stem export, MIDI export | SK1, delivered |
+| Project snapshots, eval history timeline, snapshot diff | SK2, delivered |
+| Latency monitor | Audio latency in the status head (WS1); scheduling latency readout in LIVE2 |
+| OSC out/in, Ableton Link | LIVE1, planned |
+| Punchcard, piano roll, VU meters, scope | VIZ1, implemented 2026-11-24, watch-and-listen check open (`punchcard`, `pianoroll`, `scope`, `spectrum`, level mode) |
+| Wavetable, granular synthesis, multi-operator FM, wind waveguides, high-fidelity piano | Moved to `SYNTHESIS-COVERAGE.md` (💤) |
+| Strudel parity remainder | TL8, planned |
+| Own samples & audio input | SMP1, planned |
+| Signature hints, rhythm-name hover | WS7, planned |
+| Loop-region export | SMP1 (part 3), planned |
