@@ -13,6 +13,8 @@ export type EngineStats = {
   queueCapDrops: number;
   voiceCapDrops: number;
   nonfiniteKills: number;
+  /** Phase QA6: voices stolen (5 ms fade) at the 256-voice cap. */
+  voicesStolen: number;
 };
 
 /** `loadApp` (WASM worklet backend up, GitHub manifests aborted) + a running AudioContext. */

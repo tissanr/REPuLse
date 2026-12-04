@@ -410,7 +410,8 @@ fn legacy_hat(gain_scale: f32, dur: f32) -> Vec<f32> {
     let mut out = Vec::with_capacity(16384);
     for _ in 0..8192 {
         let s = hpf.tick(lcg_next(&mut state)) * gain;
-        gain *= decay;
+        // QA6: the engine flushes decaying gains below 1e-20 to 0.
+        gain = flush_denormal(gain * decay);
         out.push((0.0 + s * angle.cos()).clamp(-1.0, 1.0));
         out.push((0.0 + s * angle.sin()).clamp(-1.0, 1.0));
     }

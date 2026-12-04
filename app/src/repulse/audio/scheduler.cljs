@@ -3,6 +3,7 @@
   (:require [repulse.audio-clock :as clock]
             [repulse.core :as core]
             [repulse.midi :as midi]
+            [repulse.midi-clock :as midi-clock]
             [repulse.preview-track :as preview-track]
             [repulse.song :as song]
             [repulse.tempo :as tempo]
@@ -180,7 +181,7 @@
 
 ;;; Visual sync — fire highlight / beat callbacks when the sound is heard
 
-(defn- clock-snapshot
+(defn clock-snapshot
   "Sample the AudioContext and performance.now() clocks together for
    repulse.audio-clock/audible-perf-ms."
   [^js ac]
@@ -193,6 +194,20 @@
                         :performance-time (.-performanceTime ots)})
      :output-latency (.-outputLatency ac)
      :base-latency   (.-baseLatency ac)}))
+
+;;; MIDI out timestamps (Phase QA6): clock pulses and midi-out notes share one
+;;; smoothed mapping from AudioContext time to performance.now() ms, so they
+;;; stay aligned and snapshot jitter (up to one render quantum) does not reach
+;;; the pulse spacing. Timestamp of context time t = offset + 1000·t.
+
+(defonce ^:private midi-offset-ms (atom nil))
+
+(defn midi-offset!
+  "Update the smoothed offset from snap (once per pump / per schedule-cycle!)
+   and return it. audible-perf-ms is affine in t with slope 1000, so its value
+   at t = 0 is the raw offset."
+  [snap]
+  (swap! midi-offset-ms midi-clock/smooth-offset (clock/audible-perf-ms snap 0)))
 
 ;; Pending visual callbacks [{:at perf-ms :f fn}], drained by one rAF loop.
 (defonce ^:private visual-queue (atom []))
@@ -242,7 +257,8 @@
                 note-num (when hz (midi/hz->midi (double hz)))
                 amp-v    (float (:amp value 1.0))
                 velocity (min 127 (max 0 (Math/round (* amp-v 127))))
-                ts-on    (clock/audible-perf-ms snap t)
+                ;; QA6: the smoothed offset shared with the MIDI clock out
+                ts-on    (+ (:midi-off snap) (* 1000 t))
                 ts-off   (+ ts-on (* dur 1000))]
             (when note-num
               (midi/send-note-on!  midi-ch note-num velocity ts-on)
@@ -275,7 +291,9 @@
 
 (defn schedule-cycle! [ac state cycle]
   (let [{:keys [tracks muted cycle-dur]} state
-        snap (clock-snapshot ac)]
+        snap (clock-snapshot ac)
+        ;; QA6: one smoothed context→performance offset per cycle for MIDI out
+        snap (assoc snap :midi-off (midi-offset! snap))]
     (if-let [{s :song origin :origin} (:song state)]
       ;; ── Song mode: the song decides which tracks sound in this bar ─────
       ;; song-onsets queries each track in song time and places the events at
