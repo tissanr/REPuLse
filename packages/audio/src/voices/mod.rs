@@ -126,7 +126,7 @@ impl Voice {
                 *phase += *freq / sr as f64;
                 wrap_cycle(phase);
                 let out = s * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 out
             }
             Voice::Snare {
@@ -139,11 +139,11 @@ impl Voice {
                 tone_gain_decay,
             } => {
                 let body = bpf.tick(lcg_next(noise_state)) * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 let crack = (*phase * TAU).sin() as f32 * *tone_gain * 0.35;
                 *phase += 180.0 / sr as f64;
                 wrap_cycle(phase);
-                *tone_gain *= *tone_gain_decay;
+                *tone_gain = flush_denormal(*tone_gain * *tone_gain_decay);
                 body + crack
             }
             Voice::Hihat {
@@ -153,7 +153,7 @@ impl Voice {
                 gain_decay,
             } => {
                 let out = hpf.tick(lcg_next(noise_state)) * *gain;
-                *gain *= *gain_decay;
+                *gain = flush_denormal(*gain * *gain_decay);
                 out
             }
             Voice::Tone {
@@ -172,7 +172,7 @@ impl Voice {
                         *in_attack = false;
                     }
                 } else {
-                    *gain *= *gain_decay;
+                    *gain = flush_denormal(*gain * *gain_decay);
                 }
                 let s = (*phase * TAU).sin() as f32;
                 *phase += *freq * pitch / sr as f64;
@@ -249,10 +249,10 @@ impl Voice {
                     ((read_pos as isize + vib_offset).rem_euclid(*buf_len as isize)) as usize;
                 let x = buf[vib_pos];
                 let y = *brightness * x + (1.0 - *brightness) * *lp_prev;
-                let y_fb = y * *feedback;
+                let y_fb = flush_denormal(y * *feedback);
                 buf[*write_pos] = y_fb;
                 *write_pos = (*write_pos + 1) % *buf_len;
-                *lp_prev = y;
+                *lp_prev = flush_denormal(y);
                 *vib_phase += 2.0 * std::f32::consts::PI * *vib_rate / sr;
                 if *vib_phase >= std::f32::consts::TAU {
                     *vib_phase -= std::f32::consts::TAU;
@@ -301,6 +301,44 @@ impl Voice {
             Voice::KarplusStrong { gain, .. } => *gain < 1e-4,
         }
     }
+
+    /// Phase QA6: past the envelope peak, only falling (these voices have no
+    /// note-off). Kick, Snare, Hihat, Noise and KarplusStrong start at peak.
+    pub(crate) fn is_released(&self) -> bool {
+        match self {
+            Voice::Tone { in_attack, .. } => !*in_attack,
+            Voice::Osc(o) => !o.in_attack,
+            Voice::Drum(d) => !d.in_attack && d.burst_left == 0,
+            Voice::FM {
+                env_phase,
+                attack_time,
+                ..
+            } => *env_phase >= *attack_time,
+            Voice::Kick { .. }
+            | Voice::Snare { .. }
+            | Voice::Hihat { .. }
+            | Voice::Noise(_)
+            | Voice::KarplusStrong { .. } => true,
+        }
+    }
+
+    /// Phase QA6: current envelope level (not the post-insert output), the
+    /// "quietest" measure of the steal order.
+    pub(crate) fn level(&self) -> f32 {
+        match self {
+            Voice::Tone { gain, .. }
+            | Voice::Kick { gain, .. }
+            | Voice::Hihat { gain, .. }
+            | Voice::FM { gain, .. }
+            | Voice::KarplusStrong { gain, .. } => *gain,
+            Voice::Osc(o) => o.gain,
+            Voice::Noise(n) => n.gain,
+            Voice::Snare {
+                gain, tone_gain, ..
+            } => gain.max(*tone_gain),
+            Voice::Drum(d) => d.body_gain.max(d.noise_gain).max(d.click_gain),
+        }
+    }
 }
 
 // ── ActiveVoice — wraps a Voice with its stereo pan position ──────────────
@@ -318,4 +356,9 @@ pub(crate) struct ActiveVoice {
     pub(crate) dead: bool,
     /// Phase VIZ1: per-track meter slot 0..N_METERS, or -1 (not metered).
     pub(crate) meter: i8,
+    /// Phase QA6: stolen at the voice cap; fades out over `steal_fade_len`
+    /// samples, then is removed at the end of the block.
+    pub(crate) stolen: bool,
+    /// Phase QA6: fade samples left while `stolen`.
+    pub(crate) fade_left: u32,
 }

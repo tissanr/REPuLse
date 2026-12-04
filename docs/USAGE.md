@@ -2465,6 +2465,21 @@ sample :qa failed to load (HTTP 404 Not Found) — it stays silent until reload
 Decoded samples are kept in memory up to about 200 MB; beyond that the least recently played
 ones are dropped and fetched again when they next play.
 
+### Voice limit
+
+The synthesis engine plays at most **256 voices at once**. A note that starts while 256
+voices sound **steals** one: a voice that has already gone silent, else the oldest voice
+that is past its attack (only fading), else the quietest one. The stolen voice fades out
+over 5 ms, so stealing does not click, and every new note sounds. Only a burst of more
+than 64 steals within 5 ms drops a note. Very quiet tails are cut to exact silence
+internally (no slowdown from denormal numbers).
+
+```lisp
+(bpm 120)
+;; 300 notes per cycle, each 4 s long: the oldest notes fade out as new ones start
+(->> (fast 75 (seq :c4 :e4 :g4 :b4)) (synth :sine) (amp 0.02) (decay 4))
+```
+
 ---
 
 ## Available sample banks
@@ -3288,10 +3303,14 @@ Synchronise playback to an incoming MIDI clock signal (24 ppqn):
 
 ```lisp
 (midi-sync! true)    ; lock to MIDI clock from connected device
-(midi-sync! false)   ; return to internal BPM
+(midi-sync! false)   ; stop following; the tempo stays at the last synced value
 ```
 
-MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs.
+MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs
+and follows the first one that sends clock pulses. The tempo is the average over one beat
+(24 pulses, using the pulses' own timestamps) and is updated at most once per beat, at the
+next bar like `(bpm …)`. `(midi-sync! false)` stops following immediately; the tempo stays
+where it is. CC mappings (`midi-map`) keep working while synced.
 
 ---
 
@@ -4927,7 +4946,8 @@ Route pattern events as MIDI Note On/Off to external synths or DAWs:
 (->> (seq :c4 :e4 :g4) (midi-out 1) (amp 0.7))
 ```
 
-Note timing aligns with audio playback. Note Off is sent at event end.
+Note timing aligns with audio playback. Note Off is sent at event end. `midi-out` requests
+MIDI access itself the first time it runs (no other MIDI call needed first).
 
 ### MIDI clock output
 
@@ -4935,9 +4955,14 @@ Broadcast 24ppqn MIDI clock so external hardware/DAWs lock to REPuLse tempo:
 
 ```lisp
 (midi-clock-out! true)   ; sends Start (0xFA) + 24ppqn clock pulses
-(bpm 140)                ; clock rate updates automatically
+(bpm 140)                ; clock rate changes at the next bar, with the audio
 (midi-clock-out! false)  ; sends Stop (0xFC) and halts clock
 ```
+
+The pulses are timestamped on the audio clock and sent ahead (exactly 24 per beat,
+aligned with the sound and with `midi-out` notes), so they keep time in a busy or
+background tab. A `(bpm …)` change moves the pulse spacing at the bar where the audio
+changes tempo. The clock runs whether or not a pattern is playing.
 
 ### MIDI file export
 
@@ -5013,8 +5038,11 @@ Lock REPuLse tempo to an external MIDI clock source:
 
 ```lisp
 (midi-sync! true)    ; listen for 24ppqn clock from external device
-(midi-sync! false)   ; stop syncing, return to manual BPM
+(midi-sync! false)   ; stop syncing; the tempo stays at the last synced value
 ```
+
+The tempo is averaged over one beat and updated at most once per beat; see
+[`midi-sync!`](#midi-sync--midi-clock-input) under Tempo control.
 
 ### Freesound
 

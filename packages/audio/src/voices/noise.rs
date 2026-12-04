@@ -114,7 +114,7 @@ impl NoiseVoice {
             }
         };
         let out = s * self.gain;
-        self.gain *= self.gain_decay;
+        self.gain = flush_denormal(self.gain * self.gain_decay);
         out
     }
 }

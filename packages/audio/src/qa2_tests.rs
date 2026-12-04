@@ -320,6 +320,8 @@ fn nonfinite_voice_is_killed() {
         sends: Sends::OFF,
         dead: false,
         meter: 3,
+        stolen: false,
+        fade_left: 0,
     });
     // a healthy voice keeps playing next to it
     e.trigger("440", 0.0);
@@ -346,11 +348,23 @@ fn voice_cap() {
     for _ in 0..300 {
         e.trigger("ks:harp:110", 0.0);
     }
+    // QA6: the 44 over the cap steal the 44 oldest (released) voices, which
+    // fade out over 220 samples in the extra fade slots.
     e.process_block_into(FRAMES as u32, 0.0);
-    assert_eq!(e.voices.len(), MAX_VOICES);
-    assert_eq!(e.voices.len(), 256);
-    assert_eq!(e.voice_cap_drops(), 44);
-    assert!(e.voices.capacity() == MAX_VOICES, "voices never grows");
+    assert_eq!(e.voices.len(), 300);
+    assert_eq!(e.active_voice_count() as usize, MAX_VOICES);
+    assert_eq!(e.active_voice_count(), 256);
+    assert_eq!(e.voices_stolen(), 44);
+    assert_eq!(e.voice_cap_drops(), 0);
+    for (i, av) in e.voices.iter().enumerate() {
+        assert_eq!(av.stolen, i < 44, "voice {i}");
+    }
+    assert!(e.voices.capacity() == VOICE_SLOTS, "voices never grows");
+    let t = FRAMES as f64 / SR as f64;
+    e.process_block_into(FRAMES as u32, t);
+    assert_eq!(e.voices.len(), 256, "the fade ends at frame 220");
+    assert!(e.voices.iter().all(|av| !av.stolen));
+    assert!(e.voices.capacity() == VOICE_SLOTS, "voices never grows");
 }
 
 #[test]
@@ -492,8 +506,10 @@ fn render_is_allocation_free() {
             total += na + nb;
         }
     }
-    assert_eq!(max_voices, MAX_VOICES, "the voice cap was reached");
-    assert!(a.voice_cap_drops() > 0);
+    // QA6: counts fading (stolen) voices too, ≤ VOICE_SLOTS.
+    assert!(max_voices >= MAX_VOICES, "the voice cap was reached");
+    assert!(max_voices <= VOICE_SLOTS);
+    assert!(a.voices_stolen() > 0);
     assert_eq!(total, 0, "allocations in the render path");
 }
 

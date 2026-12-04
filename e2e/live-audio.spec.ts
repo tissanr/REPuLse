@@ -1,7 +1,9 @@
 import { expect, type Page, saveCoverage, startCoverage, test } from './helpers/coverage';
 import {
+  assertFinitePcm,
   countOnsets,
   estimatePitch,
+  maxJump,
   mixMono,
   peakDb,
   rms,
@@ -204,19 +206,26 @@ test('L5: after (stop) the engine is idle and nothing was dropped', async () => 
   expect(idle.nonfiniteKills).toBe(0);
 });
 
-test('L6: 512 long notes per cycle hit the voice cap without breaking playback', async () => {
-  // QA6 replaces drop-when-full with voice stealing; it updates the drops assertion here.
+test('L6: 512 long notes per cycle steal voices at the cap without breaking playback', async () => {
+  // QA6: at the 256-voice cap a new note steals the oldest released voice, which
+  // fades out over 5 ms (before QA6 the new note was dropped).
   await evalEditor(page, '(bpm 120)\n(->> (fast 512 (seq :c4)) (synth :sine) (amp 0.01) (decay 4))');
   await expect.poll(() => page.evaluate(() => window.__REPULSE_APP__.playing())).toBe(true);
   await page.waitForTimeout(1500);
   const w = await captureLive(page, 1);
   const st = await engineStats(page);
-  console.log('L6 stats', st, 'rms', rms(mono(w)));
-  // measured: voices 255, pending 442, voiceCapDrops 298, rms 0.029 (floor 1e-3, 29×)
+  const jump = Math.max(maxJump(w.left), maxJump(w.right));
+  console.log('L6 stats', st, 'rms', rms(mono(w)), 'max jump', jump);
+  // measured: voices 256, voicesStolen ~458, voiceCapDrops 0, rms 0.041 (floor 1e-3,
+  // 41×), max jump 0.002 (bound 0.5)
   expect(st.voices).toBeLessThanOrEqual(256);
-  expect(st.voiceCapDrops).toBeGreaterThan(0);
+  expect(st.voicesStolen).toBeGreaterThan(0);
+  expect(st.voiceCapDrops).toBe(0);
   expect(st.nonfiniteKills).toBe(0);
+  assertFinitePcm(w.left);
+  assertFinitePcm(w.right);
   expect(rms(mono(w))).toBeGreaterThan(1e-3);
+  expect(jump).toBeLessThanOrEqual(0.5);
   await stopPlayback(page);
   await expect.poll(() => page.evaluate(() => window.__REPULSE_APP__.playing())).toBe(false);
   await evalEditor(page, '(seq :bd)');
