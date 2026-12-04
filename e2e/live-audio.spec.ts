@@ -70,10 +70,11 @@ function circularOnsets(x: number[], sr: number, threshold = 0.05, minGap = 0.2)
 /**
  * The capture from its strongest onset on: the 128-frame block with the
  * largest energy rise over the four blocks before it, searched only where at
- * least `need` seconds of real capture follow it. No rotation: on a slow
- * runner the first note of a run can land late in the capture with silence
- * before it, and a rotated capture would read that silence as the tail. Works
- * under a reverb tail, where a threshold never sees silence.
+ * least `need` seconds of real capture follow it, so the capture must be at
+ * least one pattern period longer than `need`. No rotation: on a slow runner
+ * the first note of a run can land late in the capture with silence before
+ * it, and a rotated capture would read that silence as the tail. Works under
+ * a reverb tail, where a threshold never sees silence.
  */
 function fromStrongestOnset(x: number[], sr: number, need: number): number[] {
   const B = 128;
@@ -224,7 +225,9 @@ test('L6: 512 long notes per cycle hit the voice cap without breaking playback',
 
 test('L7: WASM voices (FM preset, pluck, oscillator) are finite and non-silent', async () => {
   for (const voice of [':epiano', ':harp', ':tri']) {
-    const w = await playAndCapture(page, `(bpm 120)\n(->> (seq :a3 :_) (synth ${voice}))`, { warmup: 0.3, seconds: 2 });
+    // one note per 2 s; 3 s so the onset search range (capture minus the
+    // 0.25 s read after the note) is longer than a period at any phase
+    const w = await playAndCapture(page, `(bpm 120)\n(->> (seq :a3 :_) (synth ${voice}))`, { warmup: 0.3, seconds: 3 });
     const m = mono(w);
     console.log('L7', voice, 'rms', rms(m));
     // measured: epiano 0.10–0.12, harp 0.022–0.039, tri 0.030–0.045 (floor 0.005, ≥ 4×)
@@ -247,8 +250,8 @@ test('L8: the FM e-piano with a master reverb has a tail > 10× the dry tail (re
   const dry = await playAndCapture(page, EP(''), { warmup: 2.3, seconds: 4 });
   const wet = await playAndCapture(page, EP('\n(master (fx :reverb 0.4))'), { warmup: 2.3, seconds: 4 });
   const sr = dry.sampleRate;
-  const d = fromStrongestOnset(mono(dry), sr, 2);
-  const wm = fromStrongestOnset(mono(wet), sr, 2);
+  const d = fromStrongestOnset(mono(dry), sr, 1.95);
+  const wm = fromStrongestOnset(mono(wet), sr, 1.95);
   for (let t = 0; t < 2; t += 0.25) console.log('L8 profile', t, rmsAt(d, sr, t, t + 0.25), rmsAt(wm, sr, t, t + 0.25));
   const tDry = rmsAt(d, sr, 1.3, 1.95);
   const tWet = rmsAt(wm, sr, 1.3, 1.95);
@@ -276,8 +279,8 @@ test('L10: an orbit reverb send leaves a tail on the live path; send 0 does not'
   const dry = await playAndCapture(page, SEND(0), { warmup: 2.3, seconds: 4 });
   const wet = await playAndCapture(page, SEND(0.8), { warmup: 2.3, seconds: 4 });
   const sr = dry.sampleRate;
-  const d = fromStrongestOnset(mono(dry), sr, 2);
-  const wm = fromStrongestOnset(mono(wet), sr, 2);
+  const d = fromStrongestOnset(mono(dry), sr, 1.5);
+  const wm = fromStrongestOnset(mono(wet), sr, 1.5);
   for (let t = 0; t < 2; t += 0.25) console.log('L10 profile', t, rmsAt(d, sr, t, t + 0.25), rmsAt(wm, sr, t, t + 0.25));
   const tDry = rmsAt(d, sr, 0.5, 1.5);
   const tWet = rmsAt(wm, sr, 0.5, 1.5);
