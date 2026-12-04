@@ -1,0 +1,77 @@
+name: Setup REPuLse toolchain
+description: >
+  Node (from .nvmrc) with npm cache, and optionally Java 21 + ~/.m2 cache,
+  Rust (from rust-toolchain.toml) + Cargo cache, the prebuilt wasm-pack binary,
+  and npm ci. Shared by every job in ci.yml and lint.yml (QA7).
+
+inputs:
+  node:
+    description: Install Node from .nvmrc with the npm cache
+    default: 'true'
+  java:
+    description: Install Temurin 21 and cache ~/.m2 (shadow-cljs)
+    default: 'false'
+  rust:
+    description: Install the pinned Rust toolchain and cache Cargo
+    default: 'false'
+  wasm-pack:
+    description: Install the prebuilt wasm-pack binary
+    default: 'false'
+  npm-ci:
+    description: Run npm ci
+    default: 'true'
+  cargo-cache-key:
+    description: Prefix for the Cargo cache key (separate caches per job kind)
+    default: cargo
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+
+    - if: inputs.java == 'true'
+      uses: actions/setup-java@v6.3.0
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - if: inputs.java == 'true'
+      name: Cache shadow-cljs deps
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2
+        key: m2-${{ hashFiles('shadow-cljs.edn') }}
+        restore-keys: m2-
+
+    # rust-toolchain.toml pins the version, target and components; rustup
+    # (preinstalled on the runner) installs it on first use.
+    - if: inputs.rust == 'true'
+      name: Install pinned Rust toolchain
+      shell: bash
+      run: rustup toolchain install
+
+    - if: inputs.rust == 'true'
+      name: Cache Cargo
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          packages/audio/target
+        key: ${{ inputs.cargo-cache-key }}-${{ hashFiles('rust-toolchain.toml', 'packages/audio/Cargo.lock') }}
+        restore-keys: ${{ inputs.cargo-cache-key }}-
+
+    - if: inputs.wasm-pack == 'true'
+      name: Install wasm-pack (prebuilt)
+      shell: bash
+      run: |
+        scripts/install-wasm-pack.sh "$HOME/.local/bin"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - if: inputs.node == 'true' && inputs.npm-ci == 'true'
+      shell: bash
+      run: npm ci

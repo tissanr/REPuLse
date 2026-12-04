@@ -32,8 +32,9 @@ import {
 // same page, so machine, sample rate and Chromium version match.
 //
 // Periodic patterns are captured over whole cycles once in steady state;
-// `fromStrongestOnset` rotates such a capture so it starts at its note, and
-// `circularOnsets` reads its onsets without a seam at the capture edges.
+// `circularOnsets` reads their onsets without a seam at the capture edges.
+// Tail measurements capture one cycle more than they read and start at a note
+// with enough real capture after it (`fromStrongestOnset`).
 //
 // All tests share one app page (and one harness page for evalToEvents) and
 // run in file order in one worker; afterEach evaluates (stop).
@@ -67,12 +68,15 @@ function circularOnsets(x: number[], sr: number, threshold = 0.05, minGap = 0.2)
 }
 
 /**
- * Rotate a capture of whole cycles of a periodic pattern so it starts at its
- * strongest onset: the 128-frame block with the largest energy rise over the
- * four blocks before it (circularly). Works under a reverb tail, where a
- * threshold never sees silence.
+ * The capture from its strongest onset on: the 128-frame block with the
+ * largest energy rise over the four blocks before it, searched only where at
+ * least `need` seconds of real capture follow it, so the capture must be at
+ * least one pattern period longer than `need`. No rotation: on a slow runner
+ * the first note of a run can land late in the capture with silence before
+ * it, and a rotated capture would read that silence as the tail. Works under
+ * a reverb tail, where a threshold never sees silence.
  */
-function fromStrongestOnset(x: number[]): number[] {
+function fromStrongestOnset(x: number[], sr: number, need: number): number[] {
   const B = 128;
   const nb = Math.floor(x.length / B);
   const e = new Float64Array(nb);
@@ -81,19 +85,18 @@ function fromStrongestOnset(x: number[]): number[] {
     for (let i = b * B; i < (b + 1) * B; i++) acc += x[i] * x[i];
     e[b] = acc / B;
   }
-  const at = (b: number) => e[((b % nb) + nb) % nb];
-  let best = 0;
+  const last = Math.floor((x.length - need * sr) / B);
+  let best = 4;
   let bestScore = -Infinity;
-  for (let b = 0; b < nb; b++) {
-    const after = at(b) + at(b + 1) + at(b + 2) + at(b + 3);
-    const before = at(b - 1) + at(b - 2) + at(b - 3) + at(b - 4);
+  for (let b = 4; b <= Math.min(last, nb - 4); b++) {
+    const after = e[b] + e[b + 1] + e[b + 2] + e[b + 3];
+    const before = e[b - 1] + e[b - 2] + e[b - 3] + e[b - 4];
     if (after - before > bestScore) {
       bestScore = after - before;
       best = b;
     }
   }
-  const k = best * B;
-  return x.slice(k).concat(x.slice(0, k));
+  return x.slice(best * B);
 }
 
 const rmsAt = (x: number[], sr: number, from: number, to: number) =>
@@ -173,12 +176,12 @@ test('L3: (pan -1) / (pan 1) put the energy on one side', async () => {
 const DECAY = (d: number) => `(bpm 240)\n(->> (seq :c3 :_) (synth :saw) (decay ${d}))`;
 
 test('L4: a long decay rings on 0.2–0.4 s after the onset, a short one does not', async () => {
-  // bpm 240 → 1 s cycles, one note per cycle; capture 2 whole cycles
+  // bpm 240 → 1 s cycles, one note per cycle; capture 2 cycles, read 0.4 s after a note
   const short = await playAndCapture(page, DECAY(0.05), { warmup: 1.2, seconds: 2 });
   const long = await playAndCapture(page, DECAY(0.8), { warmup: 1.2, seconds: 2 });
   const sr = short.sampleRate;
-  const s = rmsAt(fromStrongestOnset(mono(short)), sr, 0.2, 0.4);
-  const l = rmsAt(fromStrongestOnset(mono(long)), sr, 0.2, 0.4);
+  const s = rmsAt(fromStrongestOnset(mono(short), sr, 0.4), sr, 0.2, 0.4);
+  const l = rmsAt(fromStrongestOnset(mono(long), sr, 0.4), sr, 0.2, 0.4);
   console.log('L4 short', s, 'long', l, 'ratio', l / Math.max(s, 1e-9));
   // measured: short 0, long 3.8e-3 … 1.1e-2 (floor 1e-3, ≥ 3.8×; ratio bound 5× over a 1e-6 floor)
   expect(l).toBeGreaterThan(1e-3);
@@ -222,13 +225,15 @@ test('L6: 512 long notes per cycle hit the voice cap without breaking playback',
 
 test('L7: WASM voices (FM preset, pluck, oscillator) are finite and non-silent', async () => {
   for (const voice of [':epiano', ':harp', ':tri']) {
-    const w = await playAndCapture(page, `(bpm 120)\n(->> (seq :a3 :_) (synth ${voice}))`, { warmup: 0.3, seconds: 2 });
+    // one note per 2 s; 3 s so the onset search range (capture minus the
+    // 0.25 s read after the note) is longer than a period at any phase
+    const w = await playAndCapture(page, `(bpm 120)\n(->> (seq :a3 :_) (synth ${voice}))`, { warmup: 0.3, seconds: 3 });
     const m = mono(w);
     console.log('L7', voice, 'rms', rms(m));
     // measured: epiano 0.10–0.12, harp 0.022–0.039, tri 0.030–0.045 (floor 0.005, ≥ 4×)
     expect(rms(m), voice).toBeGreaterThan(0.005);
     if (voice === ':tri') {
-      const loud = fromStrongestOnset(m).slice(idx(w.sampleRate, 0.05), idx(w.sampleRate, 0.25));
+      const loud = fromStrongestOnset(m, w.sampleRate, 0.25).slice(idx(w.sampleRate, 0.05), idx(w.sampleRate, 0.25));
       const f = estimatePitch(loud, w.sampleRate, 80, 1000);
       console.log('L7 tri pitch', f);
       // measured: 220.0–220.3 Hz for :a3 = 220 Hz (bound ±5 %, ≥ 30× the error)
@@ -242,11 +247,11 @@ const EP = (fx: string) => `(bpm 120)${fx}\n(->> (seq :c4 :_ :_ :_) (synth :epia
 test('L8: the FM e-piano with a master reverb has a tail > 10× the dry tail (release #108)', async () => {
   // 2 s cycles, one note per cycle; the dry note is silent from ~1.0 s on, so
   // 1.3–1.95 s after the onset is tail only
-  const dry = await playAndCapture(page, EP(''), { warmup: 2.3, seconds: 2 });
-  const wet = await playAndCapture(page, EP('\n(master (fx :reverb 0.4))'), { warmup: 2.3, seconds: 2 });
+  const dry = await playAndCapture(page, EP(''), { warmup: 2.3, seconds: 4 });
+  const wet = await playAndCapture(page, EP('\n(master (fx :reverb 0.4))'), { warmup: 2.3, seconds: 4 });
   const sr = dry.sampleRate;
-  const d = fromStrongestOnset(mono(dry));
-  const wm = fromStrongestOnset(mono(wet));
+  const d = fromStrongestOnset(mono(dry), sr, 1.95);
+  const wm = fromStrongestOnset(mono(wet), sr, 1.95);
   for (let t = 0; t < 2; t += 0.25) console.log('L8 profile', t, rmsAt(d, sr, t, t + 0.25), rmsAt(wm, sr, t, t + 0.25));
   const tDry = rmsAt(d, sr, 1.3, 1.95);
   const tWet = rmsAt(wm, sr, 1.3, 1.95);
@@ -271,11 +276,11 @@ test('L9: a track (fx :filter 800) halves the spectral centroid', async () => {
 const SEND = (r: number) => `(bpm 120)\n(->> (seq :c4 :_ :_ :_) (synth :saw) (decay 0.1) (room ${r}) (size 0.9))`;
 
 test('L10: an orbit reverb send leaves a tail on the live path; send 0 does not', async () => {
-  const dry = await playAndCapture(page, SEND(0), { warmup: 2.3, seconds: 2 });
-  const wet = await playAndCapture(page, SEND(0.8), { warmup: 2.3, seconds: 2 });
+  const dry = await playAndCapture(page, SEND(0), { warmup: 2.3, seconds: 4 });
+  const wet = await playAndCapture(page, SEND(0.8), { warmup: 2.3, seconds: 4 });
   const sr = dry.sampleRate;
-  const d = fromStrongestOnset(mono(dry));
-  const wm = fromStrongestOnset(mono(wet));
+  const d = fromStrongestOnset(mono(dry), sr, 1.5);
+  const wm = fromStrongestOnset(mono(wet), sr, 1.5);
   for (let t = 0; t < 2; t += 0.25) console.log('L10 profile', t, rmsAt(d, sr, t, t + 0.25), rmsAt(wm, sr, t, t + 0.25));
   const tDry = rmsAt(d, sr, 0.5, 1.5);
   const tWet = rmsAt(wm, sr, 0.5, 1.5);

@@ -41,7 +41,7 @@ function win(mono: number[], sr: number, from: number, to: number): number[] {
 
 const db = (ratio: number) => 20 * Math.log10(Math.max(ratio, 1e-12));
 
-/** Goertzel magnitude at exactly hz (no bin rounding), as in lib.rs tests. */
+/** Goertzel magnitude at exactly hz (no bin rounding), as in the Rust tests (packages/audio/src/tests/tl7c.rs). */
 function goertzel(buf: number[], sr: number, hz: number): number {
   const coeff = 2 * Math.cos((2 * Math.PI * hz) / sr);
   let s1 = 0;
@@ -59,7 +59,7 @@ function hann(buf: number[]): number[] {
   return buf.map((x, i) => x * 0.5 * (1 - Math.cos((2 * Math.PI * i) / n)));
 }
 
-/** Energy of the A2 harmonics in 1–3 kHz (k = 10…27), Hann window — as lib.rs. */
+/** Energy of the A2 harmonics in 1–3 kHz (k = 10…27), Hann window — as tests/tl7c.rs. */
 function highBand(buf: number[], sr: number): number {
   const w = hann(buf);
   let p = 0;
@@ -98,7 +98,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // JS↔WASM parity for the filter envelope. ENV_PARITY_DB is the WASM render of
-// the same parameters, pinned in packages/audio/src/lib.rs
+// the same parameters, pinned in packages/audio/src/tests/tl7c.rs
 // (tl7c_tests::ENV_PARITY_DB): early (5–25 ms) over late (300–320 ms) energy
 // of the 1–3 kHz harmonics of an A2 saw through lpf 300 / lp-env 4 / lp-decay 0.2.
 const ENV_PARITY_DB = 30.36;

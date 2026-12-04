@@ -13,10 +13,10 @@ $ARGUMENTS
 
 Read these files before writing anything:
 
-1. `ROADMAP.md` — understand all existing phases, the naming/numbering convention, and the style of planned entries
+1. `ROADMAP.md` — understand all existing phases (delivered ones are in `docs/ROADMAP-ARCHIVE.md`), the naming/numbering convention, and the style of planned entries
 2. `CLAUDE.md` — phase workflow rules (especially **Rule 1**) and project constraints
 3. `PROMPTS/phase-m-lisp-superpowers.md` — canonical style reference for PROMPTS files
-4. Scan the source files most relevant to the idea (e.g. `eval.cljs` for Lisp features, `lib.rs` for audio, `fx.cljs` for effects) — enough to write accurate background and file-change sections
+4. Scan the source files most relevant to the idea (e.g. `eval.cljs` for Lisp features, `packages/audio/src/` for audio, `fx.cljs` for effects) — enough to write accurate background and file-change sections
 
 ## Step 2 — Choose a phase ID
 

@@ -1,14 +1,22 @@
 name: Lint
 
+# Job names are bound to the required status checks of the dev and main
+# rulesets. Don't rename a job without updating both rulesets.
+
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+
+# A newer push to the same PR cancels the older run; pushes to dev/main finish.
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Markdown-only PRs (phase proposals, docs) skip the heavy jobs below. A job
   # skipped by `if:` counts as passed for the dev ruleset's required checks.
-  # Pushes to main always run everything.
+  # Pushes to dev and main always run everything.
   changes:
     name: Detect code changes (Lint)
     runs-on: ubuntu-latest
@@ -60,12 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run typecheck
 
   cargo-lint:
@@ -76,23 +79,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@stable
+      # clippy and rustfmt come from rust-toolchain.toml. Tests run once, in
+      # ci.yml (Rust audio tests).
+      - uses: ./.github/actions/setup
         with:
-          components: clippy, rustfmt
-
-      - name: Cache Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            packages/audio/target
-          key: cargo-lint-${{ hashFiles('packages/audio/Cargo.lock') }}
-          restore-keys: cargo-lint-
-
-      - name: cargo test
-        working-directory: packages/audio
-        run: cargo test
+          rust: 'true'
+          node: 'false'
+          cargo-cache-key: cargo-lint
 
       - name: cargo clippy
         working-directory: packages/audio
@@ -110,12 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - run: npm ci
+      - uses: ./.github/actions/setup
 
       - name: Regenerate parser
         run: npm run gen:grammar
