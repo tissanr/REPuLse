@@ -93,22 +93,64 @@ Type an expression in the editor and press **Alt+Enter** (macOS: **Option+Enter*
 
 To stop: type `(stop)` and evaluate it, or click **■ stop**.
 
-New here? Run `(tutorial)` for an eight-chapter guided tour, or `(demo :techno)` to hear a
-complete track — see [Demos and tutorials](#demos-and-tutorials).
+New here? Run `(tutorial)` for an eight-chapter guided tour, or `(demo :nocturne)` to hear a
+complete piece — see [Demos and tutorials](#demos-and-tutorials).
 
 ---
 
 ## Demos and tutorials
 
-### Starter templates
-
 Type in the command bar (the `>` input at the bottom):
 
-    (demo :techno)
+    (demo :nocturne)
 
-This loads a full multi-track techno pattern into the editor and starts playing it immediately.
-Loading a demo first clears the tracks of whatever was playing before. Each demo is a genre
-sketch that also showcases a group of features — its `;; Shows:` comment line names them:
+This loads a demo into the editor and starts playing it immediately. Loading a demo first
+clears the tracks of whatever was playing before. `(demo)` with no arguments lists both
+groups:
+
+    songs: anthem aurora blues bossa canon cinema lofi nocturne odyssey sunrise · sketches: ambient dnb dub experimental house minimal modular rock techno
+
+### Song demos
+
+Ten complete pieces of 1½–3 minutes, each with an intro, a form and an ending, each built on
+one idea from harmony. Every song demo is a [`song`](#writing-a-song), so the sections are
+named and `(play-from :bridge)` (or any other section name) jumps there; it stops by itself
+after the last bar (`:aurora` loops). The header of each demo says what to listen for:
+
+```lisp
+;; Theory: …       the harmonic idea, in one or two plain sentences
+;; Listen for: …   where to hear it
+;; Form: …         the sections and their lengths in bars
+;; Shows: …        the language features the demo uses
+;; Try: …          one change to make
+```
+
+| Demo | Style | Key | BPM | Length | Harmony idea | Shows |
+|---|---|---|---|---|---|---|
+| `:nocturne` | Jazz ballad, AABA | D♭ major | 72 | 2:13 | ii–V–I chains through three keys, tritone substitution (D13 → D♭maj9), 13ths on every dominant | chord symbols, `voicing` `:anchor`/`:mode`, `root-notes`, `rolled-by`, `swing-by`, `:epiano` `:sub-bass` `:harmon-out`, orbit sends |
+| `:anthem` | Pop song | G → A major | 102 | 2:40 | I–V–vi–IV, modal interchange ♭VI–♭VII–I in the pre-chorus, last chorus a whole step up | full `song` form, `automate` filter risers, `fill` snare roll / drop / riser, `play-from`, `arp`, `superimpose`, `:supersaw` `:pluck` `:strings` `:lead` |
+| `:canon` | Baroque canon | D major | 80 | 2:12 | ground bass I–V–vi–iii–IV–I–IV–V, three-voice canon at the unison, sequence by falling fifths, IV–V–I cadence | Lisp as score: `defn`, `map`, `reduce`, `late` entries, `scale-transpose`, `run`, `layer`, `:harp` `:lute` `:mandolin` `:pizz` |
+| `:bossa` | Bossa nova, A–B–A | A minor | 130 | 1:51 | line cliché Am–Am(maj7)–Am7–Am6, minor ii–V Bm7♭5–E7♭9, chromatic descent with a tritone sub | `:nylon` comping with `struct` and a 2-bar clave, `timecat`, `:flute` with `vib`, `:reed` with `glide` and `vowel`, `nudge` |
+| `:blues` | Shuffle blues | E | 96 | 2:05 | 12-bar blues with quick change and turnaround, E blues scale over dominant chords | `swing`, `whenmod`, `last-of`, `chunk`, a seeded solo from `wchoose` + `with-seed`, `:guitar` through `amp-sim` + `cab`, `:sax` `:trumpet` |
+| `:cinema` | Film cue | D minor | 70 | 2:17 | i–♭VI–♭III–♭VII, chromatic mediant (D♭), pedal point, sus4 → 3, Picardy third | `:strings` `:brass-pad` `:sweep-pad`, synth timpani and taiko, `automate` with `(ramp :exp …)`, `(master …)` with `dattorro-reverb` `eq` `width` `limiter` |
+| `:aurora` | Generative ambient | D Lydian | 60 | endless | Lydian ♯4 over a pedal; loops of 5, 7, 11 and 13 bars never line up the same way twice | `slow` with prime lengths, `polymeter`, `randcat`, `wchoose`, `irand`, `perlin`, `signal`, `segment` + `range` on `cutoff`, `auto-pan`, `:pad` `:bell` `:theremin` |
+| `:lofi` | Lo-fi hip hop | F major | 82 | 1:45 | jazz 9th/11th chords, borrowed minor iv (B♭m6), chromatic passing chord A♭°7 | sample chops: `chop` `splice` `slice` `striate` `loop-at`, `swing-by`, `crush` `coarse`, `bitcrush`, `djf` sweep, ducking via an `amp` pattern |
+| `:odyssey` | Math rock | E dorian | 140 | 1:43 | 7/8 counted 2+2+3, a 5/4 bridge, 3 against 4, quartal ("So What") chords | `timecat`, `polymeter`, `iter`, `rot`, `palindrome`, `jux`, `defsynth` voices through `fold` / `chebyshev` waveshapers, `:sync-lead` `:fm-bass` |
+| `:sunrise` | Trance, **project** | A minor | 138 | 2:47 | i–♭VI–♭III–♭VII, suspended arpeggios, dominant pedal in the builds, tension → release | four buffers via `(use …)`, `arp`, `:supersaw` `unison`/`detune`, `lp-env`, 16-bar `automate` ramp, `fill` + `ply-with` snare rolls, inline `slider`, `:mute` in code |
+
+`(demo :sunrise)` opens a **project** with four buffers — `main`, `drums`, `harmony` and
+`lead` (see [Projects & buffers](#projects--buffers)). `main` holds `(use :drums :harmony
+:lead)` and the `song`; Alt+Enter in any tab re-evaluates the whole project from `main`.
+Loading any other demo afterwards replaces the project with a single `main` buffer, so the
+old buffers stop playing.
+
+How much of the language the demos cover is measured: `npm run gen:demo-coverage` writes
+[`docs/DEMO-COVERAGE.md`](DEMO-COVERAGE.md) (per category: used and relevant built-ins, and
+the ones no demo uses yet).
+
+### Sketches
+
+Short genre loops — each also showcases a group of features, named in its `;; Shows:` line:
 
 | Demo | BPM | Style | Shows |
 |---|---|---|---|
@@ -121,8 +163,6 @@ sketch that also showcases a group of features — its `;; Shows:` comment line 
 | `:rock` | 118 | Distorted power chords | Karplus-Strong `:guitar`, `defn`, `amp-sim` + `cab`, `<...>` alternation |
 | `:modular` | 100 | Self-built instruments | `defsynth`, UGens (`saw`, `noise`, `mix`, `lpf`, `hpf`), `env-perc` / `env-asr` / `env-gen`, `arrange` |
 | `:experimental` | 110 | Algorithmic Lisp | `defn`, `let`, `fn`, `fmap`, `cat`, `jux`, `every`, `rev`, `transpose`, `bitcrusher` |
-
-Type `(demo)` with no arguments to list all available demos.
 
 ### Interactive tutorial
 
@@ -5055,7 +5095,7 @@ Playback state (playing/stopped), audio nodes, and active cycle position are **n
 
 ### First visit
 
-When no session exists (first visit or after `(reset!)`), a random demo template is loaded into the editor. A welcome message tells you to press **Alt+Enter** to start playing.
+When no session exists (first visit or after `(reset!)`), a random demo is loaded into the editor — one of the demos that start strong within the first bars: the songs `:anthem`, `:bossa` and `:lofi` and the sketches `:house` and `:techno`. A welcome message tells you to press **Alt+Enter** to start playing.
 
 ### `(reset!)` — wipe session
 

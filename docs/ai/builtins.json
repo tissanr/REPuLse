@@ -4721,18 +4721,21 @@
     "signature": "(demo :name) or (demo)",
     "returns": "nil",
     "side-effects": [
-      "dom"
+      "dom",
+      "audio"
     ],
     "examples": [
-      "(demo :techno)",
-      "(demo)"
+      "(demo :nocturne)",
+      "(demo)",
+      "(demo :sunrise)",
+      "(demo :techno)"
     ],
     "see-also": [
       "tutorial",
       "snippet"
     ],
-    "detail": "(demo :name) — load a starter template and play it; (demo) lists available demos",
-    "description": "Load a starter template into the editor and play it. With no arguments, lists available demos."
+    "detail": "(demo :name) — load a song demo or a sketch and play it; (demo) lists songs and sketches",
+    "description": "Load a demo into the editor and play it. Song demos (:nocturne :anthem :canon :bossa :blues :cinema :aurora :lofi :odyssey :sunrise) are complete pieces built on one idea from harmony — each is a (song …), so (play-from :section) works, and :sunrise opens as a project with the buffers main, drums, harmony and lead. Sketches (:techno :house …) are short genre loops. Loading a one-buffer demo replaces a multi-buffer project with a single main buffer. With no arguments, lists the songs and the sketches."
   },
   "tutorial": {
     "category": "content",

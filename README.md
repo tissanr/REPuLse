@@ -127,7 +127,9 @@ You hear a kick and a snare alternating in a loop. Evaluate `(stop)` to stop.
 Next steps:
 
 - `(tutorial)` — an eight-chapter guided tour, right in the editor
-- `(demo :techno)` — load and play a complete track (`(demo)` lists all demos)
+- `(demo :nocturne)` — hear a complete piece: a jazz ballad with intro, AABA form and an
+  ending. Ten song demos show real harmony and most of the language; `(demo)` lists them
+  and the shorter genre sketches such as `(demo :techno)`
 
 > Without `npm run build:wasm` the app still works: it falls back to a JavaScript synthesis
 > engine, and the browser console shows `[REPuLse] audio backend: clojurescript synthesis`.

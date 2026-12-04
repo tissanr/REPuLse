@@ -1,11 +1,11 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-03)
+## Where we stand (updated 2026-12-04)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
 | **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
-| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂), WS7 (🤖) |
+| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂, implemented — listen check open), WS7 (🤖) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -16,6 +16,10 @@
   2026-12-03: CI on `dev`, Node 24, coverage, file splits, `ROADMAP.md` archive),
   **TEST4**, **TEST2** (🤖, expanded from a stub to a full spec: live capture and engine
   counters, Web MIDI mock, network fixtures).
+- **DEMO1 implemented (2026-12-04):** ten song demos (`(demo)` lists songs and sketches,
+  `:sunrise` opens as a four-buffer project), harmony/form/level tests and
+  `docs/DEMO-COVERAGE.md` (56.7 % of the musical built-ins). Not delivered until the owner's
+  listen check (🤖👂) has passed — PR on `dev`.
 - **TL8 delivered (2026-12-03):** comparisons, rounding, `reset`/`restart`, `pace`/`gap`,
   `/` slow in mini-notation, `note` and per-event `bank`; `docs/STRUDEL-PARITY.md` has no 📋 row
   outside M3 any more.
@@ -566,6 +570,35 @@ together show at least half of what REPuLse can do; the nine genre sketches stay
 - `e2e/demos.spec.ts` checks the harmony on real events (key change +2, canon offset,
   12-bar roots, Picardy third, 7/8 grid, no repeats in `:aurora`) and the levels (no clip,
   ±4 dB RMS); owner listen check before delivery
+
+**Implemented (2026-12-04) — not delivered until the owner's listen check (🤖👂) has passed:**
+- Ten song demos as plain `.lisp` files in `app/src/repulse/content/songs/` (inlined with
+  `shadow.resource`): `:nocturne` (2:13), `:anthem` (2:40), `:canon` (2:12), `:bossa` (1:51),
+  `:blues` (2:05), `:cinema` (2:17), `:aurora` (loops), `:lofi` (1:45), `:odyssey` (1:43) and
+  the four-buffer project `:sunrise` (2:47). Each is a `song` with `;; Theory:` /
+  `;; Listen for:` / `;; Form:` / `;; Shows:` lines. Templates carry `:kind :title :key :idea`,
+  `:first-visit` (`:anthem :bossa :lofi :house :techno`) and `:code` or `:buffers`.
+- `(demo)` lists `songs: … · sketches: …`; `(demo :sunrise)` replaces the project through
+  hooks wired from `app.cljs` (`repulse.content.demos/project-fns`) and evaluates it from
+  `main`; a one-buffer demo replaces a multi-buffer project with a single `main`.
+- Coverage: the demos use 200 of 353 musical built-ins (56.7 %); `demos_test` enforces D-C1
+  and the per-category floors D-C2; `npm run gen:demo-coverage` writes
+  `docs/DEMO-COVERAGE.md`. D-M1/D-M2 check the template shape, headers and line limits;
+  a new test keeps `def`/`defn` names from shadowing built-ins.
+- `e2e/demos.spec.ts`: D-H1–D-H9 on real events (TEST1 harness, which now evaluates per-track
+  `fx`, `bank` and stubs `use`), D-L1 levels through the offline export path
+  (`offline_render` jobs accept `:from-bar`/`:to-bar`; test hook `renderSongWindow`), D-L2
+  project loading. Reference levels on the current master chain: −18.3 … −24.4 dBFS RMS,
+  peaks ≤ −3.7 dBFS; re-run D-L1 and re-balance when MST1 lands.
+- Deviations from the spec: KIT1's sampled kits are not on `dev`, so `:anthem` uses the synth
+  kit shaped with `tune`/`gain` (`bank` appears per-event in `:lofi`); FM voices do not glide,
+  so `:bossa`'s glide is on the `:reed` counter-line; `:anthem` has an 8-bar second pre-chorus
+  so all three choruses start on the same bar of the 8-bar cycle; `:lofi` chops Dirt-Samples
+  `breaks125`; `:canon`'s bass doubles `:pizz` with bowed `:strings` (pizz alone is too quiet);
+  automations write `:lpf`, not its alias `:cutoff` (an `(automate … :cutoff …)` lane writes a
+  key the audio layer does not read); `defsynth` voices are levelled with `gain` (they ignore
+  `amp`).
+- Listen check: open — answers go here.
 
 See full spec: [PROMPTS/PHASE-DEMO1.md](PROMPTS/PHASE-DEMO1.md)
 
