@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import {
   assertFinitePcm,
   countOnsets,
@@ -51,12 +51,12 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => window.__REPULSE_TEST__!.reset());
 });
 
-test('harness reports offline-js backend', async ({ page }) => {
+test('harness reports offline-js backend', { tag: '@cross' }, async ({ page }) => {
   const backend = await page.evaluate(() => window.__REPULSE_TEST__!.backend());
   expect(backend).toBe('offline-js');
 });
 
-test('pure kick renders non-silent finite audio', async ({ page }) => {
+test('pure kick renders non-silent finite audio', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(pure :bd)');
   const mono = mixMono(result.left, result.right);
   assertFinitePcm(result.left);
@@ -65,19 +65,19 @@ test('pure kick renders non-silent finite audio', async ({ page }) => {
   expect(rms(mono)).toBeGreaterThan(NON_SILENT_RMS);
 });
 
-test('basic sequence has four onsets', async ({ page }) => {
+test('basic sequence has four onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(seq :bd :sd :hh :sd)');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(4);
 });
 
-test('fast doubles a two-step sequence to four onsets', async ({ page }) => {
+test('fast doubles a two-step sequence to four onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(fast 2 (seq :bd :sd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(4);
 });
 
-test('amp lowers rendered RMS', async ({ page }) => {
+test('amp lowers rendered RMS', { tag: '@cross' }, async ({ page }) => {
   const full = await render(page, '(pure :c4)');
   const half = await render(page, '(amp 0.5 (pure :c4))');
   expect(rms(mixMono(half.left, half.right))).toBeLessThan(
@@ -85,30 +85,30 @@ test('amp lowers rendered RMS', async ({ page }) => {
   );
 });
 
-test('right pan is right-heavy', async ({ page }) => {
+test('right pan is right-heavy', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(pan 1.0 (pure :c4))');
   const stereo = rmsStereo(result.left, result.right);
   expect(stereo.right).toBeGreaterThan(stereo.left * 5);
 });
 
-test('left pan is left-heavy', async ({ page }) => {
+test('left pan is left-heavy', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(pan -1.0 (pure :c4))');
   const stereo = rmsStereo(result.left, result.right);
   expect(stereo.left).toBeGreaterThan(stereo.right * 5);
 });
 
-test('stack renders mixed non-silent audio', async ({ page }) => {
+test('stack renders mixed non-silent audio', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(stack (pure :bd) (pure :c4))');
   expect(rms(mixMono(result.left, result.right))).toBeGreaterThan(NON_SILENT_RMS);
 });
 
-test('short decay returns to silence', async ({ page }) => {
+test('short decay returns to silence', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(decay 0.1 (pure :c4))');
   const mono = mixMono(result.left, result.right);
   expect(tailRms(mono, result.sampleRate, 0.25)).toBeLessThan(SILENCE_RMS);
 });
 
-test('rests render silence', async ({ page }) => {
+test('rests render silence', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(seq :_ :_ :_ :_)');
   const mono = mixMono(result.left, result.right);
   assertFinitePcm(mono);
@@ -117,27 +117,27 @@ test('rests render silence', async ({ page }) => {
 
 // TL1: only event onsets trigger sound. A whole that crosses a cycle boundary is
 // returned as two fragments; before TL1 both fragments were played.
-test('slow 4 triggers each step once, not once per cycle', async ({ page }) => {
+test('slow 4 triggers each step once, not once per cycle', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(slow 4 (seq :bd :sd))', 4);
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(2);
 });
 
-test('late 1/2 of a pure kick triggers once per cycle', async ({ page }) => {
+test('late 1/2 of a pure kick triggers once per cycle', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(late 1/2 (pure :bd))', 2);
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(2);
 });
 
 // TL2: a bare continuous signal has no onsets, so it renders silence without error.
-test('bare sine signal renders silence without throwing', async ({ page }) => {
+test('bare sine signal renders silence without throwing', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, 'sine');
   const mono = mixMono(result.left, result.right);
   assertFinitePcm(mono);
   expect(rms(mono)).toBeLessThan(SILENCE_RMS);
 });
 
-test('pan sine2 over eight hats has eight onsets', async ({ page }) => {
+test('pan sine2 over eight hats has eight onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(pan sine2 (fast 8 (seq :hh)))');
   const mono = mixMono(result.left, result.right);
   expect(rms(mono)).toBeGreaterThan(NON_SILENT_RMS);
@@ -145,38 +145,38 @@ test('pan sine2 over eight hats has eight onsets', async ({ page }) => {
 });
 
 // TL3: structure combinators
-test('struct "t ~ t t" over a pure kick has three onsets', async ({ page }) => {
+test('struct "t ~ t t" over a pure kick has three onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(struct "t ~ t t" (pure :bd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(3);
 });
 
-test('euclidean 3 8 has three onsets', async ({ page }) => {
+test('euclidean 3 8 has three onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(euclidean 3 8 :bd)');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(3);
 });
 
-test('ply 2 doubles a two-step sequence to four onsets', async ({ page }) => {
+test('ply 2 doubles a two-step sequence to four onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(ply 2 (seq :bd :sd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(4);
 });
 
 // TL3b: zoom, compress & structure extras
-test('compress 1/4 3/4 over a two-step sequence has two onsets', async ({ page }) => {
+test('compress 1/4 3/4 over a two-step sequence has two onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(compress 1/4 3/4 (seq :bd :sd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(2);
 });
 
-test('hurry 2 over a two-step sequence has four onsets', async ({ page }) => {
+test('hurry 2 over a two-step sequence has four onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(hurry 2 (seq :bd :sd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(4);
 });
 
-test('stitch "t f t t" over bd/sd has four onsets', async ({ page }) => {
+test('stitch "t f t t" over bd/sd has four onsets', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, '(stitch "t f t t" (pure :bd) (pure :sd))');
   const mono = mixMono(result.left, result.right);
   expect(countOnsets(mono, result.sampleRate)).toBe(4);
@@ -190,7 +190,7 @@ for (const [name, code, expected] of [
   ['mini-notation | picks one alternative per cycle', '(~ "[bd bd] | sd")', 2],
   ['segment 4 (choose ...) samples four onsets', '(segment 4 (choose [:bd :sd]))', 4],
 ] as [string, string, number][]) {
-  test(`TL4 ${name}`, async ({ page }) => {
+  test(`TL4 ${name}`, { tag: '@cross' }, async ({ page }) => {
     const result = await render(page, code);
     const mono = mixMono(result.left, result.right);
     expect(countOnsets(mono, result.sampleRate)).toBe(expected);
@@ -204,7 +204,7 @@ for (const [name, code, expected] of [
   ['fix speeds up only the matching kick', '(fix (fast 2) {:s :bd} (seq :hh :bd))', 3],
   ['pick with plain values plays once per cycle (K7)', '(pick [:bd :sd] "0 1")', 1],
 ] as [string, string, number][]) {
-  test(`TL4b ${name}`, async ({ page }) => {
+  test(`TL4b ${name}`, { tag: '@cross' }, async ({ page }) => {
     const result = await render(page, code);
     const mono = mixMono(result.left, result.right);
     expect(countOnsets(mono, result.sampleRate)).toBe(expected);
@@ -221,7 +221,7 @@ for (const [name, code, expected] of [
   // the 4 simultaneous tones of each voiced chord are one onset to the detector (12 events, 3 onsets)
   ['voicing of Dm7 G7 C^7 has three chord onsets', '(decay 0.05 (voicing (seq "Dm7" "G7" "C^7")))', 3],
 ] as [string, string, number][]) {
-  test(`TL5 ${name}`, async ({ page }) => {
+  test(`TL5 ${name}`, { tag: '@cross' }, async ({ page }) => {
     const result = await render(page, code);
     const mono = mixMono(result.left, result.right);
     expect(countOnsets(mono, result.sampleRate)).toBe(expected);
@@ -246,7 +246,7 @@ const wobble = (cutoff: string) => `
        (env-asr 0.01 1.0 0.5)))
 (stack (seq :lfo-sine) (synth :wobble (pure 110)))`;
 
-test('bus LFO modulates a defsynth filter cutoff', async ({ page }) => {
+test('bus LFO modulates a defsynth filter cutoff', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, wobble('(+ 1500 (* 1400 (in :lfo)))'));
   const mono = mixMono(result.left, result.right);
   assertFinitePcm(mono);
@@ -255,7 +255,7 @@ test('bus LFO modulates a defsynth filter cutoff', async ({ page }) => {
   expect(open).toBeGreaterThan(closed * 3);
 });
 
-test('static cutoff control: brightness stays level', async ({ page }) => {
+test('static cutoff control: brightness stays level', { tag: '@cross' }, async ({ page }) => {
   const result = await render(page, wobble('1500'));
   const mono = mixMono(result.left, result.right);
   const open = brightness(mono, result.sampleRate, 0.15, 0.35);
@@ -270,7 +270,7 @@ test('static cutoff control: brightness stays level', async ({ page }) => {
 // before it sounded (second note of (synth :dark (seq :c3 :g3)) missing).
 // Offline rendering finishes before any wall-clock timer fires, so this needs
 // a real-time AudioContext.
-test('defsynth: a note scheduled 1 s ahead still sounds', async ({ page }) => {
+test('defsynth: a note scheduled 1 s ahead still sounds', { tag: '@cross' }, async ({ page }) => {
   await page.evaluate(() =>
     window.__REPULSE_TEST__!.renderOffline(
       '(defsynth dark [freq] (->> (saw freq) (lpf 800) (env-perc 0.01 0.4)))\n(pure :_)',
@@ -319,7 +319,7 @@ function correlation(l: number[], r: number[]): number {
   return lr / Math.sqrt(ll * rr);
 }
 
-test('SYN6 triangle voice: four onsets, 3rd harmonic 15–23 dB down', async ({ page }) => {
+test('SYN6 triangle voice: four onsets, 3rd harmonic 15–23 dB down', { tag: '@cross' }, async ({ page }) => {
   const res = await render(page, '(->> (seq :c4 :c4 :c4 :c4) (synth :tri) (decay 0.3))');
   const x = mixMono(res.left, res.right);
   expect(countOnsets(x, res.sampleRate, { minGapSeconds: 0.45 })).toBe(4);
@@ -330,7 +330,7 @@ test('SYN6 triangle voice: four onsets, 3rd harmonic 15–23 dB down', async ({ 
   expect(d).toBeLessThanOrEqual(23);
 });
 
-test('SYN6 supersaw is wide; spread 0 is mono', async ({ page }) => {
+test('SYN6 supersaw is wide; spread 0 is mono', { tag: '@cross' }, async ({ page }) => {
   const wide = await render(page, '(->> (seq :a3) (synth :supersaw))');
   const cw = correlation(seg1(wide.left, wide.sampleRate, 0.05, 1), seg1(wide.right, wide.sampleRate, 0.05, 1));
   const mono = await render(page, '(->> (seq :a3) (synth :supersaw) (spread 0))');
@@ -340,7 +340,7 @@ test('SYN6 supersaw is wide; spread 0 is mono', async ({ page }) => {
   expect(cm).toBeGreaterThan(0.999);
 });
 
-test('SYN6 (synth :noise pat) plays noise on notes, nothing on rests', async ({ page }) => {
+test('SYN6 (synth :noise pat) plays noise on notes, nothing on rests', { tag: '@cross' }, async ({ page }) => {
   const res = await render(page, '(->> (seq :c4 :_ :c4 :_) (synth :noise))');
   const x = mixMono(res.left, res.right);
   expect(countOnsets(x, res.sampleRate, { minGapSeconds: 0.45 })).toBe(2);
@@ -355,7 +355,7 @@ test('SYN6 (synth :noise pat) plays noise on notes, nothing on rests', async ({ 
   expect(diff / pow).toBeGreaterThan(1);
 });
 
-test('SYN6 kit voices without samples: four non-silent onsets', async ({ page }) => {
+test('SYN6 kit voices without samples: four non-silent onsets', { tag: '@cross' }, async ({ page }) => {
   const res = await render(page, '(seq :bd :cp :lt :hh)');
   const x = mixMono(res.left, res.right);
   // Steps are 0.5 s apart; the toms ring 0.55 s.
@@ -365,7 +365,7 @@ test('SYN6 kit voices without samples: four non-silent onsets', async ({ page })
 
 // Default-kit decision (2026-11-21): bare kit names play the synth kit even
 // when a sample bank of that name exists; (bank :dirt) restores the sample.
-test('SYN6 synth kit is the default; (bank :dirt) plays the bd sample', async ({ page }) => {
+test('SYN6 synth kit is the default; (bank :dirt) plays the bd sample', { tag: '@cross' }, async ({ page }) => {
   await page.evaluate(() =>
     (window.__REPULSE_TEST__ as unknown as { registerTestSample(b: string, k: string): string })
       .registerTestSample('bd', 'tone'));
@@ -394,7 +394,7 @@ test('SYN6 synth kit is the default; (bank :dirt) plays the bd sample', async ({
   }
 });
 
-test('SYN6 glide slides from the previous note', async ({ page }) => {
+test('SYN6 glide slides from the previous note', { tag: '@cross' }, async ({ page }) => {
   const pitchAt = async (code: string, from: number, to: number) => {
     const res = await render(page, code);
     return estimatePitch(seg1(mixMono(res.left, res.right), res.sampleRate, from, to), res.sampleRate, 100, 400);

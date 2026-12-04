@@ -168,6 +168,20 @@
       result)
     result))
 
+(defn host-error-message
+  "The message for an error thrown while calling a function. A host (JS) runtime
+   error — a TypeError, or ClojureScript's \"Invalid arity\" — means the function
+   got arguments it cannot use; its text (\"Cannot read properties of undefined
+   (reading 'cljs$core$IFn$_invoke$arity$1')\") is an implementation detail, so it
+   becomes \"<name>: invalid arguments (n given)\". Typed errors pass through."
+  [e head-name argc]
+  (let [msg (or (.-message e) (str e))]
+    (if (and (nil? (ex-data e))
+             (or (instance? js/TypeError e) (re-find #"^Invalid arity" msg)))
+      (str (or head-name "function") ": invalid arguments ("
+           argc (if (= 1 argc) " argument" " arguments") " given)")
+      msg)))
+
 (defn eval-form [form env]
   (cond
     ;; SourcedVal from reader — treat as literal, pass through as-is
@@ -390,7 +404,7 @@
                             loc  (if (contains? data :from)
                                    (select-keys data [:from :to])
                                    {:from (:from src) :to (:to src)})]
-                        (throw (ex-info (.-message e)
+                        (throw (ex-info (host-error-message e head-name (count tail))
                                         (merge {:type :eval-error} loc))))))
                   ;; Keywords as lookup functions: (:key m) -> (get m :key [default])
                   (keyword? raw)

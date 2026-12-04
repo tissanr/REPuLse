@@ -4,7 +4,8 @@
 > **Automation:** 🤖👂 auto + human check. The MIDI dispatch and the numeric behaviour are testable with a mocked `requestMIDIAccess` and offline renders. Whether voice stealing clicks, and whether MIDI clock and sync hold tight against a real device, needs a human listen and real MIDI hardware.
 
 **Milestone:** none (quality track)
-**Depends on:** QA2 (allocation-free engine, hard voice cap). It relates to N1 (MIDI CC mapping), which touches the same `onmidimessage` path. Do whichever comes second on top of the first.
+**Depends on:** QA2 (allocation-free engine, hard voice cap), TEST2 (Web MIDI mock and live-path helpers). Runs **before** N1: QA6 builds the single MIDI input dispatcher, and N1's CC mapping plugs into it.
+**Testing:** `e2e/helpers/midi-mock.ts` covers the dispatcher, clock in/out and sync; remove the `test.fail()` markers on `e2e/midi.spec.ts` D1b (`midi-out` never requests MIDI access) and D4 (`set-midi-sync!` walks the inputs with `array-seq` over a Map iterator, so the clock handler is never attached); they pin the bugs this phase fixes. D6 (sync + CC) and D7 (sync off) pass today only because sync never attaches; they must stay green with the new dispatcher. D3 measures 25 clock pulses per beat (whole-ms `setInterval`); tighten it to 24 with the timestamped clock. Voice stealing: update `e2e/live-audio.spec.ts` L6 from "drops counted" to "voices stolen, no non-finite output" (`engineStats` from `e2e/helpers/live.ts`). The click check stays a human listen.
 
 ## Goal
 

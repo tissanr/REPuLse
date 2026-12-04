@@ -74,13 +74,13 @@ parity questions) count only in *Total*. Counts updated 2026-11-20 after SYN6.
 | FM, 4–6 operators with algorithms and feedback | DX-style keys, basses, evolving timbres | 💤 | — | Large engine and UI surface; 2-operator presets cover the common cases. Per-event FM controls were deferred by TL7c to SYN6 |
 | Karplus-Strong plucked string | Guitar, harp, koto, pizzicato | ✅ | — | `Voice::KarplusStrong`, 7 presets + alias, body EQ per instrument |
 | Bowed-string waveguide | Violin, viola, cello, arco bass | ⏸ | SYN3 | Full spec exists |
-| Wind waveguides (bore + reed/jet model) | Physically modelled flute, clarinet, brass | 💤 | — | FM presets cover winds and brass (SYN2, SYN7); backlog row in FUTURE-FEATURES.md |
-| Hammered-string model | Piano | ⏸ | SYN5 | Lo-fi piano; high-fidelity piano is a FUTURE-FEATURES.md backlog row |
+| Wind waveguides (bore + reed/jet model) | Physically modelled flute, clarinet, brass | 💤 | — | FM presets cover winds and brass (SYN2, SYN7); unscheduled, tracked here only |
+| Hammered-string model | Piano | ⏸ | SYN5 | Lo-fi piano; a high-fidelity physical piano is unscheduled (💤), tracked here only |
 | Modal synthesis (bank of decaying resonators) | Vibraphone, glockenspiel, kalimba, steel drum, bells, glass | ⏸ | SYN7 | |
 | Additive synthesis (sum of harmonics) | Drawbar organ, pipe organ | ⏸ | SYN7 | |
 | Formant synthesis (source + vowel filter bank) | Choirs, vowel leads, talking synths | ⏸ | SYN7 | Shares the formant table with TL7c `vowel` |
-| Wavetable | Morphing digital timbres | 💤 | — | Parity doc marks `wt*`/`warp*` out of scope for Milestone 1; backlog row in FUTURE-FEATURES.md |
-| Granular synthesis | Clouds, time-stretch textures | 💤 | — | Backlog row in FUTURE-FEATURES.md; FX2 adds a granular *effect* |
+| Wavetable | Morphing digital timbres | 💤 | — | Parity doc marks `wt*`/`warp*` out of scope for Milestone 1; unscheduled, tracked here only |
+| Granular synthesis | Clouds, time-stretch textures | 💤 | — | Unscheduled, tracked here only; FX2 adds a granular *effect* |
 | Spectral resynthesis / speech synthesis (FFT, LPC) | Vocoded speech, morphing | 💤 | — | Not planned; FX2 vocoder covers the musical use |
 | User-defined node graphs | Anything from the UGens | ✅ | — | `defsynth` with `sin saw square tri noise lpf hpf bpf gain delay-node mix env-perc env-asr env-gen`, buses `bus`/`out`/`in` |
 
@@ -301,7 +301,7 @@ effect plugins (`(fx …)`, global chain or per track) and no per-event effects 
 | Per-event `shape`, `crush` | 📋 | TL7a | |
 | Per-event `coarse` | ✅ | TL7c | Synth voices (WASM) only; samples ignore it |
 | Per-event `distort` | 🔁 | — | Per-event `shape` + `postgain`, or track-level `(fx :distort …)` |
-| Wavefolder | ⏸ | FX2 | FUTURE-FEATURES backlog row |
+| Wavefolder | ⏸ | FX2 | Basic folding already via `(fx :waveshape (fold))` |
 | Tape saturation, wow & flutter, hiss | ⏸ | FX2 | |
 | Vinyl (crackle, rumble, band limit) | ⏸ | FX2 | |
 | Exciter (added upper harmonics) | ⏸ | FX2 | |
@@ -353,7 +353,7 @@ effect plugins (`(fx …)`, global chain or per track) and no per-event effects 
 | Pitch shifter (pitch without speed) | ⏸ | FX2 | |
 | Octaver / harmonizer | ⏸ | FX2 | |
 | Freeze / sustain | ⏸ | FX2 | |
-| Granular processor | ⏸ | FX2 | FUTURE-FEATURES backlog row |
+| Granular processor | ⏸ | FX2 | |
 | Stutter / beat repeat on the audio | ⏸ | FX2 | Pattern-level `stutter`, `ply`, `chop` exist |
 | Reverse audio in tempo | ⏸ | FX2 | |
 | Vocoder | ⏸ | FX2 | Needs a modulator input (audio bus) |

@@ -16,6 +16,8 @@
     "test:cljs": "npx shadow-cljs compile test && node out/test.js",
     "test:rust": "cargo test --manifest-path packages/audio/Cargo.toml",
     "test:e2e": "playwright test",
+    "test:e2e:coverage": "rm -rf coverage/e2e && REPULSE_E2E_COVERAGE=1 playwright test --project=chromium && node scripts/e2e-coverage-report.mjs",
+    "test:e2e:browsers": "REPULSE_E2E_BROWSERS=all playwright test",
     "test:all": "./scripts/test-all.sh",
     "gen:grammar": "lezer-generator app/src/repulse/lisp-lang/repulse-lisp.grammar -o app/src/repulse/lisp-lang/parser.js",
     "gen:ai-docs": "node scripts/gen_builtins.mjs && npm run gen:grammar",

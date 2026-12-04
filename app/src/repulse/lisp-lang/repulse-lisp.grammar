@@ -90,7 +90,9 @@ Map    { OpenBrace expr* CloseBrace }
     "lp-depth" | "pulse" | "supersaw" | "acid" | "reese" | "sub-bass" | "fm-bass" |
     "wobble" | "lead" | "sync-lead" | "pluck" | "theremin" | "reed" | "pad" | "strings" |
     "sweep-pad" | "brass-pad" | "trumpet-cup" | "pianoroll" | "punchcard" | "spiral" |
-    "scope" | "spectrum"
+    "scope" | "spectrum" | "silence" | "gap" | "pace" | "keep-if" | "keep" | "pow" |
+    "lt" | "gt" | "lte" | "gte" | "ne" | "and-pat" | "or-pat" | "round" | "floor" |
+    "ceil" | "log2" | "squeeze" | "reset" | "restart" | "apply-pat" | "note"
     // END GENERATED BuiltinName
   }
 
