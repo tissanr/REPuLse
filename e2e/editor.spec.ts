@@ -253,6 +253,18 @@ test('E7: every env name is highlighted as a BuiltinName, like amp', async ({ pa
   const { text } = grid(names);
   // the cursor sits at the end, outside every form, so no widget replaces a token
   await setText(page, text, text.length);
+  // The parser works through a long document in time slices; on a slow runner
+  // the last line is not highlighted yet right after the dispatch. It parses in
+  // document order, so once `amp` on the last line is a token, every line is.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('#editor-container .cm-line span')).some(
+          (s) => s.textContent === 'amp',
+        ),
+      ),
+    )
+    .toBe(true);
   const classes = await page.evaluate(() => {
     const out: Record<string, string> = {};
     for (const s of Array.from(document.querySelectorAll('#editor-container .cm-line span'))) {
