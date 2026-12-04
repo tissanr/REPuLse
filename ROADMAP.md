@@ -3301,8 +3301,8 @@ together show at least half of what REPuLse can do; the nine genre sketches stay
 - `e2e/demos.spec.ts`: D-H1–D-H9 on real events (TEST1 harness, which now evaluates per-track
   `fx`, `bank` and stubs `use`), D-L1 levels through the offline export path
   (`offline_render` jobs accept `:from-bar`/`:to-bar`; test hook `renderSongWindow`), D-L2
-  project loading. Reference levels on the current master chain: −20.0 … −24.5 dBFS RMS,
-  peaks ≤ −3 dBFS; re-run D-L1 and re-balance when MST1 lands.
+  project loading. Reference levels on the current master chain: −18.3 … −24.4 dBFS RMS,
+  peaks ≤ −3.7 dBFS; re-run D-L1 and re-balance when MST1 lands.
 - Deviations from the spec: KIT1's sampled kits are not on `dev`, so `:anthem` uses the synth
   kit shaped with `tune`/`gain` (`bank` appears per-event in `:lofi`); FM voices do not glide,
   so `:bossa`'s glide is on the `:reed` counter-line; `:anthem` has an 8-bar second pre-chorus
