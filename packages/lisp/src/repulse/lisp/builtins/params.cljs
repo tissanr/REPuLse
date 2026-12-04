@@ -25,7 +25,8 @@
     ([n i p] (f (u/pat-arg n) (u/pat-arg i) (u/unwrap p)))))
 
 (defn make-builtins []
-  {"chop"       (param params/chop)
+  {"note"       (fn [p] (params/note (u/pat-arg p)))
+   "chop"       (param params/chop)
    "striate"    (param params/striate)
    "slice"      (n+i+p params/slice)
    "splice"     (n+i+p params/splice)

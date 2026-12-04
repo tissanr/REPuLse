@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { assertFinitePcm, goertzel, mixMono, rms } from './helpers/audio-analysis';
 
 // Phase SONG1 — song form at event level (TEST1 harness, pure) and the

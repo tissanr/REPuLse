@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // A whole-buffer evaluation (Alt+Enter, or (upd) / F9 in a single-buffer
 // project) stops the tracks the buffer no longer defines, including the

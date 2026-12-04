@@ -1,6 +1,21 @@
 (ns repulse.params
   (:refer-clojure :exclude [spread])
-  (:require [repulse.core :as core]))
+  (:require [repulse.core :as core]
+            [repulse.theory :as theory]))
+
+(defn note
+  "Strudel note(): every value becomes a {:note v} event map. Note keywords
+   stay as they are, numbers are MIDI note numbers (60 → :c4), maps pass
+   through, rests stay rests."
+  [pat]
+  (core/fmap (fn [v]
+               (cond
+                 (= v :_)  v
+                 (map? v)  v
+                 :else     {:note (if-let [n (core/as-number v)]
+                                    (theory/midi->note n)
+                                    v)}))
+             pat))
 
 ;;; ── Value map helpers ────────────────────────────────────────────────
 

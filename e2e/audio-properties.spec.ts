@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import {
   estimatePitch,
   mixMono,
@@ -56,6 +56,9 @@ async function render(page: Page, code: string, cycles = 1, cycleDur = 2.0) {
 
 const seg = (x: number[], sr: number, from: number, to: number) =>
   x.slice(Math.round(from * sr), Math.round(to * sr));
+
+// Phase TEST4 D4: real-time capture and timing tests run one after another.
+test.describe.configure({ mode: 'serial' });
 
 test.describe('helpers', () => {
   const SR = 44100;

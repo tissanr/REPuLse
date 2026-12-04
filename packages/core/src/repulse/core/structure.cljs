@@ -1,7 +1,7 @@
 (ns repulse.core.structure
   "TL3 time and structure combinators: euclid, boolean structure, repetition, windows and groove, rotation, chunks, meters and conditionals. Part of repulse.core (QA7 split)."
   (:refer-clojure :exclude [rand time chunk iter shuffle mask])
-  (:require [repulse.core.base :refer [->int ->pat ->rat app-left check-count! cycle-span event every* fast* fmap inner-join int->rat map-spans max-steps pattern pattern? patternify patternify2 patternify3 per-cycle pure query rat rat* rat+ rat- rat->float rat-div rat-neg rat< rat<= rat> rev seq* silence slow* span span-intersect squeeze-join stack* whole-or-part with-source]]
+  (:require [repulse.core.base :refer [->int ->pat ->rat app-left check-count! cycle-span event every* fast* fmap inner-join int->rat map-spans max-steps pattern pattern? patternify patternify2 patternify3 per-cycle pure query rat rat* rat+ rat- rat->float rat-div rat-neg rat< rat<= rat> rev seq* silence slow* span span-intersect squeeze-join stack* whole-or-part with-source with-steps]]
             [repulse.core.signals :refer [ceil-count late*]]))
 
 ;;; ── Phase TL3: Time & structure combinators ─────────────────────────
@@ -82,11 +82,13 @@
         total (reduce rat+ [0 1] (map first pairs))]
     (if (empty? pairs)
       silence
-      (stack* (second (reduce (fn [[acc out] [w p]]
-                                (let [nxt (rat+ acc w)]
-                                  [nxt (conj out (compress* (rat-div acc total)
-                                                            (rat-div nxt total) p))]))
-                              [[0 1] []] pairs))))))
+      (with-steps
+        (stack* (second (reduce (fn [[acc out] [w p]]
+                                  (let [nxt (rat+ acc w)]
+                                    [nxt (conj out (compress* (rat-div acc total)
+                                                              (rat-div nxt total) p))]))
+                                [[0 1] []] pairs)))
+        total))))
 
 (defn fastcat* [xs] (timecat (mapv (fn [x] [1 x]) xs)))
 
@@ -323,7 +325,9 @@
   (let [st (->rat st)]
     (if (<= (first st) 0)
       silence
-      (stack* (map (fn [[p k]] (fast* (rat-div st (->rat k)) p)) pairs)))))
+      (with-steps
+        (stack* (map (fn [[p k]] (fast* (rat-div st (->rat k)) p)) pairs))
+        st))))
 
 (defn polymeter-pats
   "pairs: [[pat step-count] …]. steps nil → first layer's count; number or pattern."

@@ -25,10 +25,12 @@
   (when-let [view @editor/editor-view]
     (.. view -state -doc (toString))))
 
-(defn- current-bpm []
-  (when-let [bpm-el (el "bpm-value")]
-    (let [v (js/parseInt (.-textContent bpm-el) 10)]
-      (when-not (js/isNaN v) v))))
+(defn- current-bpm
+  "The playing tempo, rounded. TEST4: read from the scheduler — the #bpm-value
+   element this used to parse no longer exists, so the field stayed empty."
+  []
+  (let [v (audio/get-bpm)]
+    (when (and (number? v) (pos? v)) (js/Math.round v))))
 
 (defn- normalize-tag [s]
   (-> s cstr/trim cstr/lower-case))

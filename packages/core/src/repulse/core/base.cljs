@@ -158,6 +158,22 @@
 (defn query [pat sp]
   ((:query pat) sp))
 
+;;; Step counts (Phase TL8) — optional ":steps" metadata, a rational [n d].
+;;; Only constructors (pure, silence, seq, timecat/mini sequences, gap,
+;;; polymeter) set it; fast / slow / pace keep it; every other transform
+;;; builds a fresh pattern map and so drops it (nil = unknown). Nothing but
+;;; `pace` reads it.
+
+(defn steps-of
+  "The step count of pat as a rational [n d], or nil when unknown."
+  [pat]
+  (:steps pat))
+
+(defn with-steps
+  "pat carrying step count n (a rational pair); nil leaves pat unchanged."
+  [pat n]
+  (if n (assoc pat :steps n) pat))
+
 (defn map-spans
   "Apply f (span → span) to the event's :part, and to its :whole when present.
    Analog events (whole = nil) keep whole = nil."
@@ -187,16 +203,18 @@
    returned by a call such as (sound :bd 0) still highlights in the editor."
   ([value] (pure value (:source (meta value))))
   ([value source]
-   (pattern
-    (fn [{:keys [start end]}]
-      (let [start-c (int (Math/floor (rat->float start)))
-            end-c   (int (Math/ceil  (rat->float end)))]
-        (for [c (range start-c end-c)
-              :let [whole (cycle-span c)
-                    part  (span-intersect whole (span start end))]
-              :when part]
-          (let [base (event value whole part)]
-            (if source (assoc base :source source) base))))))))
+   (with-steps
+     (pattern
+      (fn [{:keys [start end]}]
+        (let [start-c (int (Math/floor (rat->float start)))
+              end-c   (int (Math/ceil  (rat->float end)))]
+          (for [c (range start-c end-c)
+                :let [whole (cycle-span c)
+                      part  (span-intersect whole (span start end))]
+                :when part]
+            (let [base (event value whole part)]
+              (if source (assoc base :source source) base))))))
+     [1 1])))
 
 (defn seq*
   ([values] (seq* values nil))
@@ -204,20 +222,22 @@
    (let [n (count values)]
      (if (zero? n)
        (pattern (fn [_] []))
-       (pattern
-        (fn [{:keys [start end] :as sp}]
-          (let [start-c (int (Math/floor (rat->float start)))
-                end-c   (int (Math/ceil  (rat->float end)))]
-            (for [c (range start-c end-c)
-                  i (range n)
-                  :let [s (rat (+ (* c n) i) n)
-                        e (rat (+ (* c n) (inc i)) n)
-                        whole (span s e)
-                        part  (span-intersect whole sp)]
-                  :when part]
-              (let [base (event (nth values i) whole part)
-                    src  (when sources (nth sources i nil))]
-                (if src (assoc base :source src) base))))))))))
+       (with-steps
+         (pattern
+          (fn [{:keys [start end] :as sp}]
+            (let [start-c (int (Math/floor (rat->float start)))
+                  end-c   (int (Math/ceil  (rat->float end)))]
+              (for [c (range start-c end-c)
+                    i (range n)
+                    :let [s (rat (+ (* c n) i) n)
+                          e (rat (+ (* c n) (inc i)) n)
+                          whole (span s e)
+                          part  (span-intersect whole sp)]
+                    :when part]
+                (let [base (event (nth values i) whole part)
+                      src  (when sources (nth sources i nil))]
+                  (if src (assoc base :source src) base))))))
+         [n 1])))))
 
 (defn stack* [pats]
   (pattern
@@ -253,7 +273,7 @@
 
 ;;; ── Structure-aware application (Tidal appLeft / appRight / appBoth) ─
 
-(def silence (pattern (fn [_] [])))
+(def silence (with-steps (pattern (fn [_] [])) [1 1]))
 
 (defn ->pat [x] (if (pattern? x) x (pure x)))
 
@@ -398,15 +418,17 @@
   (let [fr (->rat factor)]
     (if (zero? (first fr))
       silence
-      (pattern
-       (fn [sp]
-         (let [fast-sp (span (rat* (:start sp) fr) (rat* (:end sp) fr))
-               evs     (query pat fast-sp)]
-           (map (fn [e]
-                  (map-spans #(span (rat-div (:start %) fr)
-                                    (rat-div (:end %) fr))
-                             e))
-                evs)))))))
+      (with-steps
+        (pattern
+         (fn [sp]
+           (let [fast-sp (span (rat* (:start sp) fr) (rat* (:end sp) fr))
+                 evs     (query pat fast-sp)]
+             (map (fn [e]
+                    (map-spans #(span (rat-div (:start %) fr)
+                                      (rat-div (:end %) fr))
+                               e))
+                  evs))))
+        (steps-of pat)))))
 
 (defn slow* [factor pat]
   (let [fr (->rat factor)]

@@ -4,8 +4,8 @@
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 14 / 16 | MST1 (🤖👂), TL8 (🤖) |
-| **M2** Full songs | 10 / 12 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
+| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂), WS7 (🤖) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -16,9 +16,15 @@
   2026-12-03: CI on `dev`, Node 24, coverage, file splits, `ROADMAP.md` archive),
   **TEST4**, **TEST2** (🤖, expanded from a stub to a full spec: live capture and engine
   counters, Web MIDI mock, network fixtures).
+- **TL8 delivered (2026-12-03):** comparisons, rounding, `reset`/`restart`, `pace`/`gap`,
+  `/` slow in mini-notation, `note` and per-event `bank`; `docs/STRUDEL-PARITY.md` has no 📋 row
+  outside M3 any more.
+- **TEST2 delivered (2026-12-03):** live-path capture and engine counters
+  (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
+  sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
 - **Next for the unattended pipeline:** TEST4 (e2e coverage expansion: generated tests
   from `builtin_meta.edn`, demos and tutorial, measured e2e coverage, fuzzing, added
-  2026-11-27), then TEST2. Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
+  2026-11-27; merged into `dev`). Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
   in table order) into `needs-review` PRs that wait for the human check; MST1 waits for
   its owner decisions. VIZ1 is implemented (2026-11-24); WS6 and QA1–QA4 are delivered.
 - **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
@@ -31,15 +37,17 @@
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
-  the rest questioned.
+  the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
+  names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
+  third part of SMP1.
 - **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`), DEMO1
-  (the last open M2 phase), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+  and WS7 (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
   and QA5 parts 1–3.
 - **Side track open:** DOC1, UI1, R3, PLUG1, O2, PL1; quality track QA5 (🧑), QA6 (🤖👂;
-  waits for TEST2's MIDI mock, runs before N1).
+  TEST2's MIDI mock is in place, runs before N1).
 - **Delivered phases** (✅ and ⏸ deferred sections) live in
   [docs/ROADMAP-ARCHIVE.md](docs/ROADMAP-ARCHIVE.md) since QA7; this file keeps the box,
   the direction, the table and the planned phases.
@@ -98,7 +106,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 0 | [TEST3](docs/ROADMAP-ARCHIVE.md#phase-test3--release-protocol-automation-ui-workflows--measured-sound--delivered) | ✅ | Release-protocol automation: UI workflows & measured sound | 🤖 | full | sonnet |
 | 0 | [QA7](docs/ROADMAP-ARCHIVE.md#phase-qa7--ci-tooling--code-structure--delivered) | ✅ | CI, tooling & code structure (CI on `dev`, Node 24, coverage, file splits) | 🧑 | full | sonnet |
 | 0 | TEST4 | 📋 | E2E coverage expansion: generated, measured, fuzzed | 🤖 | full | opus |
-| 0 | TEST2 | 📋 | Live-path test harness: AudioWorklet + WASM, Web MIDI mock, network fixtures | 🤖 | full | opus |
+| 0 | [TEST2](docs/ROADMAP-ARCHIVE.md#phase-test2--live-path-test-harness-audioworklet--wasm-web-midi-mock--network-fixtures--delivered) | ✅ | Live-path test harness: AudioWorklet + WASM, Web MIDI mock, network fixtures | 🤖 | full | opus |
 | **Quality** | | | **Quality track (no milestone, from the 2026-11-20 review)** | | | |
 | 0a | [QA1](docs/ROADMAP-ARCHIVE.md#phase-qa1--robust-language--pattern-engine--delivered) | ✅ | Robust language & pattern engine | 🤖 | full | opus |
 | 0b | [QA2](docs/ROADMAP-ARCHIVE.md#phase-qa2--hardened-allocation-free-audio-engine--delivered) | ✅ | Hardened, allocation-free audio engine | 🤖 | full | opus |
@@ -124,7 +132,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 9a | [SYN6](docs/ROADMAP-ARCHIVE.md#phase-syn6--synth-essentials-oscillators-drum-kit--synth-instruments--delivered) | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | [FX1](docs/ROADMAP-ARCHIVE.md#phase-fx1--mixing-space--modulation-effects--delivered) | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
 | 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
-| 9d | TL8 | 📋 | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
+| 9d | [TL8](docs/ROADMAP-ARCHIVE.md#phase-tl8--strudel-parity-remainder-comparisons-rounding-reset--steps--delivered) | ✅ | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
 | **M2** | | | **Full songs** | | | |
 | 10 | [SONG1](docs/ROADMAP-ARCHIVE.md#phase-song1--sections-song-form--full-song-render--delivered) | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
 | 11 | [SONG2](docs/ROADMAP-ARCHIVE.md#phase-song2--song-time-automation--transitions--delivered) | ✅ | Song-time automation & transitions | 🤖 | full | sonnet |
@@ -138,6 +146,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 13f | [WS6](docs/ROADMAP-ARCHIVE.md#phase-ws6--runtime-aware-outline-what-you-hear-is-what-you-see--delivered) | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
 | 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
 | 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
+| 13i | WS7 | 📋 | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
 | **M3** | | | **Plays with others** | | | |
 | 14 | N1 | 📋 | MIDI CC → parameter mapping | 🤖👂 | full | sonnet |
 | 15 | LIVE1 | 📋 | Companion bridge: Ableton Link & OSC | 🧑 | outline | opus |
@@ -146,7 +155,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 17 | [EXP1](docs/ROADMAP-ARCHIVE.md#phase-exp1--export-parity-offline-render-with-wasm-voices--fx--delivered) | ✅ | Export parity: offline render with WASM voices & FX | 🤖 | outline | opus |
 | 18 | [SK1](docs/ROADMAP-ARCHIVE.md#phase-sk1--stem-export--full-song-midi-export--delivered) | ✅ | Stem export & full-song MIDI export | 🤖 | full | sonnet |
 | 19 | [SK2](docs/ROADMAP-ARCHIVE.md#phase-sk2--session-snapshots--eval-history--delivered) | ✅ | Session snapshots & eval history | 🤖 | full | sonnet |
-| 19a | SMP1 | 📋 | Own samples & audio input: local folders, `(rec …)` | 🤖👂 | full | opus |
+| 19a | SMP1 | 📋 | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
 | 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | outline | sonnet |
 | 21 | SK4 | 📋 | MIDI capture 2: always-on capture | 🤖👂 | outline | sonnet |
 | 22 | SK5 | 📋 | MIDI capture 3: grid & feel detection | 🤖👂 | outline | opus |
@@ -253,28 +262,6 @@ See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
 ---
 
-## Phase TL8 — Strudel Parity Remainder: Comparisons, Rounding, Reset & Steps 📋 *planned*
-
-> **Milestone 1** · **Automation:** 🤖 auto
-
-Close every pattern-language row still 📋 in `docs/STRUDEL-PARITY.md`, so Tidal and
-Strudel tutorials translate one to one.
-
-**Key additions:**
-- Pattern comparisons `lt gt lte gte eq ne`, `and-pat` / `or-pat`, `pow`, `keep`,
-  `keep-if` (all with TL1 mode keywords, plus `:reset` / `:restart` modes); `mod round
-  floor ceil log2 abs` accept numbers or patterns
-- `silence`, `reset` / `restart` (binding the existing `reset-join` / `restart-join`),
-  `apply-pat`, `squeeze` (alias of `inhabit`)
-- Minimal `:steps` metadata for `pace` and `gap`; `/` slow in mini-notation (`"hh/2"`,
-  numeric `"3/2"` stays a rational)
-- `(note pat)` and a patternable per-event `(bank :tr909 pat)` next to the global
-  `(bank :prefix)`
-
-See full spec: [PROMPTS/PHASE-TL8.md](PROMPTS/PHASE-TL8.md)
-
----
-
 ## Phase QA5 — Security & Backend Hardening 📋 *planned*
 
 > **Quality track** · **Automation:** 🧑 human-in-loop
@@ -361,28 +348,6 @@ project's own data, measured per namespace and backed by a seeded fuzz test.
 - No CI workflow changes (QA7), no `api/` tests (QA5), no production-audio capture (TEST2)
 
 See full spec: [PROMPTS/PHASE-TEST4.md](PROMPTS/PHASE-TEST4.md)
-
----
-
-## Phase TEST2 — Live-Path Test Harness: AudioWorklet + WASM, Web MIDI Mock & Network Fixtures 📋 *planned*
-
-> **Tooling** (no milestone, after TEST4 in the implementation order) · **Automation:** 🤖 auto
-
-Automated tests for what a user hears while live coding (the scheduler → `repulse-processor`
-AudioWorklet → WASM path), for Web MIDI without hardware, and for sample loading over a
-mocked network. Unblocks more automated acceptance in QA6, N1, SMP1 and SK3–SK5.
-
-**Key additions:**
-- Engine counters (`active_voice_count`, `pending_voice_count`) and a worklet `stats`
-  message; `captureLive(seconds)` on the existing recorder worklet;
-  `e2e/live-audio.spec.ts` L1–L12 (onsets, amp, pan, decay, voice cleanup and cap, WASM
-  voices, master/track/orbit/plugin FX, live ↔ offline parity)
-- `e2e/helpers/midi-mock.ts` (fake `requestMIDIAccess`) and `e2e/midi.spec.ts`: MIDI out,
-  clock out/in, CC mapping; the QA6 bugs pinned with `test.fail()`
-- GitHub sample-repo fixtures and `e2e/samples-net.spec.ts`; `docs/TESTPLAN.md` no longer
-  lists the live path as future work
-
-See full spec: [PROMPTS/PHASE-TEST2.md](PROMPTS/PHASE-TEST2.md)
 
 ---
 
@@ -484,6 +449,27 @@ entire application — chrome, panels, and CodeMirror editor — instantly on se
 - Gear button (⚙) added to the header in `app/src/repulse/app.cljs`
 
 See full spec: [PROMPTS/PHASE-UI1.md](PROMPTS/PHASE-UI1.md)
+
+---
+
+## Phase WS7 — Argument Hints & Rhythm Names 📋 *planned*
+
+> **Milestone 2** · **Automation:** 🤖 auto
+
+While typing inside a built-in's argument list, a hint above the cursor shows its
+signature with the current argument highlighted; hovering `euclidean` or a boolean
+`struct` with literal steps names the traditional rhythm.
+
+**Key additions:**
+- `scripts/gen_builtins.mjs` parses the `:signature` strings into an `ARGS` export in
+  `builtins.generated.js` (forms, optional groups, keyword options, rest params); no new
+  `.edn` key
+- `lisp-lang/arg-hint.js`: CM6 `StateField` + `showTooltip` above the cursor, form choice
+  by argument count and typed keywords (pure `arg-hint-core.js`), `Escape` hides it
+- `lisp-lang/rhythm-names.js`: curated table from Toussaint (2005) — `(euclidean 3 8 :bd)`
+  hover adds `3 in 8 — tresillo …`; rotations and `struct` step strings recognised
+
+See full spec: [PROMPTS/PHASE-WS7.md](PROMPTS/PHASE-WS7.md)
 
 ---
 
@@ -597,12 +583,12 @@ See full spec: [PROMPTS/PHASE-LIVE2.md](PROMPTS/PHASE-LIVE2.md)
 
 ---
 
-## Phase SMP1 — Own Samples & Audio Input 📋 *planned*
+## Phase SMP1 — Own Samples, Audio Input & Loop-Region Export 📋 *planned*
 
 > **Milestone 4** · **Automation:** 🤖👂 auto + human check (real microphone and sample folder)
 
 Use sample folders from your own disk and record cycles from the audio input, both
-stored in the browser and playable like any bank.
+stored in the browser and playable like any bank; export only some sections of a song.
 
 **Key additions:**
 - Drag & drop and "Add samples…" (`<input webkitdirectory>`) → local banks in IndexedDB
@@ -611,6 +597,8 @@ stored in the browser and playable like any bank.
 - `(rec :name cycles)`: a second `recorder-processor.js` instance on the microphone
   input, quantised to the next cycle, take stored as a bank; REC status in the status head
 - `(local-samples)`, `(forget-samples :name)`; share links warn about local banks
+- `(export :song :from :b :to :c)` (section names or bars, offline and `:realtime`) via a
+  pure `song/resolve-bar` shared with `play-from`
 
 See full spec: [PROMPTS/PHASE-SMP1.md](PROMPTS/PHASE-SMP1.md)
 

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

@@ -1,7 +1,7 @@
 (ns repulse.core.random
   "TL4 randomness and conditionals, TL4b pick and fix. Part of repulse.core (QA7 split)."
   (:refer-clojure :exclude [rand time chunk iter shuffle mask])
-  (:require [repulse.core.base :refer [->int ->pat ->rat app-left as-number check-count! event fast* fmap inner-join int->rat max-layers outer-join pattern pattern? patternify patternify2 per-cycle pure query rat rat* rat+ rat- rat->float rat-div rat<= rat>= silence span span-intersect squeeze-join stack*]]
+  (:require [repulse.core.base :refer [->int ->pat ->rat app-left as-number check-count! event fast* fmap inner-join int->rat max-layers outer-join pattern pattern? patternify patternify2 per-cycle pure query rat rat* rat+ rat- rat->float rat-div rat<= rat>= silence span span-intersect squeeze-join stack* steps-of whole-or-part with-steps]]
             [repulse.core.signals :refer [*rand-seed* irand* late* rand rand-at rands-at segment* signal]]
             [repulse.core.structure :refer [cycle-of keep-values step-true?]]
             [repulse.core.windowing :refer [repeat-cycles* zoom*]]))
@@ -318,3 +318,76 @@
 (defn pick-mod-f
   "Strudel pickmodF: as pick-f, vector index wraps."
   [ipat fs pat] (pick-f* ipat fs pat true))
+
+;;; ── Phase TL8: steps, keep-if, apply, reset triggers ────────────────
+
+(defn- pace* [n pat]
+  (let [st (steps-of pat)]
+    (when-not st
+      (throw (ex-info "pace: pattern has no step count — build it with seq or mini-notation"
+                      {:type :eval-error})))
+    (let [nr (->rat n)]
+      (if (<= (first nr) 0)
+        silence
+        (with-steps (fast* (rat-div nr st) pat) nr)))))
+
+(defn pace
+  "Strudel pace: speed pat so that one step lasts 1/n cycle (n steps per
+   cycle). pat needs a step count — set by seq, mini-notation sequences, pure,
+   silence, gap and polymeter, and kept by fast / slow. Throws an :eval-error
+   otherwise. n may be a number, a rational or a pattern."
+  [n pat]
+  ((patternify pace*) n pat))
+
+(defn gap
+  "Silence that lasts n steps (n > 0), for use with pace."
+  [n]
+  (let [nr (->rat n)]
+    (if (<= (first nr) 0) silence (with-steps (pattern (fn [_] [])) nr))))
+
+(defn keep-if
+  "Strudel keepif: keep the events of pat whose value is paired with a truthy
+   value of bools (step-true?). Structure comes from pat; bools is queried over
+   each event's whole."
+  [bools pat]
+  (let [b (->pat bools)]
+    (pattern
+     (fn [sp]
+       (for [ev (query pat sp)
+             eb (query b (whole-or-part ev))
+             :when (step-true? (:value eb))
+             :let [p (span-intersect (:part ev) (:part eb))]
+             :when p]
+         (assoc ev :part p))))))
+
+(defn apply-pat
+  "Strudel apply: fpat is a function or a pattern of functions; each function
+   (value of an event) is applied to pat and the result plays during that event
+   (inner join)."
+  [fpat pat]
+  (if (pattern? fpat)
+    (inner-join (fmap (fn [f] (->pat (f pat))) fpat))
+    (fpat pat)))
+
+(defn fmap-num
+  "Lift a unary number function to event values. Numbers and rationals go
+   through f, maps with a numeric :note have it mapped; rests, keywords and
+   other values pass through unchanged (the same rule as pattern arithmetic)."
+  [f pat]
+  (let [app (fn [x] (if-let [n (as-number x)] (f n) x))]
+    (fmap (fn [v]
+            (if (map? v)
+              (if (contains? v :note) (update v :note app) v)
+              (app v)))
+          pat)))
+
+(defn reset-on
+  "Strudel reset: every truthy event of trig restarts the current cycle of pat
+   at the event's start (events of trig that are false or rests are ignored)."
+  [trig pat]
+  (reset-join (fmap (constantly pat) (keep-values step-true? (->pat trig)))))
+
+(defn restart-on
+  "Strudel restart: every truthy event of trig restarts pat from cycle 0."
+  [trig pat]
+  (restart-join (fmap (constantly pat) (keep-values step-true? (->pat trig)))))

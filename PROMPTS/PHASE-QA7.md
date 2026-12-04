@@ -301,3 +301,8 @@ backticks still becomes `<strong>`.
 - Don't add coverage thresholds that fail CI in this phase.
 - Don't change the auto-phase pipeline's selection rules or usage gate.
 - Don't change the Vercel project's Node setting or `vercel.json`.
+- Don't wire TEST4's opt-in e2e pieces into CI here. TEST4 (merged into `dev` while this
+  phase was in review) left the Firefox/WebKit projects (`REPULSE_E2E_BROWSERS=all`,
+  `@cross` tests, `npm run test:e2e:browsers`) and the e2e coverage summary
+  (`npm run test:e2e:coverage` → `coverage/e2e/summary.md`) for CI. They are a follow-up
+  (job summary, no threshold), not part of QA7's delivered scope.

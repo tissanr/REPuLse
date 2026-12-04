@@ -13,6 +13,7 @@ out/
 .shadow-cljs/
 .tsc-out/
 test-results/
+coverage/
 
 # Clojure/LSP tooling caches
 .clj-kondo/.cache/

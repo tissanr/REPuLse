@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { readFileSync } from 'node:fs';
 import {
   assertFinitePcm,
