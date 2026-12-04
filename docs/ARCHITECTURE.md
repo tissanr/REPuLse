@@ -118,7 +118,7 @@ and are re-exported from `eval.cljs` for backward compatibility.
 
 ## Layer 3 — `packages/audio`: Rust/WASM PCM synthesis engine
 
-**Source:** `packages/audio/src/lib.rs`
+**Source:** `packages/audio/src/` (`lib.rs` lists the modules: `engine.rs` AudioEngine, `voices/` voice models, `dsp/` Biquad + oscillators, `inserts.rs`, `sends.rs`, `events.rs`)
 **Build:** `wasm-pack build packages/audio --target web --out-dir pkg`
 **Output:** `app/public/repulse_audio.js` + `app/public/repulse_audio_bg.wasm`
 
