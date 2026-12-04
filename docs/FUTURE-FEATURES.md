@@ -17,20 +17,21 @@ Where other things live:
 
 These fit the four milestones and are worth a spec. Ordered by value for the effort.
 The two strongest candidates of the 2026-11-30 review are now phases: **TL8** (Strudel
-parity remainder) and **SMP1** (own samples & audio input).
+parity remainder) and **SMP1** (own samples & audio input). On 2026-12-03 signature hints
+(with rhythm-name hover) became **WS7** and loop-region export became part of **SMP1**.
+`morph` and the pattern decomposition view stay here on purpose: `morph` needs its
+semantics designed and is not urgent; the decomposition view waits for the VIZ1
+watch-and-listen check and TEST2, whose UI pieces and harness it builds on.
 
 | Idea | Why it is needed | Fits | Size |
 |---|---|---|---|
-| **Signature hints** | Hover shows the signature only when the mouse is over a name. While typing `(euclidean ` there is no hint which argument comes next. The data is already in `builtin_meta.edn` (`:signature`), so a CodeMirror tooltip that highlights the current argument is cheap. | Editor | Small, 🤖 |
 | **`morph`** | `(morph t pat-a pat-b)` blends two patterns event by event (probabilistic, by time proximity) and works with `tween` and song-time automation (SONG2), so a song can move from verse groove to chorus groove instead of cutting. Strudel recently added a `morph` (parity row ❓); this settles that row with REPuLse semantics. | M2 | Medium, 🤖 (pure `core`) |
-| **Loop-region export** | `(export :song)` always renders the whole song. Exporting only some sections (`(export :song :from :b :to :c)`) makes handing one part to a DAW cheap. `play-from` already resolves section names. | M4 | Small, 🤖 |
 | **Pattern decomposition view** | Step through `(fast 2 (every 4 rev (euclidean 5 8 :bd)))` stage by stage, see and solo each intermediate pattern. It is REPuLse's most distinctive teaching idea, and the outline (SONG3) and inline widgets (WS3/VIZ1) provide the UI building blocks. Merges the former "intermediate event overlay" and "why does this groove work" rows. | Learning | Medium, 🤖👂 (visual check) |
 
 ## Backlog — keep, but not now
 
 | Idea | Verdict |
 |---|---|
-| Rhythm-name hover | A small lookup (tresillo, son clave, bossa, cinquillo …) shown when hovering `euclidean` or a boolean `struct`. Cheap, but only after signature hints. Replaces the larger "pedagogical annotation mode". |
 | Scale-degree labels / key detection | Label notes with their scale degree in the VIZ1 piano roll and show a detected key in the status head. Wait for VIZ1; then it is a small add-on. |
 | Arrangement energy map | A heat strip over the song outline (event density × register × track count per section). Useful before a drop, but only once songs are long enough to need it. Replaces the "tension score" and live "energy curve" rows. |
 | Session replay | Step through the SK2 eval history at the original pace, with playback. History and diff already exist (SK2); replay is the missing piece. "Export as story" (HTML journal) was dropped: low value. |
@@ -71,3 +72,5 @@ Kept as a list so old links make sense.
 | Wavetable, granular synthesis, multi-operator FM, wind waveguides, high-fidelity piano | Moved to `SYNTHESIS-COVERAGE.md` (💤) |
 | Strudel parity remainder | TL8, planned |
 | Own samples & audio input | SMP1, planned |
+| Signature hints, rhythm-name hover | WS7, planned |
+| Loop-region export | SMP1 (part 3), planned |

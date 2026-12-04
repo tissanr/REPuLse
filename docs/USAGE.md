@@ -710,6 +710,10 @@ Commas are treated as whitespace — `{:a 1, :b 2}` is the same as `{:a 1 :b 2}`
 (not true)     ; => false
 ```
 
+These work on single values. To compare every value of a *pattern* use the pattern
+versions `lt` `gt` `lte` `gte` `eq` `ne` (see
+[Comparisons, rounding and math](#comparisons-rounding-and-math-on-patterns)).
+
 ### Map literals and operations
 
 ```lisp
@@ -1205,12 +1209,15 @@ Tidal `|+` / `+|` / `|+|` family, Strudel `.add.in` / `.out` / `.mix` / `.squeez
 | `:out` | the amount | `+\|` |
 | `:mix` | both — event boundaries of either side | `\|+\|` |
 | `:squeeze` | the pattern; a whole cycle of the amount is squeezed into each event | `\|\|+` |
+| `:reset` | the pattern restarts (its current cycle) on every event of the amount | Strudel `.reset` |
+| `:restart` | the pattern restarts from cycle 0 on every event of the amount | Strudel `.restart` |
 
 ```lisp
 (add :in  (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 1 2 3)   → 11 12 23
 (add :out (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 10 20)   → 11 22
 (add :mix (seq 10 20) (seq 1 2 3))   ; both rhythms intersect  → 11 12 22 23
 (add :squeeze (seq 0 7) (seq :c3 :g3)) ; each note becomes a two-note figure
+(add :reset (seq 0 12) (seq :c4 :e4 :g4 :b4)) ; the arpeggio restarts on each amount event: c4 e4 | c5 e5
 ```
 
 Every form has a curried version for `->>`: `(add 7)` and `(add :out "<0 12>")` return
@@ -1219,6 +1226,90 @@ transformers.
 Only the *start* of an event triggers a sound. When a value changes in the middle of an
 event (the `12 → 22` change of the second step under `:in` above), the later fragment
 updates nothing audible — exactly like Tidal.
+
+### Comparisons, rounding and math on patterns
+
+`lt` `gt` `lte` `gte` `eq` `ne` compare every value of a pattern and return `true` /
+`false` values — the booleans `struct`, `mask` and `keep-if` read. The argument order
+follows Strudel's method chaining: `(gt 3 pat)` is `pat.gt(3)`, "true where the value is
+greater than 3". All take the optional mode keyword of `add`.
+
+| Built-in | Result |
+|---|---|
+| `(lt [mode] n pat)` `(gt …)` `(lte …)` `(gte …)` | `true` where value `<` / `>` / `<=` / `>=` n |
+| `(eq [mode] x pat)` `(ne …)` | `true` where value `=` / `not=` x; notes and numbers compare numerically (note keywords by MIDI number), anything else by equality |
+| `(and-pat [mode] b pat)` `(or-pat …)` | boolean and / or of two boolean patterns (the special forms `and` / `or` stay single-value only) |
+| `(keep-if bools pat)` | the events of `pat` where `bools` is true; rhythm from `pat` |
+| `(keep [mode] amt pat)` | keep the value of `pat`; with `:out` the rhythm comes from `amt` |
+| `(round pat)` `(floor pat)` `(ceil pat)` `(log2 pat)` `(abs pat)` | per value; `round` rounds half up (`1.5` → 2, `-1.5` → -1) |
+| `(mod pat n)` `(pow pat n)` | per value; `(mod 3 pat)` reads the same — the pattern is the value |
+
+`round floor ceil log2 abs mod pow` are **dual**: with plain numbers they return a number as
+always (`(floor 2.7)` → `2`, `(mod 7 3)` → `1`, `(pow 2 10)` → `1024`), with a pattern or a
+mini-notation string they return a pattern. Rests and non-numeric values pass through.
+
+```lisp
+(lt 2 (seq 1 2 3))                           ; true false false
+(eq :c3 (seq :c3 :d3))                       ; true false
+(gt :out (seq 0 5) (pure 3))                 ; 2 events (rhythm of the amount): true false
+(struct (gt 3 (irand 8)) (pure :hh))         ; a hat only in cycles where the random value is > 3
+(keep-if (seq true false true false) (seq :a :b :c :d))   ; :a :c
+(->> (range 0 7 sine) (segment 8) round)     ; 8 whole numbers per cycle
+(round (seq 1.4 1.5 -1.5))                   ; 1 2 -1
+(mod (seq 5 7) 3)                            ; 2 1
+(pow 2 (seq 1 2 3))                          ; 1 4 9
+(and-pat (seq true true false false) (seq true false true false))   ; true false false false
+```
+
+Rests stay rests, so `(gt 1 (seq 2 :_))` gives `true :_`.
+
+### `reset` `restart` — retrigger a pattern
+
+`(reset trig pat)` restarts the *current cycle* of `pat` on every true event of `trig`
+(false values and rests are ignored). `(restart trig pat)` starts `pat` from its *first*
+cycle instead. Both also work in `->>` chains.
+
+```lisp
+(reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4))        ; :c4 at step 1, and again at step 4
+(reset (seq 1 :_) (fast 2 (seq :c4 :e4 :g4 :b4)))     ; every cycle starts over at the first half
+(restart (seq 1 :_ :_ 1) (cat (seq :a :b) (seq :c :d))) ; always from the first cycle (:a :b)
+```
+
+### `silence` `gap` `pace` — rests and steps
+
+`silence` is the empty pattern (a value, not a function): `(stack silence (pure :bd))` plays
+only `:bd`. `(gap n)` is silence that counts as `n` steps.
+
+`(pace n pat)` speeds `pat` up or down so that it has `n` steps per cycle. The step count
+comes from how the pattern was built: `seq`, mini-notation sequences (`@` weights summed),
+`pure`, `silence`, `gap` and `polymeter` set it; `fast` and `slow` keep it; every other
+transform drops it. Pacing a pattern without a count is an error.
+
+```lisp
+(pace 4 (seq :a :b :c))             ; 4 steps per cycle: a b c a
+(pace 8 (~ "bd sd hh"))             ; each step lasts 1/8 cycle
+(pace 4 (rev (seq :a :b)))          ; Error: pace: pattern has no step count — build it with seq or mini-notation
+```
+
+### `apply-pat` — apply a function, or a pattern of functions
+
+`(apply-pat f pat)` applies `f` to `pat`. If `f` is a *pattern of functions*, each function
+event is applied to `pat` and plays during that event: `(apply-pat (seq rev identity) (seq :a :b))`.
+(`apply` stays the Lisp call-with-argument-list.)
+
+### `squeeze` and `note`
+
+`(squeeze lookup index-pattern)` is Strudel's `squeeze` — an alias of
+[`inhabit`](#pick--pick-pick-out-pick-restart-pick-reset-inhabit-pick-f).
+
+`(note pat)` is Strudel's `note(…)`: every value becomes a `{:note …}` event, so notes
+combine with `synth` and the parameter functions. Note names stay, numbers are MIDI note
+numbers, mini-notation strings are parsed:
+
+```lisp
+(note "c3 e3 g3")                          ; = (seq :c3 :e3 :g3), as {:note …} events
+(->> (note (seq 48 52 55)) (synth :saw))   ; MIDI 48 52 55 → :c3 :e3 :g3
+```
 
 ---
 
@@ -1642,6 +1733,9 @@ Lisp is the host language and `~` is just another function returning a Pattern.
 (~ "{a b c}%4")      ; polymeter — 4 steps per cycle through a b c: a b c a | b c a b
 (~ "{a b c, d e}")   ; layers with different lengths on the first layer's grid
 (~ "bd(3,8)")        ; euclid — 3 hits in 8 steps; bd(3,8,2) rotates; bd(<3 5>,8) is patterned
+(~ "bd hh/2")        ; slow — :hh lasts two cycles, so it plays every other cycle
+(~ "[bd sd]/2")      ; a whole group slowed: bd in cycle 0, sd in cycle 1
+(~ "<a b>/2")        ; alternation advancing every two cycles
 (~ "hh*8?0.3")       ; ?amount — drop 30% of the hats (the number must touch the ?)
 (~ "[bd | sd sd | hh*3]") ; "|" — one random alternative per cycle
 ```
@@ -1674,6 +1768,12 @@ Mini-notation strings are also accepted directly wherever an argument is pattern
 (~ "bd*3/2")         ; same, exact rational
 (~ "bd@1.5 sd")      ; bd takes 0.6 of the cycle, sd 0.4
 ```
+
+`/` slows an element like `*` speeds it up, and takes decimals too: `"bd/1.5"`. The one
+ambiguity: `"3/2"` is the exact rational 3/2 (the number 1.5), not "3 slowed by 2" — write
+`"[3]/2"` for that. A `/` that is not followed by a number stays part of its word, so slash
+chord names such as `"C/E"` keep working. Strings passed to `seq` are plain values, not
+mini-notation: use `(~ "bd hh/2")`, or a string in a patternable argument.
 
 A token is a number only if the **whole token** is one: `1`, `-2`, `0.5`, `.5` or `3/8`.
 Anything else is a sound name — `"808bd"` is `:808bd` and `"1e3"` is `:1e3`. A
@@ -2177,6 +2277,20 @@ sample bank. The active bank is shown as a badge in the status head
 The prefix is a session setting, like `bpm`: it persists across evaluations and page
 reloads until you change it or call `(bank nil)`. Removing a `(bank …)` line from the
 buffer does not clear it.
+
+**Per-event bank.** With a second argument, `(bank prefix pat)` sets the kit on each event
+of one pattern instead of globally, and `prefix` is patternable. The event's bank wins over
+the global prefix:
+
+```lisp
+(bank :tr909 (seq :bd :sd :bd :sd))        ; this pattern on the tr909 kit
+(bank "<tr909 tr808>" (seq :bd :bd))       ; tr909 in cycle 0, tr808 in cycle 1
+(stack (bank :tr909 (seq :bd :_ :bd :_))
+       (bank :tr808 (seq :_ :sd :_ :sd)))  ; two kits at once
+```
+
+Events become maps like `{:note :bd :bank-prefix "tr909"}` (the key is `:bank-prefix`
+because `:bank` already names the sample in `(sound :bd 2)` events).
 
 ### Synth drum kit
 

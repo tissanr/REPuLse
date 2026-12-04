@@ -120,9 +120,10 @@ Read `ROADMAP.md` from `origin/dev` (`git show origin/dev:ROADMAP.md`). Walk the
 *Implementation order* table top to bottom and pick the **first** row where:
 
 1. the marker is **🤖** or **🤖👂** (skip 🧑),
-2. the phase's `## Phase … ` section is `📋 *planned*` (not delivered, not deferred),
-3. every **hard** dependency on the spec's `**Depends on:**` line is `✅ *delivered*` on
-   `origin/dev`. Dependencies phrased as "recommended", "helpful" or "optional" don't block.
+2. the row's *Status* is 📋 and the phase's `## Phase … ` section is `📋 *planned*`
+   (not delivered, not deferred),
+3. every **hard** dependency on the spec's `**Depends on:**` line has *Status* ✅ in the
+   table on `origin/dev` (delivered sections live in `docs/ROADMAP-ARCHIVE.md`). Dependencies phrased as "recommended", "helpful" or "optional" don't block.
 4. no open or merged PR already exists for it,
 5. its spec has no open question left for the owner (one marked as the user's decision or
    without a recommended answer). Skip such phases instead of stopping the pipeline on

@@ -40,17 +40,17 @@ Method-chaining (`s("bd").fast(2)`) maps to Lisp application or threading:
 
 | Family | Phase | ✅ | 🟡 | 📋 | 🔁 | ⛔ | ❓ | Total |
 |---|---|---|---|---|---|---|---|---|
-| Core & pattern arithmetic | TL1 | 16 | 2 | 17 | 7 | 4 | 8 | 54 |
+| Core & pattern arithmetic | TL1 | 33 | 1 | 0 | 8 | 4 | 8 | 54 |
 | Continuous signals | TL2/TL4 | 30 | 0 | 0 | 3 | 1 | 2 | 36 |
 | Time & structure | TL3/TL3b | 44 | 0 | 0 | 9 | 2 | 6 | 61 |
 | Randomness & conditionals | TL4/TL4b | 33 | 0 | 0 | 8 | 1 | 2 | 44 |
 | Layering, pitch & harmony | TL5 | 18 | 1 | 0 | 5 | 0 | 2 | 26 |
 | Sample manipulation | TL6 | 15 | 0 | 0 | 2 | 1 | 2 | 20 |
-| Control parameters & effects | TL7a–c, SYN6 | 27 | 4 | 2 | 9 | 7 | 11 | 60 |
-| Mini-notation | TL1/TL3/TL4 | 15 | 0 | 2 | 0 | 0 | 0 | 17 |
+| Control parameters & effects | TL7a–c, SYN6 | 29 | 2 | 2 | 9 | 7 | 11 | 60 |
+| Mini-notation | TL1/TL3/TL4 | 16 | 0 | 0 | 0 | 1 | 0 | 17 |
 | Tidal-only functions | TL3–TL5 | 8 | 0 | 0 | 3 | 0 | 2 | 13 |
 | Visuals, I/O & JS-specific | VIZ1 | 5 | 1 | 1 | 1 | 13 | 4 | 25 |
-| **Total** | | **211** | **8** | **22** | **47** | **29** | **39** | **356** |
+| **Total** | | **231** | **5** | **3** | **48** | **30** | **39** | **356** |
 
 Rows grouped in one line (e.g. `sine2 / cosine2 / …`) count once.
 
@@ -65,8 +65,8 @@ arithmetic on pattern values.
 | Strudel | REPuLse | Status | Phase | Notes |
 |---|---|---|---|---|
 | `pure` | `pure` | ✅ | — | |
-| `silence` | `silence` | 📋 | TL8 | `:_` already rests inside `seq`; a first-class empty pattern is still missing |
-| `nothing` / `gap` | `gap` | 📋 | TL8 | Silence that occupies steps (stepwise) |
+| `silence` | `silence` | ✅ | TL8 | A value (not a function): the empty pattern, one step. `:_` still rests inside `seq` |
+| `nothing` / `gap` | `silence`, `gap` | ✅ | TL8 | `nothing` is `silence`; `(gap n)` is silence with `n` steps, for `pace` |
 | `seq` / `sequence` / `fastcat` | `seq` | ✅ | — | |
 | `cat` / `slowcat` | `cat` | ✅ | — | REPuLse `cat` is one-pattern-per-cycle, same as Strudel |
 | `slowcatPrime` | — | ❓ | — | Slowcat that keeps each pattern's own cycle position; niche |
@@ -82,34 +82,34 @@ arithmetic on pattern values.
 | `slow` / `sparsity` | `slow` | ✅ | TL1 | Patterned factor, exact rationals |
 | `sparsity` | `slow` | 🔁 | — | |
 | `set` (`#` in Tidal) | `set` | ✅ | TL1 | `(set [mode] ctrl pat)` — merge control maps, ctrl wins, structure from `pat` |
-| `keep` | `keep` | 📋 | TL8 | |
-| `keepif` | `keep-if` | 📋 | TL8 | |
+| `keep` | `keep` | ✅ | TL8 | `(keep [mode] amt pat)`: keep the value of `pat`, structure per mode (`:out` takes the rhythm of `amt`) |
+| `keepif` | `keep-if` | ✅ | TL8 | `(keep-if bools pat)`: events of `pat` where `bools` is true; rhythm from `pat` |
 | `add` | `add` | ✅ | TL1 | Numbers, Hz and note keywords (via MIDI numbers); maps apply to `:note` |
 | `sub` | `sub` | ✅ | TL1 | |
 | `mul` | `mul` | ✅ | TL1 | |
 | `div` | `div` | ✅ | TL1 | Division by zero leaves the value unchanged |
-| `mod` | `mod` (pattern-aware) | 📋 | TL8 | Lisp `mod` exists for numbers only |
-| `pow` | `pow` | 📋 | TL8 | |
+| `mod` | `mod` (dual) | ✅ | TL8 | Numbers give a number (`(mod 7 3)` → 1); one pattern argument gives a pattern (`(mod (seq 5 7) 3)` → 2 1, same as `(mod 3 (seq 5 7))`) |
+| `pow` | `pow` (dual) | ✅ | TL8 | `(pow 2 10)` → 1024; `(pow 2 (seq 1 2 3))` → 1 4 9 |
 | `band` / `bor` / `bxor` / `blshift` / `brshift` | — | ❓ | — | Bitwise ops on patterns; low musical value |
-| `lt` / `gt` / `lte` / `gte` | `lt` `gt` `lte` `gte` | 📋 | TL8 | Produce boolean patterns usable with `struct`/`mask` |
-| `eq` / `ne` / `eqt` / `net` | `eq` `ne` | 📋 | TL8 | `eqt`/`net` are strict variants |
+| `lt` / `gt` / `lte` / `gte` | `lt` `gt` `lte` `gte` | ✅ | TL8 | `(gt 3 pat)` is `pat.gt(3)`; `true`/`false` values for `struct`/`mask`/`keep-if`; leading mode keyword; Lisp `<` `>` stay number-only |
+| `eq` / `ne` / `eqt` / `net` | `eq` `ne` | ✅ | TL8 | Notes compare by MIDI number, anything else by equality; the name `eq` is also the `:eq` effect keyword (no clash: keyword vs function) |
 | `eqt`, `net` | `eq`, `ne` | 🔁 | — | |
-| `and` / `or` (pattern) | `and` `or` | 📋 | TL8 | Lisp special forms exist; pattern versions needed |
-| `round` | `round` | 📋 | TL8 | |
-| `floor` | `floor` | 📋 | TL8 | |
-| `ceil` | `ceil` | 📋 | TL8 | |
-| `log2` | `log2` | 📋 | TL8 | |
+| `and` / `or` (pattern) | `and-pat` `or-pat` | ✅ | TL8 | `and`/`or` stay short-circuiting special forms, so the pattern versions have their own names |
+| `round` | `round` | ✅ | TL8 | rounds half up (`Math.floor(x + 0.5)`) like Strudel; dual: numbers give a number |
+| `floor` | `floor` | ✅ | TL8 | dual: numbers give a number |
+| `ceil` | `ceil` | ✅ | TL8 | dual: numbers give a number |
+| `log2` | `log2` | ✅ | TL8 | dual: numbers give a number |
 | `ratio` | — | ❓ | — | Parses `"3:2"` strings to numbers |
 | `func` | — | ⛔ | — | JS function wrapper; Lisp functions are already values |
-| Structure modes `.in` / `.out` / `.mix` / `.squeeze` / `.reset` / `.restart` | leading mode keyword: `(add :out amt pat)` | 🟡 | TL8 | `:in` `:out` `:mix` `:squeeze` done (Tidal `\|+`, `+\|`, `\|+\|`, `\|\|+`); `.reset` / `.restart` not yet |
+| Structure modes `.in` / `.out` / `.mix` / `.squeeze` / `.reset` / `.restart` | leading mode keyword: `(add :out amt pat)` | ✅ | TL8 | `:in` `:out` `:mix` `:squeeze` (Tidal `\|+`, `+\|`, `\|+\|`, `\|\|+`), `:reset` and `:restart` (each amount event restarts the pattern: `(add :reset (seq 0 7) pat)`) |
 | `bind` / `innerBind` / `outerBind` / `squeezeBind` | `inner-join`, `outer-join`, `squeeze-join` | ✅ | TL1 | Core functions (`repulse.core`) used for patterned arguments; not exposed as Lisp built-ins |
 | `stepBind` / `polyBind` | — | ❓ | — | Stepwise joins |
-| `squeeze` | `squeeze` | 📋 | TL8 | |
-| `reset` / `restart` | `reset`, `restart` | 📋 | TL8 | Retrigger a pattern on events of another |
-| `apply` | `apply-pat` | 📋 | TL8 | Lisp `apply` already exists for functions; needs a distinct name |
+| `squeeze` | `squeeze` | 🔁 | TL8 | Alias of `inhabit` (`pickSqueeze`) |
+| `reset` / `restart` | `reset`, `restart` | ✅ | TL8 | `(reset trig pat)`: every true event of `trig` restarts the current cycle of `pat`; `restart` starts from cycle 0 |
+| `apply` | `apply-pat` | ✅ | TL8 | `(apply-pat f pat)`, `f` a function or a pattern of functions; Lisp `apply` stays |
 | `register` | `defn` | ⛔ | — | Lisp `defn`/`defmacro` already define new pattern functions |
 | `reify` / `isPattern` | — | ⛔ | — | Internal coercion; REPuLse coerces in the evaluator |
-| `steps` / `pace` | `pace` | 📋 | TL8 | Strudel step-count metadata for stepwise functions |
+| `steps` / `pace` | `pace` | ✅ | TL8 | Minimal step counts only (set by `seq`, mini-notation sequences, `pure`, `silence`, `gap`, `polymeter`; kept by `fast`/`slow`/`pace`); `pace` on a pattern without a count is an error. No `stepcat`/`expand`/`extend` |
 | `early` | `early` | ✅ | TL1 | Exact rationals; floats → nearest rational (denominator ≤ 10⁶); patterned amount |
 | `late` | `late` | ✅ | TL1 | Same as `early` |
 | `hush` | `stop` | 🔁 | — | |
@@ -374,8 +374,8 @@ envelopes, modulators and the rest. They apply to WASM synth voices and to the J
 | Strudel | REPuLse | Status | Phase | Notes |
 |---|---|---|---|---|
 | `s` / `sound` | keywords, `sound` | ✅ | — | `:bd` or `(sound :bd 2)` |
-| `bank` | `bank` | 🟡 | TL8 | REPuLse `bank` is a global session prefix; Strudel `bank` is a patternable per-event control (not taken up by TL7c) |
-| `note` | note keywords, `{:note …}` | 🟡 | TL8 | No `note` function that sets the control on a pattern (not taken up by TL7c) |
+| `bank` | `bank` | ✅ | TL8 | `(bank :prefix)` is the global prefix, `(bank prefix pat)` a patternable per-event control (stored as `:bank-prefix`, wins over the global prefix) |
+| `note` | `note` | ✅ | TL8 | `(note "c3 e3")` → `{:note :c3}` …; numbers are MIDI note numbers |
 | `freq` | Hz numbers | 🔁 | — | |
 | `gain` | `gain` | ✅ | TL7a | Linear 0–2, multiplies `amp` (Strudel's `gain` uses a curve); `amp` stays linear |
 | `amp` | `amp` | ✅ | — | |
@@ -439,7 +439,7 @@ envelopes, modulators and the rest. They apply to WASM synth voices and to the J
 ## Mini-notation
 
 REPuLse's `~` parser (`packages/lisp/src/repulse/lisp/mini.cljs`) supports
-`[ ] < > * ? : @` plus `~`/`_` rests.
+`[ ] < > * / ? : @` plus `~`/`_` rests.
 
 | Strudel mini | REPuLse | Status | Phase | Notes |
 |---|---|---|---|---|
@@ -453,7 +453,7 @@ REPuLse's `~` parser (`packages/lisp/src/repulse/lisp/mini.cljs`) supports
 | `@n` | ✅ | ✅ | — | |
 | `~` rest | ✅ | ✅ | — | |
 | `,` stack inside brackets | — | ✅ | TL1 | `"[c3,e3,g3]"` chords; delivered in TL3 |
-| `/n` slow | — | 📋 | TL8 | |
+| `/n` slow | — | ✅ | TL8 | `"hh/2"`, `"[bd sd]/2"`, `"<a b>/2"`; `"3/2"` stays the number 3/2, write `"[3]/2"` for 3 slowed by 2. A `/` not followed by a number stays in the word (slash chords `C/E`) |
 | `!` / `!n` replicate | — | ✅ | TL3 | delivered in TL3 |
 | `_` elongation | `@` weights | ⛔ | — | **Decided:** `_` stays a rest in REPuLse (consistent with `:_`); use `@` for elongation. Deliberate difference |
 | `{ }` polymeter, `{ }%n` | — | ✅ | TL3 | delivered in TL3 |

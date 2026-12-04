@@ -41,6 +41,7 @@
             [repulse.ui.outline-model-test]
             [repulse.ui.selection-test]
             [repulse.ui.inspector-model-test]
+            [repulse.ui.markdown-test]
             [repulse.inserts-test]
             [repulse.orbits-test]
             [repulse.tracks-model-test]
@@ -85,6 +86,7 @@
                   'repulse.ui.outline-model-test
                   'repulse.ui.selection-test
                   'repulse.ui.inspector-model-test
+                  'repulse.ui.markdown-test
                   'repulse.inserts-test
                   'repulse.orbits-test
                   'repulse.tracks-model-test

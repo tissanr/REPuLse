@@ -253,6 +253,18 @@ test('E7: every env name is highlighted as a BuiltinName, like amp', async ({ pa
   const { text } = grid(names);
   // the cursor sits at the end, outside every form, so no widget replaces a token
   await setText(page, text, text.length);
+  // The parser works through a long document in time slices; on a slow runner
+  // the last line is not highlighted yet right after the dispatch. It parses in
+  // document order, so once `amp` on the last line is a token, every line is.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(document.querySelectorAll('#editor-container .cm-line span')).some(
+          (s) => s.textContent === 'amp',
+        ),
+      ),
+    )
+    .toBe(true);
   const classes = await page.evaluate(() => {
     const out: Record<string, string> = {};
     for (const s of Array.from(document.querySelectorAll('#editor-container .cm-line span'))) {
@@ -315,7 +327,7 @@ test.describe('E8: hover shows the builtin_meta.edn signature for every document
 test('E9: typing the first 3 characters of every 11th name offers it', async ({ page }) => {
   await load(page);
   const sample = Object.keys(META).sort().filter((_, i) => i % 11 === 0);
-  expect(sample.length).toBe(40);
+  expect(sample.length).toBe(42); // ceil(names / 11); TL8 added 22 names
   const popup = page.locator('.cm-tooltip-autocomplete');
   const missing: string[] = [];
   for (const n of sample) {
