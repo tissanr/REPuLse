@@ -72,13 +72,17 @@
 (defn loaded-source?
   [x]
   (and (map? x)
-       (contains? #{:github :freesound} (:type x))
+       (contains? #{:github :freesound :local} (:type x))
        (or (and (= :github (:type x))
                 (non-empty-string? (:id x))
                 (or (nil? (:banks x)) (nat-int? (:banks x))))
            (and (= :freesound (:type x))
                 (non-empty-string? (:query x))
-                (or (nil? (:count x)) (nat-int? (:count x)))))))
+                (or (nil? (:count x)) (nat-int? (:count x))))
+           ;; Phase SMP1: a local bank (IndexedDB) — never written to sessions
+           (and (= :local (:type x))
+                (non-empty-string? (:bank x))
+                (nat-int? (:count x))))))
 
 (defn midi-cc-mapping?
   [x]

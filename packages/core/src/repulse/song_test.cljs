@@ -348,3 +348,48 @@
       (is (= [[:kick "boom"]] @errors)))
     (testing "without on-error the error propagates"
       (is (thrown-with-msg? js/Error #"boom" (song/song-onsets M tracks #{} 0))))))
+
+;;; ── Phase SMP1: resolve-bar (play-from and (export :song :from … :to …)) ──
+
+(def ABC
+  ;; :a 4 bars, :b 8, :c 4 — the loop-region export example of the spec
+  (song/make-song [(sec :a 4 [:kick]) (sec :b 8 [:kick :hats]) (sec :c 4 [:hats])]
+                  {} known-s hint))
+
+(deftest resolve-bar-from
+  (testing "a section name is its start bar"
+    (is (= {:bar 0} (song/resolve-bar ABC :a {})))
+    (is (= {:bar 4} (song/resolve-bar ABC :b {})))
+    (is (= {:bar 12} (song/resolve-bar ABC :c {}))))
+  (testing "a bar number must lie inside the song"
+    (is (= {:bar 0} (song/resolve-bar ABC 0 {})))
+    (is (= {:bar 15} (song/resolve-bar ABC 15 {})))
+    (is (= {:error "play-from: bar 16 is outside the song (0–15)"}
+           (song/resolve-bar ABC 16 {})))
+    (is (= {:error "export: bar -1 is outside the song (0–15)"}
+           (song/resolve-bar ABC -1 {:who "export"}))))
+  (testing "unknown names get the typo hint, or the list of sections"
+    (is (= {:error "Unknown section :bb — did you mean :b?"}
+           (song/resolve-bar ABC :bb {})))
+    (is (= {:error "Unknown section :zzzzzz — sections: :a :b :c"}
+           (song/resolve-bar ABC :zzzzzz {}))))
+  (testing "anything else"
+    (is (= {:error "play-from: expected a section name or a bar number"}
+           (song/resolve-bar ABC 1.5 {})))
+    (is (= {:error "export: expected a section name or a bar number"}
+           (song/resolve-bar ABC "b" {:who "export"})))))
+
+(deftest resolve-bar-to
+  (testing "a name is the end bar of that section, so the section is included"
+    (is (= {:bar 12} (song/resolve-bar ABC :b {:role :to :after 0})))
+    (is (= {:bar 12} (song/resolve-bar ABC :b {:role :to :after 4})))
+    (is (= {:bar 16} (song/resolve-bar ABC :c {:role :to :after 4}))))
+  (testing "a section before :after still resolves (the caller rejects to ≤ from)"
+    (is (= {:bar 4} (song/resolve-bar ABC :a {:role :to :after 12}))))
+  (testing "a bar number is an exclusive end in 0 … total"
+    (is (= {:bar 16} (song/resolve-bar ABC 16 {:role :to})))
+    (is (= {:error "export: bar 17 is outside the song (0–16)"}
+           (song/resolve-bar ABC 17 {:who "export" :role :to}))))
+  (testing "unknown :to name"
+    (is (= {:error "Unknown section :cc — did you mean :c?"}
+           (song/resolve-bar ABC :cc {:role :to})))))

@@ -516,7 +516,8 @@ The **status head** sits at the top of the outline column:
   `▶ chorus · bar 13/20`. **Click a segment to cue that section**: while the song plays it starts
   at the next bar; while stopped, the last evaluated song starts there.
 - **Latency** — `latency 5.3 ms` (the audio output latency) once audio has started. During a
-  real-time `(export :song :realtime)` capture it shows `● REC 12.0 / 50.0 s` instead.
+  real-time `(export :song :realtime)` capture it shows `● REC 12.0 / 50.0 s` instead, and while
+  a `(rec …)` take records `● REC vox 1/2` (see "Own samples & recording").
 
 The **inspector** opens to the right of the outline whenever a row is selected and shows only
 that selection. Its header names the kind and the name, `↗ L3` (move the cursor there) and
@@ -1858,6 +1859,7 @@ per-track `(fx …)` chains and the global / `(master …)` chain all sound exac
 (export :stems)           ; one WAV per track, in repulse-stems.zip — see "Stems"
 (export :song)            ; the whole song, offline — see "Writing a song"
 (export :song :realtime)  ; the whole song, recorded in real time
+(export :song :from :b :to :c)  ; only sections :b … :c — see "Loop-region export"
 ```
 
 | Form | What it does |
@@ -1868,6 +1870,7 @@ per-track `(fx …)` chains and the global / `(master …)` chain all sound exac
 | `(export :stems n)` / `(export :stems :tail secs)` | `n` cycles of every track (with or without a song) / the song with a tail of `secs` (0–30, song only) |
 | `(export :song)` / `(export :song :tail secs)` | Render one pass of the song from bar 0 offline, plus a release tail (default 2 s, 0–30) → `repulse-song-<bars>bars.wav` |
 | `(export :song :realtime)` / `(export :song :tail secs :realtime)` | Play the song once and record the master output in real time (takes as long as the song; `(stop)` cancels). Same WAV as the offline render |
+| `(export :song :from a :to b)` | Only a range of the song: `a` / `b` are section names or bar numbers, each optional; combines with `:tail` and `:realtime` → `repulse-song-<a>-<b>.wav` or `repulse-song-bars<a>-<b>.wav` |
 
 - **When it runs.** The export starts after the whole buffer has evaluated, so `(fx …)` and
   `(master …)` forms below `(export 4)` are included. The output shows
@@ -1898,6 +1901,36 @@ per-track `(fx …)` chains and the global / `(master …)` chain all sound exac
   `(export 8 :drums)` and `(export :drums 8 2)` →
   `Error: usage — (export [cycles]), (export :track [cycles]), (export :stems …) or (export :song …)`.
 - `:song`, `:stems` and `:realtime` are reserved: tracks with these names can't be exported by name.
+
+#### Loop-region export
+
+`:from` and `:to` render only part of a song — the chorus to drop into a DAW, the bridge to
+check — instead of the whole song.
+
+```lisp
+(bpm 120)
+(track :kick (seq :bd :bd :bd :bd))
+(track :snare (seq :_ :sd :_ :sd))
+(song (section :a 4 [:kick]) (section :b 8 [:kick :snare]) (section :c 4 [:snare]))
+(export :song :from :b :to :b)        ; section :b only → repulse-song-b-b.wav, 16.0 s + 2 s tail
+(export :song :from :b :to :c)        ; :b and :c → repulse-song-b-c.wav
+(export :song :from 4 :to 12 :realtime)  ; bars 4–11 in real time → repulse-song-bars4-12.wav
+```
+
+- `:from :b` starts at the first bar of section `:b`; `:to :c` ends at the **end** of section
+  `:c`, so `:c` is included. A bar number for `:to` is **exclusive**: `:from 8 :to 16` = bars 8–15.
+- Both are optional: `:from` defaults to bar 0, `:to` to the end of the song.
+- The status shows the range: `rendering song — bars 4–11 of 16, 18.0 s offline…`.
+- **Song state.** The range is rendered as if the song had played from bar 0: automation lanes
+  and fills are functions of song time, so a ramp halfway through `:b` starts halfway. Tweens start
+  at the first bar of the file (as in every export). **Effect tails from before `:from` are not
+  included** — a reverb or delay tail of the bar before the range does not ring into the file.
+- Errors: an unknown section uses `play-from`'s message and typo hint —
+  `Error: Unknown section :bb — did you mean :b?`; `(export :song :from :c :to :a)` →
+  `Error: :to must come after :from`; a bar outside the song →
+  `Error: export: bar 40 is outside the song (0–15)` (for `:to`, `0–16`); a value that is neither →
+  `Error: :from must be a section name or a bar number, e.g. :from :chorus or :from 8`.
+- `(export :stems)` and MIDI export take no range.
 
 #### Stems
 
@@ -2449,6 +2482,66 @@ sample :qa failed to load (HTTP 404 Not Found) — it stays silent until reload
 
 Decoded samples are kept in memory up to about 200 MB; beyond that the least recently played
 ones are dropped and fetched again when they next play.
+
+### Own samples & recording — `local-samples` `rec` `forget-samples`
+
+Use sample folders from your own disk, or record from the microphone, and pattern them right
+away. Local banks are stored **in this browser** (IndexedDB) and are still there after a
+reload; they are never uploaded.
+
+**Add a folder.** Drop a folder (or loose audio files) anywhere on the window — a drop overlay
+appears — or open the outline's **session** block and click **+ add samples…** to pick a folder.
+Each folder becomes one bank named after it; files go in natural order (`hat2` before `hat10`).
+
+```lisp
+;; drop the folder my-kit/ (hat2.wav hat10.wav kick.wav snare.wav):
+;;   Loaded 4 samples into :my-kit
+(local-samples)                              ; => ("my-kit")
+(seq (sound :my-kit 2) (sound :my-kit 3))    ; kick, snare
+```
+
+**Record from the microphone.** `(rec name cycles)` records exactly `cycles` cycles of the audio
+input into bank `name` (index 0). While something plays it starts at the **next cycle boundary**;
+when stopped it starts now, at the current BPM. The take therefore loops on the grid:
+
+```lisp
+(bpm 120)
+(track :beat (seq :bd :sd :bd :sd))
+(rec :vox 2)                     ; rec :vox — 2 cycles from the next cycle…
+                                 ; … recorded :vox — 2 cycles, 4.00 s
+(track :vox (loop-at 2 (seq :vox)))
+(forget-samples :vox)            ; forgot :vox
+```
+
+| Built-in | What it does |
+|---|---|
+| `(local-samples)` | List the local banks, natural order; takes are marked: `("my-kit" "vox (rec)")` |
+| `(rec :name cycles)` | Record `cycles` (1–64) cycles from the audio input into bank `:name`, replacing an earlier take of that name |
+| `(rec :name cycles :offset secs)` | The same, shifting the take by `secs` (−1…1; negative = earlier) if it sounds late or early |
+| `(forget-samples :name)` | Delete one local bank (folder or take) from this browser |
+| `(forget-samples :all)` | Delete every local bank, after a confirmation |
+
+- **Permission.** The first `(rec …)` asks for microphone access. Denied →
+  `rec: microphone access was denied`. Echo cancellation, noise suppression and auto gain are
+  off, so the take is the raw input.
+- **Not audible.** The input is not played back while it records (no monitoring, no feedback) —
+  use headphones for the beat. The status head shows `● REC vox 1/2` (the cycle being recorded)
+  and `● REC vox waiting` before the start boundary.
+- **Latency.** The take is shifted earlier by the input latency the browser reports
+  (`baseLatency` plus the track's latency); `:offset` corrects what is left by hand.
+- **Names.** A folder name is lower-cased, spaces and dots become `-`, other characters outside
+  `a–z 0–9 -` are dropped. If a remote bank (loaded with `samples!` or a default manifest) already
+  has that name, the local bank gets a `-local` suffix and the output says so:
+  `Loaded 1 sample into :dirt-local (a remote bank :dirt exists)`. Importing a folder with the
+  name of an existing *local* bank replaces it.
+- **Storage limit.** All local files together may use 200 MB. A larger import is refused as a
+  whole, nothing is stored: `Import refused: 230.0 MB would exceed the 200 MB limit for local
+  samples (12.5 MB in use) — free space with (forget-samples :name)`.
+- **Share links don't carry local samples.** Sharing a project that uses one says so:
+  `URL copied to clipboard. Note: :vox is a local sample bank and is not included in the link`.
+  The person who opens the link hears silence for that bank.
+- Formats: wav, mp3, ogg, flac, aiff (what the browser can decode). Takes are stored as 16-bit
+  stereo WAV at the audio device's sample rate.
 
 ### Voice limit
 
