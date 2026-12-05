@@ -51,12 +51,13 @@ Skip `needs-info` stories that have no reply yet. If the queue is empty, report
 Read the story, then check it against, in this order:
 
 1. `docs/ai/builtins.json` and `app/src/repulse/content/builtin_meta.edn` (every built-in),
-   `docs/USAGE.md`, the delivered phases in `ROADMAP.md`;
-2. planned and deferred phases in `ROADMAP.md` and their `PROMPTS/PHASE-*.md` specs, and
+   `docs/USAGE.md`, the delivered phases in `docs/ROADMAP-ARCHIVE.md`;
+2. planned phases in `ROADMAP.md`, deferred (⏸) ones in `docs/ROADMAP-ARCHIVE.md`, and
+   their `PROMPTS/PHASE-*.md` specs, and
    open `phase-proposal` PRs;
 3. `docs/FUTURE-FEATURES.md`;
 4. the code the story touches (`packages/core`, `packages/lisp`, `app/src/repulse/…`,
-   `packages/audio/src/lib.rs`). Evaluate snippets from the story mentally against the
+   `packages/audio/src/`). Evaluate snippets from the story mentally against the
    evaluator; when in doubt, grep for the name.
 
 Decide one outcome per story:

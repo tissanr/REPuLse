@@ -40,6 +40,8 @@
             [repulse.song-transport :as song-transport]
             [repulse.plugin-loading :as plugin-loading]
             [repulse.content.first-visit :as first-visit]
+            [repulse.content.demos :as demos]
+            [repulse.content.tutorial :as tutorial]
             [repulse.snippets :as snippets]
             [repulse.ui.assistant-panel :as assistant-panel]
             [clojure.string :as str]
@@ -414,8 +416,21 @@
                  ;; Phase EXP1 (e2e/export-parity.spec.ts): evaluate like the
                  ;; command bar, and report whether the live WASM backend is up.
                  :evaluate     (fn [code] (eo/evaluate! code))
+                 ;; Phase TEST4 (e2e/gen-content.spec.ts): the demo and tutorial
+                 ;; content, so the spec needs no CLJS parser.
+                 :demos            (fn [] (clj->js demos/demo-templates))
+                 :tutorialChapters (fn [] (clj->js tutorial/tutorial-chapters))
                  ;; Phase TEST3 (e2e/smoke.spec.ts): is the scheduler running?
                  :playing      (fn [] (boolean (audio/playing?)))
+                 ;; Phase TEST2 (e2e/helpers/live.ts): the live WASM engine's
+                 ;; voice/drop counters, and N seconds of the live master output.
+                 :engineStats  (fn [] (audio/engine-stats))
+                 :captureLive  (fn [secs]
+                                 (-> (audio/capture-live! secs)
+                                     (.then (fn [{:keys [sample-rate left right]}]
+                                              #js {:sampleRate sample-rate
+                                                   :left  (js/Array.from left)
+                                                   :right (js/Array.from right)}))))
                  :audioBackend (fn [] (if (and @audio/worklet-ready? @audio/recorder-node)
                                         "audioworklet+wasm" "js"))
                  ;; Phase SK1 (e2e/stems-midi.spec.ts): the last song buffer's

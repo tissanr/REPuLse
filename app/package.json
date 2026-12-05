@@ -1,15 +1,15 @@
 {
   "name": "@repulse/app",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
-    "@codemirror/commands": "^6.11.1",
+    "@codemirror/commands": "^6.11.2",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.0.0",
     "@codemirror/theme-one-dark": "^6.0.0",
-    "@codemirror/view": "^6.43.15",
+    "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
-    "@supabase/supabase-js": "^2.119.0"
+    "@supabase/supabase-js": "^2.120.0"
   }
 }

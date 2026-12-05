@@ -199,7 +199,7 @@ app/
   public/
     plugins/                Built-in effect and visual plugins (JS)
 api/         Vercel serverless functions (auth, snippets, AI proxy)
-e2e/         Playwright offline-audio tests
+e2e/         Playwright tests (offline and live audio, mocked MIDI and network)
 scripts/     Test runner, AI-docs generator, Vercel build script
 PROMPTS/     Phase specs, one per phase
 docs/        User and contributor documentation
@@ -236,7 +236,7 @@ drift.
 
 ### Adding a synthesized voice
 
-Voices live in `packages/audio/src/lib.rs`. Read the "WASM synthesis — architectural
+Voices live in `packages/audio/src/voices/` (the `Voice` enum in `voices/mod.rs`, one file per model). Read the "WASM synthesis — architectural
 decisions" section of [CLAUDE.md](../CLAUDE.md) first: the render callback must stay
 allocation-free. Rebuild with `npm run build:wasm` and test with `npm run test:rust`.
 
@@ -251,8 +251,10 @@ See [PLUGINS.md](PLUGINS.md).
 ```bash
 npm test              # CLJS unit and integration tests (core, lisp, selected app namespaces)
 npm run test:rust     # Rust AudioEngine tests
-npm run test:e2e      # Playwright offline-audio browser tests
+npm run test:e2e      # Playwright browser tests (offline + live audio)
 npm run test:all      # all three
+npm run test:e2e:coverage   # e2e with V8 coverage → coverage/e2e/summary.md
+npm run test:e2e:browsers   # also Firefox and WebKit, @cross tests only
 ```
 
 Before the first `npm run test:e2e`, install the browser once:
@@ -263,11 +265,35 @@ build only compiles namespaces reachable from `test_runner.cljs`; app-layer code
 `env/builtins/` and most of `ui/` is compiled only by the app build, so bracket mismatches and unresolved or
 unused requires there show up nowhere else.
 
-The browser tests render audio with an `OfflineAudioContext` and a JavaScript backend (or
-read the WAV of `(export …)` from the full app); they do not capture the production
-AudioWorklet + WASM path live. The e2e server (`scripts/serve-static.mjs`) sends the
+Most browser tests render audio with an `OfflineAudioContext` and a JavaScript backend (or
+read the WAV of `(export …)` from the full app). The live production path (AudioWorklet +
+WASM in a real `AudioContext`) has its own helpers (Phase TEST2):
+
+- `e2e/helpers/live.ts` — `loadLive`, `playAndCapture`, `captureLive` (records the live
+  master output), `engineStats` / `waitForIdleEngine` (the WASM engine's voice and drop
+  counters).
+- `e2e/helpers/midi-mock.ts` — `installMidiMock` (fake `requestMIDIAccess` with recording
+  outputs), `midiSent`, `midiReceive`.
+- `e2e/helpers/sample-fixtures.ts` — `routeFixtureRepo` serves `github:test/repo` from
+  `e2e/fixtures/samples/`, so `(samples! "github:…")` runs without the network.
+
+The e2e server (`scripts/serve-static.mjs`) sends the
 `vercel.json` headers, including the CSP, so a CSP violation fails `e2e/smoke.spec.ts`. [TESTPLAN.md](TESTPLAN.md) has the
 full coverage map.
+
+**Generated and fuzz tests (Phase TEST4).** `e2e/gen-examples.spec.ts` evaluates every example in
+`builtin_meta.edn`, so a new built-in is tested as soon as its examples are written: make each
+example runnable on its own. `e2e/fuzz.spec.ts` runs 200 generated programs from a fixed seed
+(the seed is in the test title). To reproduce a failure, run
+`REPULSE_FUZZ_SEED=<seed> npx playwright test e2e/fuzz.spec.ts`; the failing program is also
+written to `test-results/fuzz-<seed>-<index>.lisp`. `REPULSE_FUZZ_N=2000` runs more programs.
+A crash you cannot fix goes into `e2e/fixtures/fuzz-known.txt` with a reason.
+
+**E2E coverage.** `npm run test:e2e:coverage` runs the suite on Chromium with V8 coverage and
+writes `coverage/e2e/summary.md` (per-namespace function and byte coverage, sorted from the
+lowest, plus every never-called function) and `coverage/e2e/summary.json`. Use it to find the
+code no e2e test reaches. `npm run test:e2e:browsers` adds Firefox and WebKit for the tests
+tagged `@cross` (install them first: `npx playwright install firefox webkit`).
 
 ---
 

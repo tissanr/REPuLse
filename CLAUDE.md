@@ -43,15 +43,21 @@ Three layers, strictly separated:
 ```
 packages/core/     Pattern algebra — pure CLJS, no DOM, no audio
 packages/lisp/     REPuLse-Lisp reader + evaluator
-packages/audio/    Rust crate → wasm-pack → WASM (AudioEngine)
+packages/audio/    Rust crate → wasm-pack → WASM (AudioEngine; lib.rs lists the modules)
 app/               Browser app (CLJS + CodeMirror 6 + vanilla DOM) — wires it all together
 api/               Vercel serverless functions (auth, snippets, AI proxy)
-e2e/               Playwright offline-audio tests
+e2e/               Playwright tests (offline + live audio, MIDI mock)
 PROMPTS/           Phase specs (one per phase)
 design/            UI design sources (briefs, Claude Design prototypes) — reference, not built
-ROADMAP.md         Phase status and delivery notes — the single source of truth
-docs/              USAGE (user manual), ARCHITECTURE, PLUGINS, …
+ROADMAP.md         Phase status table + planned phases — the single source of truth
+docs/              USAGE (user manual), ARCHITECTURE, ROADMAP-ARCHIVE (delivered phases), …
 ```
+
+**Facades (QA7).** `repulse.core` and `repulse.audio` are the public namespaces; the code
+lives in `repulse.core.*` and `repulse.audio.*` and is re-exported with `(def x sub/x)`.
+Callers keep requiring the facade. Add new code to the matching sub-namespace and
+re-export it. `with-redefs` on a facade var only reaches callers that go through the
+facade.
 
 ### Pattern
 
@@ -86,6 +92,9 @@ A **Pattern** is a pure function from a `TimeSpan` to a list of `Event`s.
 
 ## Build & test
 
+Node 24 (`.nvmrc`, `engines`), Rust pinned by `rust-toolchain.toml`, wasm-pack by
+`scripts/install-wasm-pack.sh`.
+
 ```bash
 npm install && npm run build:wasm   # first time (and per worktree)
 npm run dev                         # shadow-cljs watch, port 3000 (no WASM build)
@@ -94,14 +103,19 @@ npm run dev:full                    # build:wasm + watch — first run of a sess
 npm run test                        # CLJS: core + lisp + app session tests
 npm run test:rust                   # Rust AudioEngine tests
 npm run test:e2e                    # Playwright offline-audio tests
+npm run test:e2e:coverage           # e2e + V8 coverage → coverage/e2e/summary.md
+npm run test:e2e:browsers           # adds Firefox + WebKit (@cross tests only)
 npm run test:all                    # all three
+npm run test:coverage               # CLJS tests under c8 (report only, as in CI)
 
 npm run gen:grammar                 # after editing repulse-lisp.grammar
 npm run gen:ai-docs                 # after editing builtin_meta.edn
 ```
 
 TEST1 browser tests use a `:test-harness` build with `OfflineAudioContext` and the
-`"offline-js"` backend — not the production AudioWorklet + WASM path (that is TEST2).
+`"offline-js"` backend. The live AudioWorklet + WASM path is tested with
+`e2e/helpers/live.ts` (`playAndCapture`, `captureLive`, `engineStats`) and Web MIDI with
+the mock in `e2e/helpers/midi-mock.ts` (TEST2).
 
 Use `preview_start` (port 3000) to verify UI changes.
 
@@ -117,7 +131,9 @@ npx shadow-cljs compile app
 The `:test` target does **not** compile app-layer namespaces
 (`app/src/repulse/env/builtins/`, `ui/`, …). Bracket mismatches, unresolved
 namespaces and unused requires there are only caught by the `:app` compile. CI runs
-`shadow-cljs release app` and `clj-kondo` on the full tree.
+`shadow-cljs release app` and `clj-kondo` on the full tree, on every PR and on every push
+to `dev` and `main`. CI job names are the required checks of the `dev`/`main` rulesets:
+don't rename one without updating the rulesets.
 
 ### Worktrees and Vercel
 
@@ -128,7 +144,7 @@ features (S2/S3): `vercel link` then `vercel env pull .env.local` (both gitignor
 
 ## WASM synthesis — architectural decisions
 
-Read before touching `packages/audio/src/lib.rs`.
+Read before touching `packages/audio/src/` (voices in `voices/`, engine in `engine.rs`).
 
 **Karplus-Strong delay buffer: pre-allocate max per voice.**
 Every `Voice::KarplusStrong` holds a fixed buffer sized for 20 Hz, `ks_buf_cap(sr) =
@@ -141,9 +157,14 @@ profiling first.
 `trigger*` validate and sanitise the event (`EventParams::sanitised`, `parse_freq`),
 build the complete `ActiveVoice` and insert it into the time-sorted `pending` queue
 (`VecDeque`, reserved at construction). `render` only pops due voices into `voices`
-(capacity `MAX_VOICES = 256`); the queue holds at most `MAX_PENDING = 8192`. Over a cap
-the event is dropped and counted (no voice stealing). A voice that produces a
-non-finite sample is removed. Output goes to the pre-allocated `out` / `bus` buffers
+(at most `MAX_VOICES = 256` sounding); the queue holds at most `MAX_PENDING = 8192`.
+Over the pending cap the event is dropped and counted. At the voice cap (QA6) a due
+voice steals one: a dead voice, else the oldest released, else the quietest; the victim
+fades out over 5 ms in one of `MAX_FADING = 64` extra pre-reserved slots (`voices`
+capacity 320) and is counted in `voices_stolen`; only when all fade slots are busy is
+the new voice dropped (`voice_cap_drops`). Filter state, delay lines and decaying gains
+flush values below 1e-20 to 0 (no denormals). A voice that produces a non-finite sample
+is removed. Output goes to the pre-allocated `out` / `bus` buffers
 (`render_block*` return pointers; `worklet.js` reads WASM memory through a cached view).
 `qa2_tests::render_is_allocation_free` (counting allocator in `alloc_count.rs`) and
 `golden_render_matches` (`src/golden/qa2.bin`, never re-recorded) guard this.
@@ -196,8 +217,10 @@ unit of work per run:
    `needs-review`, the human is notified, does the listen/hardware check and merges.
    **🧑** phases are never picked. Stories are closed when their phase lands on `dev`.
 
-**Source of truth:** `ROADMAP.md` holds every phase and its status;
-`PROMPTS/PHASE-*.md` holds each spec. There is no other status table to update.
+**Source of truth:** the *Implementation order* table in `ROADMAP.md` holds every phase
+and its status; `ROADMAP.md` keeps the sections of planned phases,
+`docs/ROADMAP-ARCHIVE.md` those of delivered (✅) and deferred (⏸) ones; `PROMPTS/PHASE-*.md` holds each spec.
+There is no other status table to update.
 
 ### Rule 1 — Creating a phase
 
@@ -226,7 +249,8 @@ A phase is delivered only when **all** of these hold:
    syntax or the quick-start changed.
 3. **Marked delivered.** In `ROADMAP.md`, `📋 *planned*` → `✅ *delivered*` plus a
    **Delivered:** section matching the existing style; set its *Status* cell in the
-   *Implementation order* table to ✅ and update *Where we stand* at the top.
+   *Implementation order* table to ✅ and update *Where we stand* at the top. Then move
+   the section to the end of `docs/ROADMAP-ARCHIVE.md` and link the table row to it.
 4. Docs are committed with (or immediately after) the implementation.
 5. **Test protocol in the PR** (Rule 5). Its PR description ends with a `## Test protocol` section.
 

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase WS1 — status head, inspector column and outline selection against the
 // real app page (the offline TEST1 harness has no outline or inspector).
