@@ -6,6 +6,7 @@ import { builtinCompletions } from "./completions.js";
 import { defsCompletionSource } from "./defs-completion.js";
 import { keywordsCompletionSource } from "./keywords-completion.js";
 import { lispHoverTooltip } from "./hover.js";
+import { argHint } from "./arg-hint.js";
 import { insertHelper } from "./insert-helper.js";
 
 const lispParser = parser.configure({
@@ -28,6 +29,7 @@ export const lispLanguage = new LanguageSupport(
   [
     insertHelper,
     lispHoverTooltip,
+    argHint,
     autocompletion({ override: [builtinCompletions, defsCompletionSource, keywordsCompletionSource] }),
   ]
 );

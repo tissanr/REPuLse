@@ -380,6 +380,31 @@ in real time.
 **Hover documentation:** hover the mouse over any built-in name to see its signature, a
 description, and an example.
 
+### Argument hints and rhythm names
+
+While the cursor is inside the argument list of a built-in (after the name and a space), a small
+hint above the cursor shows the signature with the argument you are about to type highlighted.
+`(euclidean 5 8 ` shows `(euclidean k n val)` with `val` highlighted; after `:bd ` it switches to
+`(euclidean k n val rot)` with `rot` highlighted. Built-ins with several forms show the one that
+fits the number of arguments typed so far (`(hpq 0.5 ` shows `(hpq q pat)`), `seq` and other
+variadic built-ins keep the repeating argument highlighted, and for keyword options such as
+`(export :song :tail ` the value (`secs`) is highlighted. In nested lists the hint belongs to the
+innermost built-in; after its closing `)` it is the outer one again. **Escape** hides the hint
+until the cursor enters a different list; it also disappears when the cursor leaves the list or
+text is selected. User `def`/`defn` functions get no hint.
+
+Hovering `euclidean` with integer literals adds a line naming the traditional rhythm, taken from
+Toussaint's paper on Euclidean rhythms: `(euclidean 3 8 :bd)` adds `3 in 8 — tresillo (Cuba, West
+Africa)`, `(euclidean 5 8 :bd)` names the cinquillo. A rotation argument gives `rotation 1 of 3 in
+8 — tresillo …`. Hovering `struct` whose first argument is a literal step string (`t`/`1` for a
+hit, `~`/`0`/`f` for a rest) names it when the steps are a Euclidean rhythm or a rotation of one:
+
+```lisp
+(struct "t ~ ~ t ~ ~ t ~" (pure :hh))   ; hover struct: 3 in 8 — tresillo (Cuba, West Africa)
+```
+
+Rhythms the paper does not name (such as `(euclidean 4 8 :bd)`) and non-literal arguments show no line.
+
 ### Command bar
 
 The single-line input below the editor is for **commands you run once** and don't want in your
