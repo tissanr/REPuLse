@@ -3,7 +3,7 @@
    edit, ↑↓ ±1, ⇧↑↓ ±10, 40–300), bank prefix and wasm/js badges, a song
    progress bar with one segment per section (click = cue that section at the
    next bar) and the audio latency (or the REC status while (export :song)
-   captures).  Renders into #status-head.
+   captures or a (rec …) take records, SMP1).  Renders into #status-head.
    Exports: init!, render!, schedule-render!."
   (:require [repulse.audio :as audio]
             [repulse.eval-orchestrator :as eo]
@@ -57,7 +57,8 @@
 
 (defn- meta-html [state]
   (let [ac  @audio/ctx
-        rec (sm/rec-status-text state (if ac (.-currentTime ac) 0))]
+        rec (sm/rec-status-text (assoc state :input-rec @audio/input-rec)
+                                (if ac (.-currentTime ac) 0))]
     (str "<div class=\"sh-meta\">"
          (if rec
            (str "<span class=\"sh-rec\">" (escape-html rec) "</span>")

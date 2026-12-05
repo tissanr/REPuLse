@@ -197,3 +197,65 @@
     (is (= "bank: cleared" (run "(bank nil)")))
     (is (nil? @samples/active-bank-prefix))
     (reset! samples/active-bank-prefix prev)))
+
+;;; ── Phase SMP1: rec / local-samples argument handling (pure) ─────────
+
+(deftest smp1-parse-rec-args
+  (is (= {:name "vox" :cycles 2 :offset 0} (b-samples/parse-rec-args [:vox 2])))
+  (is (= {:name "my-take" :cycles 1 :offset -0.01} (b-samples/parse-rec-args ["My Take" 1 :offset -0.01])))
+  (is (= {:error "rec: expected a sample name, e.g. (rec :vox 2)" :arg 0} (b-samples/parse-rec-args [])))
+  (is (= {:error "rec: expected a sample name, e.g. (rec :vox 2)" :arg 0} (b-samples/parse-rec-args [2 2])))
+  (is (= {:error "rec: cycles must be a whole number from 1 to 64, got nothing" :arg 1}
+         (b-samples/parse-rec-args [:vox])))
+  (is (= {:error "rec: cycles must be a whole number from 1 to 64, got 1.5" :arg 1}
+         (b-samples/parse-rec-args [:vox 1.5])))
+  (is (= {:error "rec: cycles must be a whole number from 1 to 64, got 65" :arg 1}
+         (b-samples/parse-rec-args [:vox 65])))
+  (is (= {:error "rec: unknown option :gain — expected :offset" :arg 2}
+         (b-samples/parse-rec-args [:vox 2 :gain 1])))
+  (is (= {:error "rec: :offset must be a number of seconds between -1 and 1, e.g. :offset -0.01" :arg 3}
+         (b-samples/parse-rec-args [:vox 2 :offset 2])))
+  (is (= {:error "rec: :offset must be a number of seconds between -1 and 1, e.g. :offset -0.01" :arg 3}
+         (b-samples/parse-rec-args [:vox 2 :offset]))))
+
+(deftest smp1-local-samples-list
+  (is (= '() (b-samples/local-samples-list {})))
+  (is (= '("hat2" "hat10" "vox (rec)")
+         (b-samples/local-samples-list {"vox" {:source "rec"} "hat10" {:source "files"}
+                                        "hat2" {:source "files"}}))))
+
+(deftest smp1-register-local-bank
+  (let [orig-registry @samples/registry
+        orig-local    @samples/local-banks
+        orig-sources  @samples/loaded-sources
+        orig-cache    @samples/buffer-cache]
+    (try
+      (reset! samples/registry {"dirt" ["https://x/dirt.wav"]})
+      (reset! samples/local-banks {})
+      (reset! samples/loaded-sources [])
+      (testing "registered under local:// URLs, listed as a :local source"
+        (samples/register-local-bank! "my-kit" {:source "files" :count 2 :bytes 10 :created 1})
+        (is (= ["local://my-kit/0" "local://my-kit/1"] (get @samples/registry "my-kit")))
+        (is (= [{:type :local :bank "my-kit" :count 2 :source "files"}] @samples/loaded-sources))
+        (is (= "local://my-kit/1" (samples/get-url :my-kit 1))))
+      (testing "remote-bank? tells remote banks from local ones"
+        (is (samples/remote-bank? "dirt"))
+        (is (not (samples/remote-bank? "my-kit")))
+        (is (not (samples/remote-bank? "nope"))))
+      (testing "re-registering replaces the bank and drops its cached buffers"
+        (swap! samples/buffer-cache assoc "local://my-kit/0" :old-buffer)
+        (samples/register-local-bank! "my-kit" {:source "files" :count 1 :bytes 5 :created 2})
+        (is (= ["local://my-kit/0"] (get @samples/registry "my-kit")))
+        (is (nil? (get @samples/buffer-cache "local://my-kit/0")))
+        (is (= 1 (count @samples/loaded-sources))))
+      (testing "unregister removes it; a remote bank is left alone"
+        (samples/unregister-local-bank! "my-kit")
+        (samples/unregister-local-bank! "dirt")
+        (is (nil? (get @samples/registry "my-kit")))
+        (is (= ["https://x/dirt.wav"] (get @samples/registry "dirt")))
+        (is (= [] @samples/loaded-sources)))
+      (finally
+        (reset! samples/registry orig-registry)
+        (reset! samples/local-banks orig-local)
+        (reset! samples/loaded-sources orig-sources)
+        (reset! samples/buffer-cache orig-cache)))))

@@ -1,6 +1,7 @@
 (ns repulse.samples
   (:require [repulse.core :as core]
             [repulse.lisp.reader :as reader]
+            [repulse.samples-local :as samples-local]
             [repulse.specs :as specs]
             [clojure.string :as str]))
 
@@ -72,8 +73,17 @@
 
 ;; External sources loaded via (samples! ...) — listed in the outline session block.
 ;; [{:type :github :id "owner/repo" :banks N}
-;;  {:type :freesound :query "kick 808" :count N}]
+;;  {:type :freesound :query "kick 808" :count N}
+;;  {:type :local :bank "my-kit" :count N :source "files"|"rec"}]   (SMP1)
 (defonce loaded-sources (atom []))
+
+;; SMP1: local sample banks (IndexedDB) — bank -> {:source "files"|"rec"
+;; :count n :bytes n :created ms}. Their URLs in `registry` are local://bank/i.
+(defonce local-banks (atom {}))
+
+;; SMP1: (fn [bank index]) → Promise<Blob|nil> — reads a local sample file.
+;; Set by repulse.samples-store when IndexedDB opens; nil = no local storage.
+(defonce local-blob-fn (atom nil))
 
 (defn set-bank-prefix!
   "Set the global drum machine prefix. Pass nil to clear."
@@ -254,6 +264,22 @@
 (defn- error-reason [e]
   (or (ex-message e) (some-> e .-message) (str e)))
 
+(defn- fetch-array-buffer
+  "Promise<ArrayBuffer> of url. local://bank/i (SMP1, D1) reads the stored Blob
+   from IndexedDB — no fetch, no blob: URL, so the CSP stays unchanged."
+  [url]
+  (if-let [[bank i] (samples-local/parse-local-url url)]
+    (if-let [f @local-blob-fn]
+      (-> (f bank i)
+          (.then (fn [^js blob]
+                   (if blob
+                     (.arrayBuffer blob)
+                     (js/Promise.reject (js/Error. (str "local sample " bank "/" i " is not stored")))))))
+      (js/Promise.reject (js/Error. "local samples need IndexedDB")))
+    (-> (js/fetch url)
+        (.then fetch-ok!)
+        (.then #(.arrayBuffer %)))))
+
 (defn get-buffer!
   "Returns a Promise<AudioBuffer> for the given URL, using cache. A URL that
    failed before rejects at once (QA3 negative cache, no refetch)."
@@ -265,9 +291,7 @@
       (js/Promise.reject (js/Error. reason))
       (if-let [p (get @in-flight url)]
         p
-        (let [p (-> (js/fetch url)
-                    (.then fetch-ok!)
-                    (.then #(.arrayBuffer %))
+        (let [p (-> (fetch-array-buffer url)
                     (.then #(.decodeAudioData ac %))
                     (.then (fn [buf]
                              (cache-buffer! url buf)
@@ -614,6 +638,56 @@
     (if (specs/sample-registry? entry)
       (swap! registry assoc bank [url])
       (js/console.warn "[REPuLse] Ignoring invalid sample URL registration:" bank-name url))))
+
+;;; ── Phase SMP1: local banks ──────────────────────────────────────────
+
+(defn- forget-urls!
+  "Drop cached buffers, failures and in-flight loads of urls."
+  [urls]
+  (doseq [u urls]
+    (.delete lru-order u)
+    (swap! reported-urls disj u))
+  (swap! buffer-cache #(apply dissoc % urls))
+  (swap! failed-urls #(apply dissoc % urls))
+  (swap! in-flight #(apply dissoc % urls)))
+
+(defn put-buffer!
+  "Cache a decoded buffer under url (a (rec …) take is decoded already)."
+  [url buf]
+  (cache-buffer! url buf))
+
+(defn remote-bank?
+  "True when name is a registered bank that is not a local one (D3)."
+  [nm]
+  (and (contains? @registry nm) (not (contains? @local-banks nm))))
+
+(defn register-local-bank!
+  "Register local bank `bank` with info {:source \"files\"|\"rec\" :count n
+   :bytes n :created ms}: local://bank/0 … in `registry`, the bank in
+   local-banks and a {:type :local} entry in loaded-sources. Replaces an earlier
+   local bank of that name (its cached buffers are dropped)."
+  [bank {n :count source :source :as info}]
+  (let [old  (get @registry bank)
+        urls (mapv #(samples-local/local-url bank %) (range n))]
+    (when (contains? @local-banks bank)
+      (forget-urls! old))
+    (swap! registry assoc bank urls)
+    (swap! local-banks assoc bank (select-keys info [:source :count :bytes :created]))
+    (let [src {:type :local :bank bank :count n :source source}]
+      (swap! loaded-sources
+             (fn [xs] (conj (filterv #(not (and (= :local (:type %)) (= bank (:bank %)))) xs)
+                            src))))))
+
+(defn unregister-local-bank!
+  "Remove local bank `bank` from the registry, local-banks, loaded-sources and
+   the buffer cache. No-op for a remote bank."
+  [bank]
+  (when (contains? @local-banks bank)
+    (forget-urls! (get @registry bank))
+    (swap! registry dissoc bank)
+    (swap! local-banks dissoc bank)
+    (swap! loaded-sources
+           (fn [xs] (filterv #(not (and (= :local (:type %)) (= bank (:bank %)))) xs)))))
 
 (defn bank-names
   "Returns a sorted list of all registered bank names."

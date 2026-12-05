@@ -4351,6 +4351,64 @@
     "detail": "(bank :prefix) — global drum kit; (bank :prefix pat) — kit for one pattern, patternable",
     "description": "One argument: choose the drum kit for bare drum names (:bd :sd :hh …) globally. Default (no bank, (bank nil), (bank :synth)): REPuLse's synth kit. (bank :dirt): the Dirt-Samples drums. (bank :AkaiLinn) etc.: that drum machine's samples. Two arguments: set the kit on each event of pat, patternable: (bank \"<tr909 tr808>\" (seq :bd :bd)) plays the tr909 kit on cycle 0 and tr808 on cycle 1. The event's bank wins over the global one."
   },
+  "rec": {
+    "category": "sample",
+    "signature": "(rec :name cycles [:offset secs])",
+    "returns": "string",
+    "side-effects": [
+      "audio",
+      "storage"
+    ],
+    "examples": [
+      "(rec :vox 2)",
+      "(loop-at 2 (seq :vox))",
+      "(rec :gtr 4 :offset -0.01)"
+    ],
+    "see-also": [
+      "local-samples",
+      "forget-samples",
+      "loop-at",
+      "sound"
+    ],
+    "detail": "(rec :name cycles [:offset secs]) — record cycles from the microphone into sample bank :name, starting at the next cycle",
+    "description": "Record a whole number of cycles from the audio input (asks for microphone permission the first time) into the local sample bank :name, index 0 — an earlier take of that name is replaced. Recording starts at the next cycle boundary while something plays (now when stopped) and lasts exactly `cycles` cycles at the current tempo, so the take loops on the grid with (loop-at cycles (seq :name)). The input is not audible while it records. The take is stored in this browser (IndexedDB) and survives a reload; share links don't include it. :offset shifts the take in seconds (negative = earlier) if it sounds late or early. The status head shows REC name k/n while it runs."
+  },
+  "local-samples": {
+    "category": "sample",
+    "signature": "(local-samples)",
+    "returns": "list",
+    "side-effects": [],
+    "examples": [
+      "(local-samples)",
+      "(seq (sound :my-kit 0) (sound :my-kit 1))"
+    ],
+    "see-also": [
+      "rec",
+      "forget-samples",
+      "sample-banks",
+      "sound"
+    ],
+    "detail": "(local-samples) — list the local sample banks (dropped folders, \"+ add samples…\", rec takes)",
+    "description": "List the sample banks stored in this browser: folders dropped on the window or added with \"+ add samples…\" in the outline's session block (each folder is a bank, files in natural order: hat2 before hat10), and (rec …) takes, marked \"(rec)\". Play them like any bank: (sound :my-kit 0), (seq :vox). They survive a reload but are not part of share links."
+  },
+  "forget-samples": {
+    "category": "sample",
+    "signature": "(forget-samples :name) / (forget-samples :all)",
+    "returns": "string",
+    "side-effects": [
+      "storage"
+    ],
+    "examples": [
+      "(forget-samples :vox)",
+      "(forget-samples :all)"
+    ],
+    "see-also": [
+      "local-samples",
+      "rec"
+    ],
+    "detail": "(forget-samples :name) — delete a local sample bank; (forget-samples :all) — delete all (asks first)",
+    "description": "Delete a local sample bank (a dropped folder or a (rec …) take) from this browser. :all deletes every local bank after a confirmation. Remote banks loaded with samples! are not affected."
+  },
   "track": {
     "category": "audio",
     "signature": "(track :name pattern & flags)",
@@ -4674,7 +4732,7 @@
   },
   "export": {
     "category": "io",
-    "signature": "(export [n]) / (export :track [n]) / (export :stems [n | :tail secs]) / (export :song [:tail secs] [:realtime])",
+    "signature": "(export [n]) / (export :track [n]) / (export :stems [n | :tail secs]) / (export :song [:tail secs] [:realtime] [:from a] [:to b])",
     "returns": "nil",
     "side-effects": [
       "audio",
@@ -4688,15 +4746,17 @@
       "(export :stems)",
       "(export :song)",
       "(export :song :tail 4)",
-      "(export :song :realtime)"
+      "(export :song :realtime)",
+      "(export :song :from :b :to :c)",
+      "(export :song :from 8 :to 16 :realtime)"
     ],
     "see-also": [
       "midi-export",
       "share!",
       "song"
     ],
-    "detail": "(export) — render all tracks to WAV; (export n) — n cycles; (export :track n) — n cycles of one track; (export :stems) — one WAV per track in a zip; (export :song) — render the whole song offline; (export :song :realtime) — record it in real time",
-    "description": "Download a WAV, rendered offline (faster than real time) with the same voices and FX as playback. (export n) renders n cycles of all tracks (default 4); (export :track n) renders n cycles of one track; (export :song) renders the whole song plus a release tail (default 2 s); add :realtime to record it live instead. (export :stems) renders every track of the song to its own WAV of identical length and downloads them as repulse-stems.zip (per-track FX included, master FX not; (export :stems n) = n cycles without a song)."
+    "detail": "(export) — render all tracks to WAV; (export n) — n cycles; (export :track n) — n cycles of one track; (export :stems) — one WAV per track in a zip; (export :song) — render the whole song offline; (export :song :from :b :to :c) — only sections :b … :c; (export :song :realtime) — record it in real time",
+    "description": "Download a WAV, rendered offline (faster than real time) with the same voices and FX as playback. (export n) renders n cycles of all tracks (default 4); (export :track n) renders n cycles of one track; (export :song) renders the whole song plus a release tail (default 2 s); add :realtime to record it live instead. :from and :to limit a song export to a range: a section name (:from = its start, :to = its end, so the section is included) or a bar number (:to is exclusive: :from 8 :to 16 = bars 8–15); the file is named repulse-song-b-c.wav or repulse-song-bars8-16.wav. The range is rendered with the song state at that bar (automation and fills as if the song had played from bar 0), but effect tails from before :from are not included. (export :stems) renders every track of the song to its own WAV of identical length and downloads them as repulse-stems.zip (per-track FX included, master FX not; (export :stems n) = n cycles without a song)."
   },
   "snippet": {
     "category": "content",

@@ -70,6 +70,10 @@ and **when** — not **how** synthesis works internally.
 - **Effects:** `(fx :reverb :type :hall :wet 0.4)`, `(fx :delay :sync 3/16 :mode :ping-pong :wet 0.3)`,
   `(fx :cab :ir :4x12)`, flanger, vibrato, auto-pan, ring-mod, width; mix with EQ, gate and a
   limiter: `(master (fx :eq :high 2) (fx :limiter -1))`
+- **Own samples & recording:** drop a sample folder on the window and play it right away —
+  `(seq (sound :my-kit 0) (sound :my-kit 1))`; `(rec :vox 2)` records two cycles from the
+  microphone, on the cycle grid, for `(loop-at 2 (seq :vox))`. Both stay in the browser
+  (`(local-samples)`, `(forget-samples :vox)`)
 - **Performance:** named tracks you can mute, solo and replace live; MIDI in/out; WAV, stem
   and MIDI export
 - **Code is the source of truth:** Alt+Enter plays exactly the tracks the code declares
@@ -77,7 +81,8 @@ and **when** — not **how** synthesis works internally.
   `(track :hats (seq :hh :oh) :mute)`
 - **Songs:** `song` and `section` turn the tracks of a buffer into a song with an end;
   `(play-from :chorus)` rehearses from any section and `(export :song)` renders the whole song
-  to WAV offline, with every voice and effect (`(export :song :realtime)` records it in real time);
+  to WAV offline, with every voice and effect (`(export :song :realtime)` records it in real time,
+  `(export :song :from :b :to :c)` only sections `:b` … `:c`);
   `(export :stems)` renders one WAV per track into a zip and `(midi-export :song)` writes the
   whole song as a multi-track MIDI file:
 
@@ -128,6 +133,7 @@ Next steps:
 
 - `(tutorial)` — an eight-chapter guided tour, right in the editor
 - `(demo :techno)` — load and play a complete track (`(demo)` lists all demos)
+- drop a folder of your own samples on the window, then `(local-samples)` lists it
 
 > Without `npm run build:wasm` the app still works: it falls back to a JavaScript synthesis
 > engine, and the browser console shows `[REPuLse] audio backend: clojurescript synthesis`.

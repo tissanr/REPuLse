@@ -6,6 +6,7 @@
    sets song-transport/pending-export; the export starts once the buffer has
    evaluated (E5), so (fx …) / (master …) forms below it are included."
   (:require [repulse.audio :as audio]
+            [repulse.song :as song]
             [repulse.song-transport :as song-transport]
             [repulse.lisp.eval :as leval]))
 
@@ -27,9 +28,23 @@
   (or @song-transport/export-running?
       (some? (:capture @audio/scheduler-state))))
 
+(def ^:private range-order-error "Error: :to must come after :from")
+
+(defn- range-target?
+  "A section name or a whole bar number — not another option keyword."
+  [v]
+  (or (and (keyword? v) (not (#{:realtime :tail :from :to} v)))
+      (and (number? v) (integer? v))))
+
+(defn- range-target-error [k]
+  (let [k (str k)]
+    (str "Error: " k " must be a section name or a bar number, e.g. " k " :chorus or " k " 8")))
+
 (defn parse-song-opts
-  "Pure. Options after :song → {:tail secs :realtime? bool} or {:error str}.
-   Valid: [], [:tail s], [:realtime], [:tail s :realtime], [:realtime :tail s]."
+  "Pure. Options after :song → {:tail secs :realtime? bool :from t :to t} or
+   {:error str}. :tail, :realtime, :from and :to may come in any order, each at
+   most once; :from / :to take a section name or a whole bar number (SMP1) and
+   are only present when given."
   [opts]
   (loop [opts opts acc {:tail default-tail-secs :realtime? false} seen #{}]
     (if (empty? opts)
@@ -45,17 +60,47 @@
               {:error tail-error}
               (recur (rest more) (assoc acc :tail v) (conj seen :tail))))
 
+          (#{:from :to} k)
+          (let [v (first more)]
+            (if (and (not (seen k)) (seq more) (range-target? v))
+              (recur (rest more) (assoc acc k v) (conj seen k))
+              {:error (range-target-error k)}))
+
           :else {:error tail-error})))))
 
+(defn resolve-region
+  "Pure (SMP1). Song s and the :from / :to targets of parse-song-opts →
+   nil when neither is given (the whole song), {:from-bar a :to-bar b :from f :to t}
+   (b exclusive), or {:error \"Error: …\"}. Names and bars resolve through
+   repulse.song/resolve-bar, the resolver play-from uses."
+  [s from to]
+  (when (or (some? from) (some? to))
+    (let [f (if (some? from) (song/resolve-bar s from {:who "export"}) {:bar 0})]
+      (if (:error f)
+        {:error (str "Error: " (:error f))}
+        (let [t (if (some? to)
+                  (song/resolve-bar s to {:who "export" :role :to :after (:bar f)})
+                  {:bar (song/song-length s)})]
+          (cond
+            (:error t)               {:error (str "Error: " (:error t))}
+            (<= (:bar t) (:bar f))   {:error range-order-error}
+            :else {:from-bar (:bar f) :to-bar (:bar t) :from from :to to}))))))
+
 (defn- export-song
-  "(export :song [:tail secs] [:realtime]). Returns a status or \"Error: …\" string."
+  "(export :song [:tail secs] [:realtime] [:from a] [:to b]). Returns a status
+   or \"Error: …\" string."
   [opts set-output!]
-  (let [{:keys [error tail realtime?]} (parse-song-opts opts)]
+  (let [{:keys [error tail realtime? from to]} (parse-song-opts opts)
+        s     (song-transport/current-song)
+        region (when (and (nil? error) s) (resolve-region s from to))]
     (cond
       error error
 
-      (nil? (song-transport/current-song))
+      (nil? s)
       no-song-error
+
+      (:error region)
+      (:error region)
 
       (and realtime?
            (or (not (.-AudioWorkletNode js/globalThis))
@@ -66,13 +111,14 @@
       running-error
 
       :else
-      (let [s (song-transport/current-song)]
+      (do
         (reset! song-transport/pending-export
-                {:kind :song :tail tail :realtime? realtime? :set-output! set-output!})
+                (cond-> {:kind :song :tail tail :realtime? realtime? :set-output! set-output!}
+                  region (assoc :region region)))
         (if realtime?
-          (str "exporting song — " (song-transport/song-summary s tail)
+          (str "exporting song — " (song-transport/song-summary s tail region)
                " in real time… (stop) cancels")
-          (str "rendering song — " (song-transport/song-summary s tail) " offline…"))))))
+          (str "rendering song — " (song-transport/song-summary s tail region) " offline…"))))))
 
 (defn- cycles-shape
   "Valid argument shapes of (export …) without :song / :stems: [], [n], [kw],

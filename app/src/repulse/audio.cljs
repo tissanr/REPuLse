@@ -7,6 +7,7 @@
             [repulse.song :as song]
             [repulse.tempo :as tempo]
             [repulse.audio.graph :as graph]
+            [repulse.audio.input :as input]
             [repulse.audio.js-inserts :as js-inserts]
             [repulse.audio.play :as play]
             [repulse.audio.scheduler :as scheduler]
@@ -58,6 +59,9 @@
 (def heard-cycle-pos meters/heard-cycle-pos)
 (def request-meters! meters/request-meters!)
 (def track-audio meters/track-audio)
+;; input (SMP1)
+(def input-rec input/input-rec)
+(def last-take input/last-take)
 ;; tempo-sync
 (def tap! tempo-sync/tap!)
 (def set-midi-sync! tempo-sync/set-midi-sync!)
@@ -232,7 +236,7 @@
 
 (defn- arm-capture!
   "Start the recorder once the song origin is known: record from the start of
-   bar :start-bar to the end of the song plus the tail."
+   bar :start-bar to the end of the song (:total) plus the tail."
   [ac state]
   (let [{s :song origin :origin start-bar :start-bar} (:song state)
         cap  (:capture state)
@@ -243,7 +247,10 @@
             sr          (.-sampleRate ac)
             tail        (:tail cap)
             t0          (tempo/time-at-cycle state (+ origin start-bar))
-            dur         (song/song-duration-secs s (/ 240.0 cd))
+            ;; SMP1: a loop-region export starts at :start-bar and its song
+            ;; ends at the region's end (:total), so record total − start-bar bars
+            dur         (song/song-duration-secs (assoc s :total (- (:total s) start-bar))
+                                                 (/ 240.0 cd))
             t1          (+ t0 dur tail)
             start-frame (Math/round (* t0 sr))
             frames      (export-frames (+ dur tail) sr)]
@@ -664,6 +671,20 @@
     (let [id (js/setInterval tick! 25)]
       (swap! scheduler-state assoc :interval-id id))
     (tick!)))
+
+;;; Audio input — Phase SMP1
+
+(defn rec!
+  "(rec name cycles): record `cycles` cycles of the audio input, starting at the
+   next cycle boundary (now when stopped), at the current tempo. offset —
+   seconds, negative moves the take earlier. Promise of the take
+   {:left :right :sample-rate :frames :grid-time :cycle :start-frame :latency}
+   (see repulse.audio.input/record!)."
+  [nm cycles offset]
+  (let [ac (get-ctx)]
+    (input/record! ac (recorder-ready)
+                   {:name nm :cycles cycles :offset offset
+                    :state-fn (fn [] @scheduler-state)})))
 
 ;;; MIDI clock out — Phase QA6
 ;;; 24 ppqn pulses on the scheduler's tempo anchor, sent ahead with
