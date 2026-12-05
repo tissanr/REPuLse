@@ -1,11 +1,11 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-03)
+## Where we stand (updated 2026-12-05)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
 | **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
-| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂), WS7 (🤖) |
+| **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -40,8 +40,8 @@
   the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
   names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
   third part of SMP1.
-- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`), DEMO1
-  and WS7 (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`) and DEMO1
+  (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
@@ -146,7 +146,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 13f | [WS6](docs/ROADMAP-ARCHIVE.md#phase-ws6--runtime-aware-outline-what-you-hear-is-what-you-see--delivered) | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
 | 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
 | 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
-| 13i | WS7 | 📋 | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
+| 13i | [WS7](docs/ROADMAP-ARCHIVE.md#phase-ws7--argument-hints--rhythm-names--delivered) | ✅ | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
 | **M3** | | | **Plays with others** | | | |
 | 14 | N1 | 📋 | MIDI CC → parameter mapping | 🤖👂 | full | sonnet |
 | 15 | LIVE1 | 📋 | Companion bridge: Ableton Link & OSC | 🧑 | outline | opus |
@@ -469,26 +469,6 @@ See full spec: [PROMPTS/PHASE-UI1.md](PROMPTS/PHASE-UI1.md)
 
 ---
 
-## Phase WS7 — Argument Hints & Rhythm Names 📋 *planned*
-
-> **Milestone 2** · **Automation:** 🤖 auto
-
-While typing inside a built-in's argument list, a hint above the cursor shows its
-signature with the current argument highlighted; hovering `euclidean` or a boolean
-`struct` with literal steps names the traditional rhythm.
-
-**Key additions:**
-- `scripts/gen_builtins.mjs` parses the `:signature` strings into an `ARGS` export in
-  `builtins.generated.js` (forms, optional groups, keyword options, rest params); no new
-  `.edn` key
-- `lisp-lang/arg-hint.js`: CM6 `StateField` + `showTooltip` above the cursor, form choice
-  by argument count and typed keywords (pure `arg-hint-core.js`), `Escape` hides it
-- `lisp-lang/rhythm-names.js`: curated table from Toussaint (2005) — `(euclidean 3 8 :bd)`
-  hover adds `3 in 8 — tresillo …`; rotations and `struct` step strings recognised
-
-See full spec: [PROMPTS/PHASE-WS7.md](PROMPTS/PHASE-WS7.md)
-
----
 
 ## Phase VIZ1 — Honest Track Visuals & In-Code Visualizers 📋 *planned*
 

@@ -380,6 +380,32 @@ footer {
   border-top: 1px solid #3a3f4b;
 }
 
+.repulse-hover-rhythm {
+  color: #e5c07b;
+  padding-top: 4px;
+  border-top: 1px solid #3a3f4b;
+}
+
+/* --- Argument hint (Phase WS7): signature above the cursor, current argument highlighted --- */
+.repulse-arg-hint {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  font-size: 13px;
+  padding: 4px 10px;
+  background: #21252b;
+  border: 1px solid #3a3f4b;
+  border-radius: 4px;
+  color: #abb2bf;
+  white-space: pre;
+}
+
+.repulse-arg-hint-active {
+  color: #21252b;
+  background: #c678dd;
+  border-radius: 2px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
 .insert-plus-anchor {
   --insert-btn-size: 14px;
   display: inline-block;
