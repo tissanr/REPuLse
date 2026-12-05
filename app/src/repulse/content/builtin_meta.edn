@@ -2953,7 +2953,7 @@
               :examples ["(export)" "(export 4)" "(export :kick)" "(export :kick 8)"
                          "(export :stems)" "(export :song)"
                          "(export :song :tail 4)" "(export :song :realtime)"
-                         "(export :song :from :b :to :c)" "(export :song :from 8 :to 16 :realtime)"]
+                         "(export :song :from :verse :to :chorus)" "(export :song :from 1 :to 3 :realtime)"]
               :see-also ["midi-export" "share!" "song"]}
 
  ;; ── Content ──────────────────────────────────────────────────────────────────

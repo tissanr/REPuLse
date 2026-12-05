@@ -162,6 +162,13 @@
           (js/console.warn "[REPuLse] Ignoring malformed sample manifest")
           {})))))
 
+(defn- merge-remote!
+  "Merge remotely loaded banks into the registry. A local bank (SMP1) keeps its
+   name: a remote bank of the same name that arrives later is not registered."
+  [banks]
+  (let [locals (keys @local-banks)]
+    (swap! registry merge (apply dissoc banks locals))))
+
 (defn- fetch-ok!
   "Returns a Promise that rejects with a descriptive error if response.ok is false."
   [^js resp]
@@ -177,7 +184,7 @@
       (.then #(.json %))
       (.then (fn [data]
                (let [banks (parse-manifest data)]
-                 (swap! registry merge banks)
+                 (merge-remote! banks)
                  (swap! layers merge (parse-manifest-layers (js->clj data)))
                  (js/console.log (str "[REPuLse] loaded " (count banks)
                                       " sample banks from " url)))))
@@ -551,7 +558,7 @@
       (.then #(.text %))
       (.then (fn [text]
                (if-let [banks (parse-lisp-manifest text)]
-                 (do (swap! registry merge banks)
+                 (do (merge-remote! banks)
                      (js/console.log (str "[REPuLse] loaded " (count banks)
                                           " banks from " url)))
                  (js/console.warn "[REPuLse] Lisp manifest parse failed:" url))))
@@ -594,7 +601,7 @@
                                           (mapv #(str raw-base (:path %)) files)))
                                  {}
                                  grouped)]
-                   (swap! registry merge banks)
+                   (merge-remote! banks)
                    (let [source {:type :github :id (str owner "/" repo) :banks (count banks)}]
                      (when (specs/loaded-source? source)
                        (swap! loaded-sources conj source)))

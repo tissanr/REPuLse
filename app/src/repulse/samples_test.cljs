@@ -242,6 +242,10 @@
         (is (samples/remote-bank? "dirt"))
         (is (not (samples/remote-bank? "my-kit")))
         (is (not (samples/remote-bank? "nope"))))
+      (testing "a remote bank of the same name that loads later does not replace a local bank"
+        (#'samples/merge-remote! {"my-kit" ["https://x/remote.wav"] "cp" ["https://x/cp.wav"]})
+        (is (= ["local://my-kit/0" "local://my-kit/1"] (get @samples/registry "my-kit")))
+        (is (= ["https://x/cp.wav"] (get @samples/registry "cp"))))
       (testing "re-registering replaces the bank and drops its cached buffers"
         (swap! samples/buffer-cache assoc "local://my-kit/0" :old-buffer)
         (samples/register-local-bank! "my-kit" {:source "files" :count 1 :bytes 5 :created 2})
