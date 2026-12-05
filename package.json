@@ -30,15 +30,15 @@
   },
   "devDependencies": {
     "@lezer/generator": "^1.8.1",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.10",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "@vercel/node": "^34.0.0",
     "c8": "^12.0.0",
-    "shadow-cljs": "^3.5.14"
+    "shadow-cljs": "^3.5.15"
   },
   "dependencies": {
     "@codemirror/lint": "^6.9.8",
-    "@vercel/speed-insights": "^2.1.0"
+    "@vercel/speed-insights": "^2.1.1"
   },
   "allowScripts": {
     "esbuild@0.27.0": true
