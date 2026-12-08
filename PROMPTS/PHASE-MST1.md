@@ -1,8 +1,9 @@
 # Phase MST1 — Master Output Stage & Loudness
 
-> **Spec status:** full, **on hold** (2026-12-08). Q2 and Q3 are decided; Q1 was
-> reopened by the owner and has no answer ([Owner decisions](#owner-decisions)). Do not
-> implement until the owner answers Q1 and sets the phase back to 📋 *planned*.
+> **Spec status:** full, **on hold** (2026-12-08). All owner decisions are recorded
+> ([Owner decisions](#owner-decisions)); Q1 was revised on 2026-12-08 to option (b), an
+> always-on output stage with an off switch. Do not implement until the owner sets the
+> phase back to 📋 *planned*.
 >
 > **Automation:** 🤖👂 auto + human check. Loudness, peaks and true peaks are measured in
 > offline renders and live captures; "does it sound as loud as a streaming track without
@@ -46,6 +47,7 @@ After:
 
 (master :gain 3 (fx :reverb 0.2))   ; mix 3 dB hotter into the same ceiling
 (master :gain -6)                   ; quieter mix, more dynamics
+(master :limiter false)             ; raw output: no make-up, no limiter, overs clip as before
 (volume -12)                        ; listen quieter, exports unchanged
 (export 4)                          ; → "exported all tracks — 4 cycles (offline) · −14.1 LUFS · TP −1.0 dBTP"
 ```
@@ -56,13 +58,29 @@ These change how every existing session sounds, so the owner decides them. FX1's
 ("limiter opt-in") is about the `(fx :limiter …)` plugin and stays as it is; the output
 stage limiter below is a separate, fixed safety stage.
 
-Q2 and Q3 decided by the owner on 2026-11-30; Q1 reopened on 2026-12-08:
+Q2 and Q3 decided by the owner on 2026-11-30; Q1 revised on 2026-12-08:
 
 | Question | Decision | Why |
 |---|---|---|
-| **Q1** — Always-on output limiter with default make-up gain? | **Open — owner's decision, no default.** Answered *yes* on 2026-11-30, reopened 2026-12-08. Options: (a) as before: always on, make-up brings R1 to −14 LUFS ±1 (expected +7 to +10 dB), ceiling −1 dBTP; (b) as (a) plus an off switch, `(master :limiter false)` = unity output; (c) safety only: limiter always on at −1 dBTP with 0 dB make-up, louder output opt-in via `(master :gain …)`. | Concerns: every existing session and demo changes sound; +7–10 dB into a limiter can pump dense drum mixes; (a) has no way back to the raw signal. |
+| **Q1** — Always-on output limiter with default make-up gain? | **(b): yes, with an off switch.** The output stage is on by default: make-up gain brings R1 to −14 LUFS ±1 (expected +7 to +10 dB), ceiling −1 dBTP. `(master :limiter false)` turns the whole stage off (unity, no limiter, overs clip as today). See [Q1 alternatives](#q1-alternatives) for the options that were considered. | New users get streaming loudness without clipping; anyone who wants the raw signal (DAW mastering, external gear, judging a mix) has a way back. |
 | **Q2** — Does `(export …)` include make-up gain and limiter? | **Yes** for the mixdown; **no** for stems: `(export :stems)` stays unmastered (`master? false` stays unity). | The mixdown should sound like what you heard; stems go into a DAW that does its own mastering. |
 | **Q3** — Is `(volume …)` saved in the session or only a per-browser setting? | **Per browser.** Monitor volume is stored per browser (localStorage, like the inspector width), also settable from code. | Monitor level belongs to the listener's room, not to the piece. |
+
+### Q1 alternatives
+
+The owner reopened Q1 on 2026-12-08 over two concerns: every existing session and demo
+changes sound, and +7–10 dB into a limiter can pump dense drum mixes. Three options were
+weighed; (b) was chosen.
+
+| Option | What it does | Trade-off |
+|---|---|---|
+| (a) Always on, no way out | The 2026-11-30 answer: make-up + limiter, no off switch. | Simplest; but no raw signal for DAW mastering or for judging a mix's own gain staging. |
+| **(b) Always on + off switch** (chosen) | As (a), plus `(master :limiter false)` = unity output, no limiter. | Keeps the loudness fix for everyone; one keyword restores today's behaviour. |
+| (c) Safety only | Limiter always on at −1 dBTP with 0 dB make-up; louder output opt-in via `(master :gain …)`. | Nothing sounds different by default, but REPuLse stays 6–11 dB quieter than streaming audio. |
+
+**Fallback towards (c):** if listen checks L1 or L2 show pumping or lost transients at
+the measured make-up, lower `DEFAULT-MAKEUP-DB` (for example to +4 to +6 dB) rather than
+removing the stage, and record the value and the reason in the delivered entry.
 
 ## Background
 
@@ -164,8 +182,8 @@ commits.
      through with gain forced to 1 (no make-up without a limiter, so nothing clips).
    - `monitor-gain`: GainNode after the analyser, so the meter and visuals show the mix,
      not the listening volume, and the recorder/export never see it.
-5. `offline_render.cljs` `build-graph!`: with `master? true`, wire the global chain into
-   an offline `out-gain → out-limiter` (same worklet module, added to the offline context)
+5. `offline_render.cljs` `build-graph!`: with `master? true` and the output stage on
+   (step 7a), wire the global chain into an offline `out-gain → out-limiter` (same worklet module, added to the offline context)
    before `.-destination`. With `master? false` (stems), no output stage (Q2). No monitor
    gain offline.
 6. Keep `master-gain` as the mix input: `midi-map … :amp`, sidechain ducking and the
@@ -178,13 +196,20 @@ commits.
    (`:gain 0` = default, `:gain -6` = 6 dB quieter into the limiter), range −24…+12.
    A re-evaluation without `:gain` resets it to 0. Return value becomes
    `"=> master: <n> fx · gain +3 dB"` when `:gain` ≠ 0. Unknown keywords are an eval
-   warning listing `:gain`.
+   warning listing `:gain` and `:limiter`.
+7a. `(master :limiter false)` (Q1 option b): bypasses the output stage — `out-gain` at
+   unity (0 dB, no make-up) and `out-limiter` disconnected, so the master chain feeds the
+   recorder directly and overs clip at the audio output as today. `:gain` still applies,
+   now relative to unity. The flag also applies to mixdown exports (`offline_render`
+   builds no output stage when it is off). A re-evaluation without `:limiter` turns the
+   stage back on. Return value appends `· limiter off`
+   (`"=> master: 0 fx · limiter off"`). `:limiter true` is accepted and equals the default.
 8. `(volume db)`: sets `monitor-gain`, range −60…0 (0 = unity), persisted per browser
    (Q3). `(volume)` returns the current value as `"volume: -12 dB"`. Not part of exports,
    not reconciled away by WS5 (it is a listener setting, like `bpm` is not).
 9. Register `volume` per CLAUDE.md Rule 3 (grammar, `npm run gen:grammar`,
    `completions.js`, `builtin_meta.edn`, `npm run gen:ai-docs`). `master` already exists;
-   update its `builtin_meta.edn` entry and hover doc for `:gain`.
+   update its `builtin_meta.edn` entry and hover doc for `:gain` and `:limiter`.
 
 ### D — Meter UI
 
@@ -212,7 +237,7 @@ commits.
     (search `e2e/` for `peakDb(`, `rms(` against numbers on `exportBuffer` results). The FX1
     `Q2` test keeps its intent: with `(fx :limiter -1)` the export peak stays ≤ −1 dBFS.
 15. `docs/USAGE.md`: new "Loudness & monitoring" section (output stage diagram, `(master
-    :gain …)`, `(volume …)`, the meter, what −14 LUFS means, stems are unmastered); update
+    :gain …)`, `(master :limiter false)`, `(volume …)`, the meter, what −14 LUFS means, stems are unmastered); update
     the "Mixing" section, which says overs are clipped by the audio output.
 
 ### Reference set (used by A–F)
@@ -233,13 +258,13 @@ commits.
 | `app/public/worklets/output-limiter-processor.js` | new — true-peak look-ahead limiter |
 | `app/src/repulse/audio.cljs` | `build-master-chain!`: `out-gain`, `out-limiter`, `monitor-gain`; worklet load + pass-through fallback; recorder insertion point moves after the output stage |
 | `app/src/repulse/offline_render.cljs` | `build-graph!`: output stage for mixdowns, none for stems; integrated LUFS/true peak for the export message |
-| `app/src/repulse/env/builtins/fx.cljs` | `run-master!`: `:gain` option, return text, warning for unknown options |
+| `app/src/repulse/env/builtins/fx.cljs` | `run-master!`: `:gain` and `:limiter` options, return text, warning for unknown options |
 | `app/src/repulse/env/builtins/*.cljs` | `volume` built-in (? which namespace — next to `bpm`) |
 | `app/src/repulse/plugins/compressor.cljs` | defaults per part E (may stay unchanged) |
 | `app/src/repulse/ui/status_head.cljs` (+ `status_model.cljs`) | LUFS / true-peak readout |
 | `app/src/repulse/lisp-lang/repulse-lisp.grammar` → `npm run gen:grammar` | `volume` |
 | `app/src/repulse/lisp-lang/completions.js` | `volume`; `master` detail mentions `:gain` |
-| `app/src/repulse/content/builtin_meta.edn` → `npm run gen:ai-docs` | `volume`, `master :gain` |
+| `app/src/repulse/content/builtin_meta.edn` → `npm run gen:ai-docs` | `volume`, `master :gain`, `master :limiter` |
 | `e2e/helpers/audio-analysis.ts` | `lufsIntegrated`, `truePeakDb` |
 | `e2e/loudness.spec.ts` | new — reference set, export message, `(master :gain …)`, `(volume …)` |
 | `e2e/*.spec.ts` | re-baseline absolute export levels (?) |
@@ -253,7 +278,8 @@ commits.
 - [ ] R4 (16 hot sines) exported with defaults: true peak ≤ −1.0 dBTP, no run of more than 3 equal samples above 0.85 (no hard clipping).
 - [ ] R3 (single sine arpeggio) exported with defaults is louder than today by at least 6 dB integrated and its THD at 261.6 Hz stays below 1 % (the limiter does not distort a signal it barely touches).
 - [ ] `(master :gain -6)` on R1 lowers integrated loudness by 5–7 LU; `(master :gain 3)` raises it while true peak stays ≤ −1.0 dBTP; re-evaluating without `:gain` returns to the default level.
-- [ ] `(master :gain 3 (fx :reverb 0.2))` returns `=> master: 1 fx · gain +3 dB`; `(master :loud 3)` shows an eval warning that lists `:gain`.
+- [ ] `(master :gain 3 (fx :reverb 0.2))` returns `=> master: 1 fx · gain +3 dB`; `(master :loud 3)` shows an eval warning that lists `:gain` and `:limiter`.
+- [ ] `(master :limiter false)` on R1: returns `=> master: 0 fx · limiter off`; its mixdown export matches today's export (peak and integrated LUFS within 0.1 dB, no output stage); live playback drops by the make-up amount; re-evaluating `(master)` restores −14 ±1 LUFS.
 - [ ] `(volume -12)` lowers the live destination level by 12 ±0.2 dB (captured with a destination tap as in the measurement spec) while an export made right after measures the same LUFS as with `(volume 0)`; `(volume)` returns `volume: -12 dB`; the value survives a page reload.
 - [ ] Live playback of R1 measures the same integrated loudness as its export within 1 LU (destination tap).
 - [ ] Stem export (`master? false`) of R1 is bit-identical to today's stem export (no output stage on stems).
@@ -274,6 +300,9 @@ Headphones, then speakers, a YouTube music video open in another tab for referen
 - L4 R4: loud, no crackle, no audible distortion beyond the summed sines' own beating.
 - L5 Drag `(master :gain …)` through an inline slider from −12 to +6: smooth, no clicks.
 - L6 `(volume -20)`: quieter in the room, meter reading unchanged.
+- L7 R1 and one DEMO1 song, A/B between `(master)` and `(master :limiter false)`
+  (matched by ear with `(volume …)`): the default should sound louder but not flatter.
+  If it sounds squashed, apply the fallback towards (c) in [Q1 alternatives](#q1-alternatives).
 
 ## What NOT to do
 
