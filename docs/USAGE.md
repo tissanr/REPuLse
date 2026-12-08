@@ -127,7 +127,7 @@ after the last bar (`:aurora` loops). The header of each demo says what to liste
 
 | Demo | Style | Key | BPM | Length | Harmony idea | Shows |
 |---|---|---|---|---|---|---|
-| `:nocturne` | Jazz ballad, AABA | D♭ major | 72 | 2:13 | ii–V–I chains through three keys, tritone substitution (D13 → D♭maj9), 13ths on every dominant | chord symbols, `voicing` `:anchor`/`:mode`, `root-notes`, `rolled-by`, `swing-by`, `:epiano` `:sub-bass` `:harmon-out`, orbit sends |
+| `:nocturne` | Jazz ballad, AABA | D♭ major | 72 | 2:13 | ii–V–I chains through three keys, tritone substitution (D13 → D♭maj9), 13ths on every dominant | chord symbols, `voicing` `:anchor`/`:mode`, `root-notes`, `rolled-by`, `swing-by`, `:nylon` `:sub-bass` `:harmon-out`, orbit sends |
 | `:anthem` | Pop song | G → A major | 102 | 2:40 | I–V–vi–IV, modal interchange ♭VI–♭VII–I in the pre-chorus, last chorus a whole step up | full `song` form, `automate` filter risers, `fill` snare roll / drop / riser, `play-from`, `arp`, `superimpose`, `:supersaw` `:pluck` `:strings` `:lead` |
 | `:canon` | Baroque canon | D major | 80 | 2:12 | ground bass I–V–vi–iii–IV–I–IV–V, three-voice canon at the unison, sequence by falling fifths, IV–V–I cadence | Lisp as score: `defn`, `map`, `reduce`, `late` entries, `scale-transpose`, `run`, `layer`, `:harp` `:lute` `:mandolin` `:pizz` |
 | `:bossa` | Bossa nova, A–B–A | A minor | 130 | 1:51 | line cliché Am–Am(maj7)–Am7–Am6, minor ii–V Bm7♭5–E7♭9, chromatic descent with a tritone sub | `:nylon` comping with `struct` and a 2-bar clave, `timecat`, `:flute` with `vib`, `:reed` with `glide` and `vowel`, `nudge` |

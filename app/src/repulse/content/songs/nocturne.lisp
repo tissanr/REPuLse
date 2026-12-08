@@ -6,7 +6,7 @@
 ;;         every dominant; the trumpet's C♭ (the ♭9) over B♭13 at the end of each A
 ;; Form: intro 4 · A 8 · A 8 · B 8 · A 8 · outro 4
 ;; Shows: chord symbols, voicing :anchor :mode, root-notes, rolled-by, swing-by, struct,
-;;        sometimes-by, velocity, :epiano :sub-bass :harmon-out, room/delay sends on two
+;;        sometimes-by, velocity, :nylon :sub-bass :harmon-out, room/delay sends on two
 ;;        orbits, automate fade
 ;; Try: (play-from :b), or change :anchor :c5 to :g4 and hear the chords sink
 (bpm 72)
@@ -39,10 +39,10 @@
 (track :keys
   (->> (voicing {:anchor :c5 :mode :below} changes)
        (struct "t ~ ~ ~ ~ t ~ ~")         ; on 1, again on the "and" of 3
-       (rolled-by 1/8)
-       (synth :epiano)
-       (amp 0.2) (velocity (~ "1 0.75"))
-       (room 0.35) (size 0.7) (orbit 2)))
+       (rolled-by 1/6)                    ; strummed like a jazz guitar
+       (synth :nylon)
+       (amp 0.35) (velocity (~ "1 0.75"))
+       (room 0.3) (size 0.6) (orbit 2)))
 
 (track :bass
   (->> (root-notes 2 changes)
