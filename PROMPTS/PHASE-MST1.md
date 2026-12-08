@@ -60,7 +60,7 @@ Decided by the owner on 2026-11-30:
 | Question | Decision | Why |
 |---|---|---|
 | **Q1** — Always-on output limiter with default make-up gain? | **Yes.** Output limiter always on, with the default make-up gain. Default make-up gain is the value that brings the reference mix (R1, below) to −14 LUFS ±1, expected around +7 to +10 dB; ceiling −1 dBTP. | Without a default nothing changes for users; without the limiter the gain clips. |
-| **Q2** — Does `(export …)` include make-up gain and limiter? | **Yes** for mixdown export; **no** stem export (`master? false` stays unity). | The mixdown should sound like what you heard; stems go into a DAW that does its own mastering. |
+| **Q2** — Does `(export …)` include make-up gain and limiter? | **Yes** for the mixdown; **no** for stems: `(export :stems)` stays unmastered (`master? false` stays unity). | The mixdown should sound like what you heard; stems go into a DAW that does its own mastering. |
 | **Q3** — Is `(volume …)` saved in the session or only a per-browser setting? | **Per browser.** Monitor volume is stored per browser (localStorage, like the inspector width), also settable from code. | Monitor level belongs to the listener's room, not to the piece. |
 
 ## Background
