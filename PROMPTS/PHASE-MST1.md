@@ -1,7 +1,8 @@
 # Phase MST1 — Master Output Stage & Loudness
 
-> **Spec status:** full; all owner decisions resolved on 2026-11-30 ([Owner decisions](#owner-decisions)).
-> The implementer follows the recorded owner decisions.
+> **Spec status:** full, **on hold** (2026-12-08). Q2 and Q3 are decided; Q1 was
+> reopened by the owner and has no answer ([Owner decisions](#owner-decisions)). Do not
+> implement until the owner answers Q1 and sets the phase back to 📋 *planned*.
 >
 > **Automation:** 🤖👂 auto + human check. Loudness, peaks and true peaks are measured in
 > offline renders and live captures; "does it sound as loud as a streaming track without
@@ -55,11 +56,11 @@ These change how every existing session sounds, so the owner decides them. FX1's
 ("limiter opt-in") is about the `(fx :limiter …)` plugin and stays as it is; the output
 stage limiter below is a separate, fixed safety stage.
 
-Decided by the owner on 2026-11-30:
+Q2 and Q3 decided by the owner on 2026-11-30; Q1 reopened on 2026-12-08:
 
 | Question | Decision | Why |
 |---|---|---|
-| **Q1** — Always-on output limiter with default make-up gain? | **Yes.** Output limiter always on, with the default make-up gain. Default make-up gain is the value that brings the reference mix (R1, below) to −14 LUFS ±1, expected around +7 to +10 dB; ceiling −1 dBTP. | Without a default nothing changes for users; without the limiter the gain clips. |
+| **Q1** — Always-on output limiter with default make-up gain? | **Open — owner's decision, no default.** Answered *yes* on 2026-11-30, reopened 2026-12-08. Options: (a) as before: always on, make-up brings R1 to −14 LUFS ±1 (expected +7 to +10 dB), ceiling −1 dBTP; (b) as (a) plus an off switch, `(master :limiter false)` = unity output; (c) safety only: limiter always on at −1 dBTP with 0 dB make-up, louder output opt-in via `(master :gain …)`. | Concerns: every existing session and demo changes sound; +7–10 dB into a limiter can pump dense drum mixes; (a) has no way back to the raw signal. |
 | **Q2** — Does `(export …)` include make-up gain and limiter? | **Yes** for the mixdown; **no** for stems: `(export :stems)` stays unmastered (`master? false` stays unity). | The mixdown should sound like what you heard; stems go into a DAW that does its own mastering. |
 | **Q3** — Is `(volume …)` saved in the session or only a per-browser setting? | **Per browser.** Monitor volume is stored per browser (localStorage, like the inspector width), also settable from code. | Monitor level belongs to the listener's room, not to the piece. |
 
