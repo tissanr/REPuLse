@@ -82,9 +82,12 @@ test("seq: the rest param stays highlighted", () => {
 
 test("export :song picks the keyword form and highlights option values", () => {
   const t = hint("export", [kw(":song")]);
-  assert.equal(t.text, "(export :song [:tail secs] [:realtime])");
+  assert.equal(t.text, "(export :song [:tail secs] [:realtime] [:from a] [:to b])");
   assert.equal(t.active, null);
   assert.deepEqual(hint("export", [kw(":song"), kw(":tail")]).active, "secs");
+  // SMP1: the loop-region options highlight their values too
+  assert.deepEqual(hint("export", [kw(":song"), kw(":from")]).active, "a");
+  assert.deepEqual(hint("export", [kw(":song"), kw(":to")]).active, "b");
   assert.equal(hint("export", [kw(":song"), kw(":tail"), ot("2")]).active, null);
   assert.ok(hint("export", [kw(":track")]).text.startsWith("(export :track"));
   assert.equal(hint("export", []).text, "(export [n])");

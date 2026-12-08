@@ -55,3 +55,17 @@
   (let [s (assoc-in S [:sections 0 :tracks] [:drums])]
     (is (= :intro (sm/inactive-section {:cycle 22 :song {:song s :origin 20}} :bass)))
     (is (nil? (sm/inactive-section {:cycle 22 :song {:song s :origin 20}} :drums)))))
+
+(deftest smp1-rec-status-text
+  (testing "a (rec …) take: waiting for permission / the boundary, then cycle k/n"
+    (is (= "● REC t waiting" (sm/rec-status-text {:input-rec {:name "t" :cycles 1}} 5.0)))
+    (let [take {:name "t" :cycles 1 :cycle-dur 2.0 :grid-time 10.0}]
+      (is (= "● REC t waiting" (sm/rec-status-text {:input-rec take} 9.5)))
+      (is (= "● REC t 1/1" (sm/rec-status-text {:input-rec take} 10.5)))))
+  (testing "a take wins over a song capture; without either nothing"
+    (is (= "● REC vox 2/2"
+           (sm/rec-status-text {:input-rec {:name "vox" :cycles 2 :cycle-dur 1.0 :grid-time 0.0}
+                                :capture {:status :waiting}}
+                               1.5)))
+    (is (= "● REC waiting" (sm/rec-status-text {:capture {:status :waiting}} 0)))
+    (is (nil? (sm/rec-status-text {} 0)))))

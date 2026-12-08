@@ -280,3 +280,12 @@
   (testing "a session without :muted is unchanged"
     (let [s {:v 3 :main "main" :buffers [{:name "main" :code "(track :a (seq :bd))"}]}]
       (is (identical? s (session/migrate-session-muted s))))))
+
+(deftest smp1-share-link-local-bank-warning
+  (let [snap {:v 3 :main "main" :active "main" :bpm 120 :fx [] :bank nil :sources [] :midi {}
+              :buffers [{:name "main" :code "(seq :bd)"} {:name "vox" :code "(loop-at 2 (seq :vox))"}]}]
+    (is (= "Note: :vox is a local sample bank and is not included in the link"
+           (:warning (session/share-link "https://repulse.app/" snap ["vox" "my-kit"]))))
+    (is (string? (:url (session/share-link "https://repulse.app/" snap ["vox"]))))
+    (is (nil? (:warning (session/share-link "https://repulse.app/" snap ["my-kit"]))))
+    (is (nil? (:warning (session/share-link "https://repulse.app/" snap))))))

@@ -17,6 +17,7 @@
             [repulse.zip-test]
             [repulse.midi-export-test]
             [repulse.samples-test]
+            [repulse.samples-local-test]
             [repulse.sound-check-test]
             [repulse.content.demos-test]
             [repulse.ui.timeline-test]
@@ -65,7 +66,7 @@
                   'repulse.fx-test 'repulse.session-test
                   'repulse.song-transport-test 'repulse.offline-render-test
                   'repulse.wav-test 'repulse.zip-test 'repulse.midi-export-test
-                  'repulse.samples-test
+                  'repulse.samples-test 'repulse.samples-local-test
                   'repulse.sound-check-test
                   'repulse.content.demos-test
                   'repulse.ui.timeline-test

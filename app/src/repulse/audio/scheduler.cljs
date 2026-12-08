@@ -294,12 +294,15 @@
         snap (clock-snapshot ac)
         ;; QA6: one smoothed context→performance offset per cycle for MIDI out
         snap (assoc snap :midi-off (midi-offset! snap))]
-    (if-let [{s :song origin :origin} (:song state)]
+    (if-let [{s :song origin :origin start-bar :start-bar} (:song state)]
       ;; ── Song mode: the song decides which tracks sound in this bar ─────
       ;; song-onsets queries each track in song time and places the events at
       ;; song bar (cycle − origin); it returns [] in pre-roll and after the
       ;; end of a :stop song. Mute always wins (decision 8).
-      (when origin
+      ;; SMP1: a fresh start at :start-bar > 0 (play-from when stopped, a
+      ;; loop-region export) keeps its pre-roll silent too — the bars before
+      ;; :start-bar are not played as a lead-in.
+      (when (and origin (>= (- cycle origin) (or start-bar 0)))
         (doseq [[track onsets] (group-by first
                                          (for [{:keys [track event]} (song/song-onsets s tracks muted (- cycle origin)
                                                                                         report-query-error!)]

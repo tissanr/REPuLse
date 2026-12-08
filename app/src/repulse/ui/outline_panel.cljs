@@ -195,8 +195,8 @@
         parts    (keep (fn [[label n]] (when (pos? n) (str label " " n)))
                        [["midi" (count mappings)] ["buses" (count buses)]
                         ["sources" (count sources)]])]
-    (when (seq parts)
-      (str "<div class=\"ol-session" (when @session-open? " open") "\">"
+    ;; SMP1: always shown — its body holds the "Add samples…" button
+    (str "<div class=\"ol-session" (when @session-open? " open") "\">"
            "<div class=\"ol-session-head\" data-act=\"session\" role=\"button\" tabindex=\"0\""
            " aria-expanded=\"" (boolean @session-open?) "\">"
            "<span class=\"ol-session-glyph\">" (if @session-open? "▾" "▸") "</span>"
@@ -221,7 +221,7 @@
                                 "</div>"))
                          (sort-by (comp name key) buses)))
                   (apply str
-                    (map (fn [{:keys [type id banks query count]}]
+                    (map (fn [{:keys [type id banks query count bank source]}]
                            (str "<div class=\"ol-session-row ol-session-src\">♫ "
                                 (case type
                                   :github    (str "github:" (escape-html id)
@@ -229,11 +229,19 @@
                                                     (str " (" banks " banks)")))
                                   :freesound (str "freesound: " (escape-html query)
                                                   (when count (str " (" count ")")))
+                                  :local     (str "local: " (escape-html (str bank))
+                                                  (if (= "rec" source)
+                                                    " (rec)"
+                                                    (str " (" count ")")))
                                   (escape-html (str id)))
                                 "</div>"))
                          sources))
+                  ;; SMP1: opens the hidden <input webkitdirectory> of repulse.ui.sample-drop
+                  "<button class=\"ol-add-samples\" data-act=\"add-samples\""
+                  " title=\"Add a folder of samples from your disk (or drop it on the window)\">"
+                  "+ add samples…</button>"
                   "</div>"))
-           "</div>"))))
+           "</div>")))
 
 (defn- toggle-session! []
   (swap! session-open? not)
@@ -474,6 +482,9 @@
 
         (= act "session")
         (toggle-session!)
+
+        (= act "add-samples")
+        (some-> (.getElementById js/document "local-samples-input") .click)
 
         (= act "goto-buffer")
         (when-let [view @view-ref]

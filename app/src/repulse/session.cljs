@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [repulse.audio :as audio]
             [repulse.samples :as samples]
+            [repulse.samples-local :as samples-local]
             [repulse.midi :as midi]
             [repulse.specs :as specs]
             [repulse.lisp-patcher :as patcher]))
@@ -248,14 +249,19 @@
 
 (defn share-link
   "{:url u} for base + #v3: hash, or {:error msg} when the URL would exceed
-   max-share-url-length characters."
-  [base snapshot]
-  (let [u (str base (encode-share-hash snapshot))
-        n (count u)]
-    (if (> n max-share-url-length)
-      {:error (str "Share failed: link would be " n " characters (limit "
-                   max-share-url-length "). Export the project as a .repulse file instead.")}
-      {:url u})))
+   max-share-url-length characters. local-names (SMP1) — names of the local
+   sample banks: when the project's code uses one, the result also carries
+   :warning \"Note: :vox is a local sample bank and is not included in the link\"."
+  ([base snapshot] (share-link base snapshot nil))
+  ([base snapshot local-names]
+   (let [u (str base (encode-share-hash snapshot))
+         n (count u)]
+     (if (> n max-share-url-length)
+       {:error (str "Share failed: link would be " n " characters (limit "
+                    max-share-url-length "). Export the project as a .repulse file instead.")}
+       (if-let [w (samples-local/share-warning (map :code (:buffers snapshot)) local-names)]
+         {:url u :warning w}
+         {:url u})))))
 
 ;;; ── Reset ────────────────────────────────────────────────────────────────
 

@@ -7,7 +7,7 @@
 | **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
 | **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
-| **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
+| **M4** Sketchpad | 4 / 7 | SK3, SK4, SK5 |
 
 - **Testing first (2026-12-03):** the Tooling block runs before the remaining milestone
   work. The live AudioWorklet + WASM path (only indirectly tested through
@@ -19,6 +19,10 @@
 - **TL8 delivered (2026-12-03):** comparisons, rounding, `reset`/`restart`, `pace`/`gap`,
   `/` slow in mini-notation, `note` and per-event `bank`; `docs/STRUDEL-PARITY.md` has no 📋 row
   outside M3 any more.
+- **SMP1 delivered (2026-12-05, 🤖👂):** own sample folders (drop / "+ add samples…", stored in
+  IndexedDB), `(rec :name cycles)` from the microphone on the cycle grid, `(local-samples)`,
+  `(forget-samples …)` and loop-region export `(export :song :from :b :to :c)`. Its PR waits for
+  the human check: record a real instrument on the grid and drop a real sample folder.
 - **TEST2 delivered (2026-12-03):** live-path capture and engine counters
   (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
   sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
@@ -155,7 +159,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 17 | [EXP1](docs/ROADMAP-ARCHIVE.md#phase-exp1--export-parity-offline-render-with-wasm-voices--fx--delivered) | ✅ | Export parity: offline render with WASM voices & FX | 🤖 | outline | opus |
 | 18 | [SK1](docs/ROADMAP-ARCHIVE.md#phase-sk1--stem-export--full-song-midi-export--delivered) | ✅ | Stem export & full-song MIDI export | 🤖 | full | sonnet |
 | 19 | [SK2](docs/ROADMAP-ARCHIVE.md#phase-sk2--session-snapshots--eval-history--delivered) | ✅ | Session snapshots & eval history | 🤖 | full | sonnet |
-| 19a | SMP1 | 📋 | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
+| 19a | [SMP1](docs/ROADMAP-ARCHIVE.md#phase-smp1--own-samples-audio-input--loop-region-export--delivered) | ✅ | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
 | 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | outline | sonnet |
 | 21 | SK4 | 📋 | MIDI capture 2: always-on capture | 🤖👂 | outline | sonnet |
 | 22 | SK5 | 📋 | MIDI capture 3: grid & feel detection | 🤖👂 | outline | opus |
@@ -577,27 +581,6 @@ Sit tight with external gear and route tracks to separate outputs where browsers
 - Per-track output routing on multi-channel devices with clear fallback; latency readout
 
 See full spec: [PROMPTS/PHASE-LIVE2.md](PROMPTS/PHASE-LIVE2.md)
-
----
-
-## Phase SMP1 — Own Samples, Audio Input & Loop-Region Export 📋 *planned*
-
-> **Milestone 4** · **Automation:** 🤖👂 auto + human check (real microphone and sample folder)
-
-Use sample folders from your own disk and record cycles from the audio input, both
-stored in the browser and playable like any bank; export only some sections of a song.
-
-**Key additions:**
-- Drag & drop and "Add samples…" (`<input webkitdirectory>`) → local banks in IndexedDB
-  (`samples_idb.cljs`), registered under `local://<bank>/<i>` URLs that `get-buffer!`
-  reads without `fetch` (no CSP change)
-- `(rec :name cycles)`: a second `recorder-processor.js` instance on the microphone
-  input, quantised to the next cycle, take stored as a bank; REC status in the status head
-- `(local-samples)`, `(forget-samples :name)`; share links warn about local banks
-- `(export :song :from :b :to :c)` (section names or bars, offline and `:realtime`) via a
-  pure `song/resolve-bar` shared with `play-from`
-
-See full spec: [PROMPTS/PHASE-SMP1.md](PROMPTS/PHASE-SMP1.md)
 
 ---
 
