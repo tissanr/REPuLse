@@ -4,7 +4,7 @@
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂, ⏸ on hold: Q1 reopened) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂, ⏸ on hold) |
 | **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
@@ -33,9 +33,9 @@
   (ii–V–I, modulation, modes, odd meters, canon) that together use ≥ 55 % of the musical
   built-ins; delivered after the owner's listen check.
 - **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
-  quieter than streaming audio. **On hold since 2026-12-08:** Q2 and Q3 are decided, Q1
-  (always-on limiter with make-up gain) is reopened by the owner; the pipeline skips
-  MST1 until it is back to 📋.
+  quieter than streaming audio. **On hold since 2026-12-08:** all owner decisions are
+  recorded (Q1 revised to an always-on output stage with an off switch,
+  `(master :limiter false)`); the pipeline skips MST1 until the owner sets it back to 📋.
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
@@ -258,7 +258,8 @@ fixed output stage at the end of the master chain brings typical patches to abou
 - `app/src/repulse/loudness.cljs`: BS.1770 / EBU R128 LUFS (momentary, short-term, integrated) and true peak, tested against EBU Tech 3341 signals
 - `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
 - LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
-- **On hold (2026-12-08):** Q1 (always-on limiter + default make-up) reopened by the owner; Q2 (mixdown mastered, stems not) and Q3 (`volume` per browser) decided
+- `(master :limiter false)` turns the output stage off (raw output, as today)
+- **On hold (2026-12-08):** owner decisions recorded — Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
 
 See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
