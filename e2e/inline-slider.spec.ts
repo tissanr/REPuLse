@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase WS3 — inline (slider v min max) widgets, drag write-back, ⌘K S and the
 // inspector ≋ toggle against the real app page.

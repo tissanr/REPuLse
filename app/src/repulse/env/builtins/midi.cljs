@@ -70,26 +70,25 @@
        "mapping MIDI CC…"))
 
    "midi-out"
-   (fn
-     ([ch]   (params/midi-out (leval/unwrap ch)))
-     ([ch p] (params/midi-out (leval/unwrap ch) (leval/unwrap p))))
+   ;; QA6: midi-out requests MIDI access itself (it used to stay silent until
+   ;; another MIDI built-in had granted it).
+   (let [access! (fn [] (-> (midi/ensure-access!)
+                            (.catch (fn [e] (set-output! (str "MIDI error: " e) :error)))))]
+     (fn
+       ([ch]   (access!) (params/midi-out (leval/unwrap ch)))
+       ([ch p] (access!) (params/midi-out (leval/unwrap ch) (leval/unwrap p)))))
 
    "midi-clock-out!"
+   ;; QA6: pulses are timestamped on the audio clock and follow (bpm …) changes
+   ;; at the bar (repulse.audio/start-midi-clock!), no tempo watch needed.
    (fn [on?]
      (let [on (leval/unwrap on?)]
        (if on
          (-> (midi/ensure-access!)
-             (.then (fn [_]
-                      (midi/start-clock! (audio/get-bpm))
-                      ;; Follow later (bpm …) changes while the clock runs
-                      (add-watch audio/scheduler-state ::clock-bpm
-                                 (fn [_ _ old new]
-                                   (when (not= (:cycle-dur old) (:cycle-dur new))
-                                     (midi/update-clock-bpm! (audio/get-bpm)))))))
+             (.then (fn [_] (audio/start-midi-clock!)))
              (.catch (fn [e]
                        (set-output! (str "MIDI error: " e) :error))))
-         (do (remove-watch audio/scheduler-state ::clock-bpm)
-             (midi/stop-clock!)))
+         (audio/stop-midi-clock!))
        nil))
 
    "midi-export"

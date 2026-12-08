@@ -28,9 +28,9 @@ The README is deliberately short: pitch, quick start, documentation index. Refer
 
 ### 2. ROADMAP.md
 
-- **Phase status** — mark phases as delivered (✅) if they were completed. Add a "Delivered:" bullet list summarizing what was built, matching the style of existing phases.
+- **Phase status** — mark phases as delivered (✅) if they were completed. Add a "Delivered:" bullet list summarizing what was built, matching the style of existing phases, and move the section to `docs/ROADMAP-ARCHIVE.md` (see `implement-phase.md` step 6).
 - **New phases** — if new phase prompts were added to `PROMPTS/`, add a section for them in the roadmap with status "planned" or "in progress".
-- Do NOT change the structure or style of existing delivered phases.
+- Do NOT change the structure or style of existing delivered phases (in `docs/ROADMAP-ARCHIVE.md`).
 
 ### 3. CLAUDE.md
 

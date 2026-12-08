@@ -4,7 +4,7 @@
    unknown-voice warning (sound_check.cljs), keyword completion and the tests.
 
    The Rust engine has the same three name lists (FM_PRESETS, KS_PRESETS,
-   DRUM_VOICES in packages/audio/src/lib.rs); voices_test.cljs guards the drift.
+   DRUM_VOICES in packages/audio/src/voices/drum.rs); voices_test.cljs guards the drift.
 
    Trigger strings: \"<voice>[:<positional>]…[:<key>=<value>]…\" — named fields
    in any order, written only when the event has the key."
@@ -155,7 +155,7 @@
 ;;   (bank :synth)         — explicit synth kit (same as no bank)
 ;;   :synth_bd             — one synth hit under any bank
 ;;   (sound :bd 2)         — always a sample
-;; The four original engine voices ("bd" "sd" "hh" "oh" in lib.rs, the
+;; The four original engine voices ("bd" "sd" "hh" "oh" in voices/drum.rs, the
 ;; no-sample fallback before SYN6) are no longer reachable from patterns; the
 ;; engine keeps them only so old trigger strings still play.
 
@@ -232,7 +232,7 @@
 
 (defn unison-layout
   "Pure. Detune and pan of n unison oscillators (SYN6 A3), lowest pitch first:
-   [{:cents :phase :pan} …]. Same formulas as unison_layout in lib.rs."
+   [{:cents :phase :pan} …]. Same formulas as unison_layout in packages/audio/src/dsp/osc.rs."
   [n detune spread]
   (let [n (max 1 (min 7 (Math/round n)))]
     (mapv (fn [i]

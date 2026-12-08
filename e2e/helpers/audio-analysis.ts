@@ -65,6 +65,13 @@ export function assertFinitePcm(buffer: number[]): void {
   }
 }
 
+/** Largest absolute sample-to-sample difference (a click shows up as a jump). */
+export function maxJump(x: ArrayLike<number>): number {
+  let m = 0;
+  for (let i = 1; i < x.length; i += 1) m = Math.max(m, Math.abs(x[i] - x[i - 1]));
+  return m;
+}
+
 /**
  * Magnitude of a single frequency bin (Goertzel algorithm), normalised by the
  * buffer length so values are comparable across buffer sizes.

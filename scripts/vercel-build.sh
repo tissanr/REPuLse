@@ -13,6 +13,8 @@ if ! java -version 2>&1 | grep -q 'version "21'; then
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-cargo install --locked wasm-pack@0.14.0
+# Prebuilt wasm-pack binary (QA7): no `cargo install` from source.
+scripts/install-wasm-pack.sh "$HOME/.local/bin"
+export PATH="$HOME/.local/bin:$PATH"
 npm run build:wasm
 npx shadow-cljs release app embed

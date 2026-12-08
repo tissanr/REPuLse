@@ -380,6 +380,31 @@ in real time.
 **Hover documentation:** hover the mouse over any built-in name to see its signature, a
 description, and an example.
 
+### Argument hints and rhythm names
+
+While the cursor is inside the argument list of a built-in (after the name and a space), a small
+hint above the cursor shows the signature with the argument you are about to type highlighted.
+`(euclidean 5 8 ` shows `(euclidean k n val)` with `val` highlighted; after `:bd ` it switches to
+`(euclidean k n val rot)` with `rot` highlighted. Built-ins with several forms show the one that
+fits the number of arguments typed so far (`(hpq 0.5 ` shows `(hpq q pat)`), `seq` and other
+variadic built-ins keep the repeating argument highlighted, and for keyword options such as
+`(export :song :tail ` the value (`secs`) is highlighted. In nested lists the hint belongs to the
+innermost built-in; after its closing `)` it is the outer one again. **Escape** hides the hint
+until the cursor enters a different list; it also disappears when the cursor leaves the list or
+text is selected. User `def`/`defn` functions get no hint.
+
+Hovering `euclidean` with integer literals adds a line naming the traditional rhythm, taken from
+Toussaint's paper on Euclidean rhythms: `(euclidean 3 8 :bd)` adds `3 in 8 — tresillo (Cuba, West
+Africa)`, `(euclidean 5 8 :bd)` names the cinquillo. A rotation argument gives `rotation 1 of 3 in
+8 — tresillo …`. Hovering `struct` whose first argument is a literal step string (`t`/`1` for a
+hit, `~`/`0`/`f` for a rest) names it when the steps are a Euclidean rhythm or a rotation of one:
+
+```lisp
+(struct "t ~ ~ t ~ ~ t ~" (pure :hh))   ; hover struct: 3 in 8 — tresillo (Cuba, West Africa)
+```
+
+Rhythms the paper does not name (such as `(euclidean 4 8 :bd)`) and non-literal arguments show no line.
+
 ### Command bar
 
 The single-line input below the editor is for **commands you run once** and don't want in your
@@ -709,6 +734,10 @@ Commas are treated as whitespace — `{:a 1, :b 2}` is the same as `{:a 1 :b 2}`
 (>= 4 4)       ; => true
 (not true)     ; => false
 ```
+
+These work on single values. To compare every value of a *pattern* use the pattern
+versions `lt` `gt` `lte` `gte` `eq` `ne` (see
+[Comparisons, rounding and math](#comparisons-rounding-and-math-on-patterns)).
 
 ### Map literals and operations
 
@@ -1205,12 +1234,15 @@ Tidal `|+` / `+|` / `|+|` family, Strudel `.add.in` / `.out` / `.mix` / `.squeez
 | `:out` | the amount | `+\|` |
 | `:mix` | both — event boundaries of either side | `\|+\|` |
 | `:squeeze` | the pattern; a whole cycle of the amount is squeezed into each event | `\|\|+` |
+| `:reset` | the pattern restarts (its current cycle) on every event of the amount | Strudel `.reset` |
+| `:restart` | the pattern restarts from cycle 0 on every event of the amount | Strudel `.restart` |
 
 ```lisp
 (add :in  (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 1 2 3)   → 11 12 23
 (add :out (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 10 20)   → 11 22
 (add :mix (seq 10 20) (seq 1 2 3))   ; both rhythms intersect  → 11 12 22 23
 (add :squeeze (seq 0 7) (seq :c3 :g3)) ; each note becomes a two-note figure
+(add :reset (seq 0 12) (seq :c4 :e4 :g4 :b4)) ; the arpeggio restarts on each amount event: c4 e4 | c5 e5
 ```
 
 Every form has a curried version for `->>`: `(add 7)` and `(add :out "<0 12>")` return
@@ -1219,6 +1251,90 @@ transformers.
 Only the *start* of an event triggers a sound. When a value changes in the middle of an
 event (the `12 → 22` change of the second step under `:in` above), the later fragment
 updates nothing audible — exactly like Tidal.
+
+### Comparisons, rounding and math on patterns
+
+`lt` `gt` `lte` `gte` `eq` `ne` compare every value of a pattern and return `true` /
+`false` values — the booleans `struct`, `mask` and `keep-if` read. The argument order
+follows Strudel's method chaining: `(gt 3 pat)` is `pat.gt(3)`, "true where the value is
+greater than 3". All take the optional mode keyword of `add`.
+
+| Built-in | Result |
+|---|---|
+| `(lt [mode] n pat)` `(gt …)` `(lte …)` `(gte …)` | `true` where value `<` / `>` / `<=` / `>=` n |
+| `(eq [mode] x pat)` `(ne …)` | `true` where value `=` / `not=` x; notes and numbers compare numerically (note keywords by MIDI number), anything else by equality |
+| `(and-pat [mode] b pat)` `(or-pat …)` | boolean and / or of two boolean patterns (the special forms `and` / `or` stay single-value only) |
+| `(keep-if bools pat)` | the events of `pat` where `bools` is true; rhythm from `pat` |
+| `(keep [mode] amt pat)` | keep the value of `pat`; with `:out` the rhythm comes from `amt` |
+| `(round pat)` `(floor pat)` `(ceil pat)` `(log2 pat)` `(abs pat)` | per value; `round` rounds half up (`1.5` → 2, `-1.5` → -1) |
+| `(mod pat n)` `(pow pat n)` | per value; `(mod 3 pat)` reads the same — the pattern is the value |
+
+`round floor ceil log2 abs mod pow` are **dual**: with plain numbers they return a number as
+always (`(floor 2.7)` → `2`, `(mod 7 3)` → `1`, `(pow 2 10)` → `1024`), with a pattern or a
+mini-notation string they return a pattern. Rests and non-numeric values pass through.
+
+```lisp
+(lt 2 (seq 1 2 3))                           ; true false false
+(eq :c3 (seq :c3 :d3))                       ; true false
+(gt :out (seq 0 5) (pure 3))                 ; 2 events (rhythm of the amount): true false
+(struct (gt 3 (irand 8)) (pure :hh))         ; a hat only in cycles where the random value is > 3
+(keep-if (seq true false true false) (seq :a :b :c :d))   ; :a :c
+(->> (range 0 7 sine) (segment 8) round)     ; 8 whole numbers per cycle
+(round (seq 1.4 1.5 -1.5))                   ; 1 2 -1
+(mod (seq 5 7) 3)                            ; 2 1
+(pow 2 (seq 1 2 3))                          ; 1 4 9
+(and-pat (seq true true false false) (seq true false true false))   ; true false false false
+```
+
+Rests stay rests, so `(gt 1 (seq 2 :_))` gives `true :_`.
+
+### `reset` `restart` — retrigger a pattern
+
+`(reset trig pat)` restarts the *current cycle* of `pat` on every true event of `trig`
+(false values and rests are ignored). `(restart trig pat)` starts `pat` from its *first*
+cycle instead. Both also work in `->>` chains.
+
+```lisp
+(reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4))        ; :c4 at step 1, and again at step 4
+(reset (seq 1 :_) (fast 2 (seq :c4 :e4 :g4 :b4)))     ; every cycle starts over at the first half
+(restart (seq 1 :_ :_ 1) (cat (seq :a :b) (seq :c :d))) ; always from the first cycle (:a :b)
+```
+
+### `silence` `gap` `pace` — rests and steps
+
+`silence` is the empty pattern (a value, not a function): `(stack silence (pure :bd))` plays
+only `:bd`. `(gap n)` is silence that counts as `n` steps.
+
+`(pace n pat)` speeds `pat` up or down so that it has `n` steps per cycle. The step count
+comes from how the pattern was built: `seq`, mini-notation sequences (`@` weights summed),
+`pure`, `silence`, `gap` and `polymeter` set it; `fast` and `slow` keep it; every other
+transform drops it. Pacing a pattern without a count is an error.
+
+```lisp
+(pace 4 (seq :a :b :c))             ; 4 steps per cycle: a b c a
+(pace 8 (~ "bd sd hh"))             ; each step lasts 1/8 cycle
+(pace 4 (rev (seq :a :b)))          ; Error: pace: pattern has no step count — build it with seq or mini-notation
+```
+
+### `apply-pat` — apply a function, or a pattern of functions
+
+`(apply-pat f pat)` applies `f` to `pat`. If `f` is a *pattern of functions*, each function
+event is applied to `pat` and plays during that event: `(apply-pat (seq rev identity) (seq :a :b))`.
+(`apply` stays the Lisp call-with-argument-list.)
+
+### `squeeze` and `note`
+
+`(squeeze lookup index-pattern)` is Strudel's `squeeze` — an alias of
+[`inhabit`](#pick--pick-pick-out-pick-restart-pick-reset-inhabit-pick-f).
+
+`(note pat)` is Strudel's `note(…)`: every value becomes a `{:note …}` event, so notes
+combine with `synth` and the parameter functions. Note names stay, numbers are MIDI note
+numbers, mini-notation strings are parsed:
+
+```lisp
+(note "c3 e3 g3")                          ; = (seq :c3 :e3 :g3), as {:note …} events
+(->> (note (seq 48 52 55)) (synth :saw))   ; MIDI 48 52 55 → :c3 :e3 :g3
+```
 
 ---
 
@@ -1642,6 +1758,9 @@ Lisp is the host language and `~` is just another function returning a Pattern.
 (~ "{a b c}%4")      ; polymeter — 4 steps per cycle through a b c: a b c a | b c a b
 (~ "{a b c, d e}")   ; layers with different lengths on the first layer's grid
 (~ "bd(3,8)")        ; euclid — 3 hits in 8 steps; bd(3,8,2) rotates; bd(<3 5>,8) is patterned
+(~ "bd hh/2")        ; slow — :hh lasts two cycles, so it plays every other cycle
+(~ "[bd sd]/2")      ; a whole group slowed: bd in cycle 0, sd in cycle 1
+(~ "<a b>/2")        ; alternation advancing every two cycles
 (~ "hh*8?0.3")       ; ?amount — drop 30% of the hats (the number must touch the ?)
 (~ "[bd | sd sd | hh*3]") ; "|" — one random alternative per cycle
 ```
@@ -1674,6 +1793,12 @@ Mini-notation strings are also accepted directly wherever an argument is pattern
 (~ "bd*3/2")         ; same, exact rational
 (~ "bd@1.5 sd")      ; bd takes 0.6 of the cycle, sd 0.4
 ```
+
+`/` slows an element like `*` speeds it up, and takes decimals too: `"bd/1.5"`. The one
+ambiguity: `"3/2"` is the exact rational 3/2 (the number 1.5), not "3 slowed by 2" — write
+`"[3]/2"` for that. A `/` that is not followed by a number stays part of its word, so slash
+chord names such as `"C/E"` keep working. Strings passed to `seq` are plain values, not
+mini-notation: use `(~ "bd hh/2")`, or a string in a patternable argument.
 
 A token is a number only if the **whole token** is one: `1`, `-2`, `0.5`, `.5` or `3/8`.
 Anything else is a sound name — `"808bd"` is `:808bd` and `"1e3"` is `:1e3`. A
@@ -2178,6 +2303,20 @@ The prefix is a session setting, like `bpm`: it persists across evaluations and 
 reloads until you change it or call `(bank nil)`. Removing a `(bank …)` line from the
 buffer does not clear it.
 
+**Per-event bank.** With a second argument, `(bank prefix pat)` sets the kit on each event
+of one pattern instead of globally, and `prefix` is patternable. The event's bank wins over
+the global prefix:
+
+```lisp
+(bank :tr909 (seq :bd :sd :bd :sd))        ; this pattern on the tr909 kit
+(bank "<tr909 tr808>" (seq :bd :bd))       ; tr909 in cycle 0, tr808 in cycle 1
+(stack (bank :tr909 (seq :bd :_ :bd :_))
+       (bank :tr808 (seq :_ :sd :_ :sd)))  ; two kits at once
+```
+
+Events become maps like `{:note :bd :bank-prefix "tr909"}` (the key is `:bank-prefix`
+because `:bank` already names the sample in `(sound :bd 2)` events).
+
 ### Synth drum kit
 
 REPuLse has a full synthesized drum kit, so a song needs no samples. Eighteen voices,
@@ -2310,6 +2449,21 @@ sample :qa failed to load (HTTP 404 Not Found) — it stays silent until reload
 
 Decoded samples are kept in memory up to about 200 MB; beyond that the least recently played
 ones are dropped and fetched again when they next play.
+
+### Voice limit
+
+The synthesis engine plays at most **256 voices at once**. A note that starts while 256
+voices sound **steals** one: a voice that has already gone silent, else the oldest voice
+that is past its attack (only fading), else the quietest one. The stolen voice fades out
+over 5 ms, so stealing does not click, and every new note sounds. Only a burst of more
+than 64 steals within 5 ms drops a note. Very quiet tails are cut to exact silence
+internally (no slowdown from denormal numbers).
+
+```lisp
+(bpm 120)
+;; 300 notes per cycle, each 4 s long: the oldest notes fade out as new ones start
+(->> (fast 75 (seq :c4 :e4 :g4 :b4)) (synth :sine) (amp 0.02) (decay 4))
+```
 
 ---
 
@@ -2513,7 +2667,7 @@ tuning needed — just name the instrument:
      (amp 0.7))
 
 ;; Rhodes electric piano chord
-(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11)))
+(->> (chord :major7 :c4)
      (synth :epiano)
      (amp 0.5))
 
@@ -3134,10 +3288,14 @@ Synchronise playback to an incoming MIDI clock signal (24 ppqn):
 
 ```lisp
 (midi-sync! true)    ; lock to MIDI clock from connected device
-(midi-sync! false)   ; return to internal BPM
+(midi-sync! false)   ; stop following; the tempo stays at the last synced value
 ```
 
-MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs.
+MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs
+and follows the first one that sends clock pulses. The tempo is the average over one beat
+(24 pulses, using the pulses' own timestamps) and is updated at most once per beat, at the
+next bar like `(bpm …)`. `(midi-sync! false)` stops following immediately; the tempo stays
+where it is. CC mappings (`midi-map`) keep working while synced.
 
 ---
 
@@ -4773,7 +4931,8 @@ Route pattern events as MIDI Note On/Off to external synths or DAWs:
 (->> (seq :c4 :e4 :g4) (midi-out 1) (amp 0.7))
 ```
 
-Note timing aligns with audio playback. Note Off is sent at event end.
+Note timing aligns with audio playback. Note Off is sent at event end. `midi-out` requests
+MIDI access itself the first time it runs (no other MIDI call needed first).
 
 ### MIDI clock output
 
@@ -4781,9 +4940,14 @@ Broadcast 24ppqn MIDI clock so external hardware/DAWs lock to REPuLse tempo:
 
 ```lisp
 (midi-clock-out! true)   ; sends Start (0xFA) + 24ppqn clock pulses
-(bpm 140)                ; clock rate updates automatically
+(bpm 140)                ; clock rate changes at the next bar, with the audio
 (midi-clock-out! false)  ; sends Stop (0xFC) and halts clock
 ```
+
+The pulses are timestamped on the audio clock and sent ahead (exactly 24 per beat,
+aligned with the sound and with `midi-out` notes), so they keep time in a busy or
+background tab. A `(bpm …)` change moves the pulse spacing at the bar where the audio
+changes tempo. The clock runs whether or not a pattern is playing.
 
 ### MIDI file export
 
@@ -4859,8 +5023,11 @@ Lock REPuLse tempo to an external MIDI clock source:
 
 ```lisp
 (midi-sync! true)    ; listen for 24ppqn clock from external device
-(midi-sync! false)   ; stop syncing, return to manual BPM
+(midi-sync! false)   ; stop syncing; the tempo stays at the last synced value
 ```
+
+The tempo is averaged over one beat and updated at most once per beat; see
+[`midi-sync!`](#midi-sync--midi-clock-input) under Tempo control.
 
 ### Freesound
 
@@ -5466,7 +5633,20 @@ Error: seq is not a function  (when called wrong)
 Typo detection uses Levenshtein distance, and the allowed distance grows with the length of
 the name you typed: 1 edit for names of up to 4 letters, 2 for up to 8, 3 for longer ones.
 `(palindrom …)` suggests `palindrome` and `(stakc …)` suggests `stack`, while `(sqe …)` (two
-edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion.
+edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion. When
+two names are equally close, the one sharing the longer prefix with what you typed wins, then
+the alphabetically first: `(sek …)` suggests `seq` (not `set`).
+
+A built-in called with arguments it cannot use names itself and counts the arguments,
+and the underline sits on the name:
+
+```
+Error: off: invalid arguments (1 argument given)
+Error: chord: invalid arguments (3 arguments given)
+Error: signal expects a function of time, e.g. (signal (fn [t] (* t 2)))
+```
+
+Check the built-in's signature in its hover doc (or `docs/ai/builtins.json`).
 
 Unknown sound names are reported as warnings rather than errors — the code still plays:
 

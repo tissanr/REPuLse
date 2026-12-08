@@ -168,6 +168,248 @@
       result)
     result))
 
+(defn host-error-message
+  "The message for an error thrown while calling a function. A host (JS) runtime
+   error — a TypeError, or ClojureScript's \"Invalid arity\" — means the function
+   got arguments it cannot use; its text (\"Cannot read properties of undefined
+   (reading 'cljs$core$IFn$_invoke$arity$1')\") is an implementation detail, so it
+   becomes \"<name>: invalid arguments (n given)\". Typed errors pass through."
+  [e head-name argc]
+  (let [msg (or (.-message e) (str e))]
+    (if (and (nil? (ex-data e))
+             (or (instance? js/TypeError e) (re-find #"^Invalid arity" msg)))
+      (str (or head-name "function") ": invalid arguments ("
+           argc (if (= 1 argc) " argument" " arguments") " given)")
+      msg)))
+
+(declare eval-form)
+
+;; Special forms and calls, one function each (QA7). eval-form below keeps
+;; the dispatch and the branch order.
+
+(defn- eval-symbol
+  "Look a symbol up in the local env, then the session defs; typo hint when undefined."
+  [form env]
+  (let [n    (str form)
+        defs (some-> (:*defs* env) deref)
+        src  (source-of form)]
+    (cond
+      (contains? env n)   (get env n)
+      (contains? defs n)  (get defs n)
+      :else
+      (let [known (concat (filter string? (keys env))
+                          (filter string? (keys defs)))]
+        (throw (ex-info (str "Undefined symbol: " n
+                             (when-let [h (typo-hint n known)]
+                               (str " — did you mean " h "?")))
+                        {:type :eval-error :from (:from src) :to (:to src)}))))))
+
+(defn- eval-def
+  "(def name value): bind name in the session defs; returns the value."
+  [tail env]
+  (let [[sym val-form] tail
+        v (eval-form val-form env)]
+    (when-let [defs (:*defs* env)]
+      (swap! defs assoc (str sym) v))
+    v))
+
+(defn- eval-defn
+  "(defn name [params] body…): sugar for (def name (fn [params] body…))."
+  [tail env]
+  ;; (defn name [params] body...) — sugar for (def name (fn [params] body...))
+  (let [[name-sym params & body] tail
+        f (make-closure params body env (str name-sym))]
+    (when-let [defs (:*defs* env)]
+      (swap! defs assoc (str name-sym) f))
+    f))
+
+(defn- eval-let
+  "(let [bindings…] body…): sequential local bindings."
+  [tail env]
+  (let [[bindings & body] tail]
+    (loop [pairs (partition 2 bindings) local env]
+      (if (empty? pairs)
+        (last (map #(eval-form % local) body))
+        (let [[s vf] (first pairs)]
+          (recur (rest pairs) (assoc local (str s) (eval-form vf local))))))))
+
+(defn- eval-if
+  "(if test then else?)."
+  [tail env]
+  (let [[c t e] tail]
+    ;; unwrap needed: a SourcedVal wrapping false/nil would be truthy as a record
+    (if (unwrap (eval-form c env))
+      (eval-form t env)
+      (when e (eval-form e env)))))
+
+(defn- eval-and
+  "(and forms…): short-circuit, returns the deciding value."
+  [tail env]
+  (loop [forms tail]
+    (if (empty? forms)
+      true
+      (let [value (eval-form (first forms) env)]
+        (if (empty? (rest forms))
+          value
+          (if (unwrap value)
+            (recur (rest forms))
+            value))))))
+
+(defn- eval-or
+  "(or forms…): short-circuit, returns the deciding value."
+  [tail env]
+  (loop [forms tail]
+    (if (empty? forms)
+      nil
+      (let [value (eval-form (first forms) env)]
+        (if (or (unwrap value) (empty? (rest forms)))
+          value
+          (recur (rest forms)))))))
+
+(defn- eval-threading
+  "(->> …) / (-> …): rewrite into nested calls, then evaluate."
+  [form head tail env]
+  ;; Threading is a syntactic rewrite (QA1): (->> x (f a) g) evaluates
+  ;; (g (f a x)), so errors highlight, macros expand and keyword steps work.
+  (if (empty? tail)
+    (throw (ex-info (str head " needs at least one argument")
+                    (merge {:type :eval-error}
+                           (select-keys (source-of form) [:from :to]))))
+    (eval-form (thread-form (if (= "->>" (str head)) :last :first) tail) env)))
+
+(defn- eval-defmacro
+  "(defmacro name [params] body): store a macro function."
+  [tail env]
+  ;; (defmacro name [params] body)
+  ;; Stores a macro function that receives unevaluated argument forms.
+  (let [[name-sym params & body] tail
+        macro-fn (make-closure params body env (str name-sym))]
+    (when-let [macros (:*macros* env)]
+      (swap! macros assoc (str name-sym) macro-fn))
+    nil))
+
+(defn- eval-master
+  "(master (fx …) …): Phase WS2 global effect chain."
+  [form tail env]
+  ;; (master (fx …) …) — Phase WS2. Only (fx …) children; they run in order.
+  ;; The app hook :*master-fn* (repulse.env.builtins.fx/run-master!) enforces one
+  ;; master per evaluation and returns the result string; without it → nil.
+  (let [msrc (source-of form)]
+    (doseq [child tail]
+      (when-not (fx-form? child)
+        (throw (ex-info (str "master only takes (fx …) forms — got " (form-str child))
+                        (merge {:type :eval-error}
+                               (select-keys (or (source-of child) msrc) [:from :to]))))))
+    (let [run (fn []
+                (doseq [child tail]
+                  (let [r (eval-form child env)]
+                    (when (core/pattern? (unwrap r))
+                      (throw (ex-info (str "master only takes global (fx …) forms — "
+                                           (form-str child)
+                                           " is a per-track effect; put it in the track's ->> chain")
+                                      (merge {:type :eval-error}
+                                             (select-keys (source-of child) [:from :to]))))))))]
+      (if-let [mf (:*master-fn* env)]
+        (mf msrc (count tail) run)
+        (do (run) nil)))))
+
+(defn- eval-defsynth
+  "(defsynth name [params] body…): register a synth definition."
+  [tail env]
+  ;; (defsynth name [params] body...)
+  ;; Registers a synth definition. The body (unevaluated AST) and the
+  ;; current env are stored so the audio layer can build the Web Audio graph.
+  (let [[name-sym params & body] tail
+        synth-name  (keyword (str name-sym))
+        param-names (mapv str params)]
+    (when-let [synths (:*synths* env)]
+      (swap! synths assoc synth-name {:params param-names :body body :env env}))
+    ;; Notify the audio layer (wired in by app.cljs via :*register-synth-fn*)
+    (when-let [reg-fn (:*register-synth-fn* env)]
+      (reg-fn synth-name param-names body env))
+    ;; Expose the name in defs so it's visible to the Lisp user
+    (when-let [defs (:*defs* env)]
+      (swap! defs assoc (str name-sym) synth-name))
+    synth-name))
+
+(defn- eval-loop
+  "(loop [bindings…] body…): recursion point for recur."
+  [tail env]
+  ;; (loop [bindings...] body...)
+  ;; Establishes a recursion point. `recur` jumps back with new binding values.
+  (let [[bindings & body] tail
+        pairs        (partition 2 bindings)
+        binding-names (mapv (fn [[s _]] (str s)) pairs)]
+    (loop [current-vals (mapv (fn [[_ vf]] (eval-form vf env)) pairs)
+           iterations   0]
+      (when (> iterations max-loop-iterations)
+        (throw (ex-info (str "loop exceeded " max-loop-iterations
+                             " iterations")
+                        {:type :eval-error})))
+      (let [local (reduce (fn [e [n v]] (assoc e n v))
+                          (assoc env :*in-loop* true)
+                          (map vector binding-names current-vals))
+            result (reduce (fn [_ form]
+                             (let [r (eval-form form local)]
+                               (if (recur-sentinel? r)
+                                 (reduced r)
+                                 r)))
+                           nil body)]
+        (if (recur-sentinel? result)
+          (recur (::args result) (inc iterations))
+          result)))))
+
+(defn- eval-recur
+  "(recur exprs…): jump back to the enclosing loop."
+  [form tail env]
+  ;; (recur expr...) — jump to enclosing loop with new binding values
+  (if (:*in-loop* env)
+    (recur-sentinel (mapv #(eval-form % env) tail))
+    (throw (ex-info "recur outside loop"
+                    (merge {:type :eval-error}
+                           (select-keys (source-of form) [:from :to]))))))
+
+(defn- eval-call
+  "Function call: parenthesized numeric list, macro expansion, function application or keyword lookup."
+  [form head tail env]
+  (let [head-name (when (symbol? head) (str head))
+        macros    (some-> (:*macros* env) deref)]
+    (if (and (sourced? head)
+             (every? #(number? (unwrap %)) form))
+      ;; Parenthesized numeric lists are useful for data passed to host
+      ;; APIs, e.g. waveshaper curves: (-1.0 -0.5 0 0.5 1.0).
+      (map #(eval-form % env) form)
+      (if-let [macro-fn (and head-name macros (get macros head-name))]
+      ;; Macro expansion: call with unevaluated forms, then eval the result
+        (let [expanded (apply macro-fn tail)]
+          (eval-form expanded env))
+      ;; Normal function call
+        (let [f   (eval-form head env)
+              src (source-of head)
+              raw (unwrap f)]
+          (cond
+            (fn? f)
+            (try
+              (with-call-source (apply f (map #(eval-form % env) tail)) form)
+              (catch :default e
+                ;; Re-throw with the source position of the call head,
+                ;; unless the error already carries a more specific range.
+                (let [data (ex-data e)
+                      loc  (if (contains? data :from)
+                             (select-keys data [:from :to])
+                             {:from (:from src) :to (:to src)})]
+                  (throw (ex-info (host-error-message e head-name (count tail))
+                                  (merge {:type :eval-error} loc))))))
+            ;; Keywords as lookup functions: (:key m) -> (get m :key [default])
+            (keyword? raw)
+            (let [[m & more] (map #(unwrap (eval-form % env)) tail)]
+              (if (seq more)
+                (get m raw (first more))
+                (get m raw)))
+            :else
+            (throw (ex-info (not-a-function-msg head f)
+                            {:type :eval-error :from (:from src) :to (:to src)}))))))))
+
 (defn eval-form [form env]
   (cond
     ;; SourcedVal from reader — treat as literal, pass through as-is
@@ -188,19 +430,7 @@
                   form))
 
     (symbol? form)
-    (let [n    (str form)
-          defs (some-> (:*defs* env) deref)
-          src  (source-of form)]
-      (cond
-        (contains? env n)   (get env n)
-        (contains? defs n)  (get defs n)
-        :else
-        (let [known (concat (filter string? (keys env))
-                            (filter string? (keys defs)))]
-          (throw (ex-info (str "Undefined symbol: " n
-                               (when-let [h (typo-hint n known)]
-                                 (str " — did you mean " h "?")))
-                          {:type :eval-error :from (:from src) :to (:to src)})))))
+    (eval-symbol form env)
 
     (seq? form)
     (let [[head & tail] form]
@@ -208,58 +438,26 @@
       ;; builtin_meta.edn.
       (case (when (symbol? head) (str head))
         "def"
-        (let [[sym val-form] tail
-              v (eval-form val-form env)]
-          (when-let [defs (:*defs* env)]
-            (swap! defs assoc (str sym) v))
-          v)
+        (eval-def tail env)
 
         "defn"
-        ;; (defn name [params] body...) — sugar for (def name (fn [params] body...))
-        (let [[name-sym params & body] tail
-              f (make-closure params body env (str name-sym))]
-          (when-let [defs (:*defs* env)]
-            (swap! defs assoc (str name-sym) f))
-          f)
+        (eval-defn tail env)
 
         "let"
-        (let [[bindings & body] tail]
-          (loop [pairs (partition 2 bindings) local env]
-            (if (empty? pairs)
-              (last (map #(eval-form % local) body))
-              (let [[s vf] (first pairs)]
-                (recur (rest pairs) (assoc local (str s) (eval-form vf local)))))))
+        (eval-let tail env)
 
         ("fn" "lambda")
         (let [[params & body] tail]
           (make-closure params body env))
 
         "if"
-        (let [[c t e] tail]
-          ;; unwrap needed: a SourcedVal wrapping false/nil would be truthy as a record
-          (if (unwrap (eval-form c env))
-            (eval-form t env)
-            (when e (eval-form e env))))
+        (eval-if tail env)
 
         "and"
-        (loop [forms tail]
-          (if (empty? forms)
-            true
-            (let [value (eval-form (first forms) env)]
-              (if (empty? (rest forms))
-                value
-                (if (unwrap value)
-                  (recur (rest forms))
-                  value)))))
+        (eval-and tail env)
 
         "or"
-        (loop [forms tail]
-          (if (empty? forms)
-            nil
-            (let [value (eval-form (first forms) env)]
-              (if (or (unwrap value) (empty? (rest forms)))
-                value
-                (recur (rest forms))))))
+        (eval-or tail env)
 
         "quote"
         ;; (quote form) — return form unevaluated (no SourcedVal stripping)
@@ -269,138 +467,29 @@
         (last (map #(eval-form % env) tail))
 
         ("->>" "->")
-        ;; Threading is a syntactic rewrite (QA1): (->> x (f a) g) evaluates
-        ;; (g (f a x)), so errors highlight, macros expand and keyword steps work.
-        (if (empty? tail)
-          (throw (ex-info (str head " needs at least one argument")
-                          (merge {:type :eval-error}
-                                 (select-keys (source-of form) [:from :to]))))
-          (eval-form (thread-form (if (= "->>" (str head)) :last :first) tail) env))
+        (eval-threading form head tail env)
 
         "quasiquote"
         ;; Produced by the ` reader macro
         (expand-quasiquote (first tail) env)
 
         "defmacro"
-        ;; (defmacro name [params] body)
-        ;; Stores a macro function that receives unevaluated argument forms.
-        (let [[name-sym params & body] tail
-              macro-fn (make-closure params body env (str name-sym))]
-          (when-let [macros (:*macros* env)]
-            (swap! macros assoc (str name-sym) macro-fn))
-          nil)
+        (eval-defmacro tail env)
 
         "master"
-        ;; (master (fx …) …) — Phase WS2. Only (fx …) children; they run in order.
-        ;; The app hook :*master-fn* (repulse.env.builtins.fx/run-master!) enforces one
-        ;; master per evaluation and returns the result string; without it → nil.
-        (let [msrc (source-of form)]
-          (doseq [child tail]
-            (when-not (fx-form? child)
-              (throw (ex-info (str "master only takes (fx …) forms — got " (form-str child))
-                              (merge {:type :eval-error}
-                                     (select-keys (or (source-of child) msrc) [:from :to]))))))
-          (let [run (fn []
-                      (doseq [child tail]
-                        (let [r (eval-form child env)]
-                          (when (core/pattern? (unwrap r))
-                            (throw (ex-info (str "master only takes global (fx …) forms — "
-                                                 (form-str child)
-                                                 " is a per-track effect; put it in the track's ->> chain")
-                                            (merge {:type :eval-error}
-                                                   (select-keys (source-of child) [:from :to]))))))))]
-            (if-let [mf (:*master-fn* env)]
-              (mf msrc (count tail) run)
-              (do (run) nil))))
+        (eval-master form tail env)
 
         "defsynth"
-        ;; (defsynth name [params] body...)
-        ;; Registers a synth definition. The body (unevaluated AST) and the
-        ;; current env are stored so the audio layer can build the Web Audio graph.
-        (let [[name-sym params & body] tail
-              synth-name  (keyword (str name-sym))
-              param-names (mapv str params)]
-          (when-let [synths (:*synths* env)]
-            (swap! synths assoc synth-name {:params param-names :body body :env env}))
-          ;; Notify the audio layer (wired in by app.cljs via :*register-synth-fn*)
-          (when-let [reg-fn (:*register-synth-fn* env)]
-            (reg-fn synth-name param-names body env))
-          ;; Expose the name in defs so it's visible to the Lisp user
-          (when-let [defs (:*defs* env)]
-            (swap! defs assoc (str name-sym) synth-name))
-          synth-name)
+        (eval-defsynth tail env)
 
         "loop"
-        ;; (loop [bindings...] body...)
-        ;; Establishes a recursion point. `recur` jumps back with new binding values.
-        (let [[bindings & body] tail
-              pairs        (partition 2 bindings)
-              binding-names (mapv (fn [[s _]] (str s)) pairs)]
-          (loop [current-vals (mapv (fn [[_ vf]] (eval-form vf env)) pairs)
-                 iterations   0]
-            (when (> iterations max-loop-iterations)
-              (throw (ex-info (str "loop exceeded " max-loop-iterations
-                                   " iterations")
-                              {:type :eval-error})))
-            (let [local (reduce (fn [e [n v]] (assoc e n v))
-                                (assoc env :*in-loop* true)
-                                (map vector binding-names current-vals))
-                  result (reduce (fn [_ form]
-                                   (let [r (eval-form form local)]
-                                     (if (recur-sentinel? r)
-                                       (reduced r)
-                                       r)))
-                                 nil body)]
-              (if (recur-sentinel? result)
-                (recur (::args result) (inc iterations))
-                result))))
+        (eval-loop tail env)
 
         "recur"
-        ;; (recur expr...) — jump to enclosing loop with new binding values
-        (if (:*in-loop* env)
-          (recur-sentinel (mapv #(eval-form % env) tail))
-          (throw (ex-info "recur outside loop"
-                          (merge {:type :eval-error}
-                                 (select-keys (source-of form) [:from :to])))))
+        (eval-recur form tail env)
 
         ;; Function call — check macros first, then eval as function
-        (let [head-name (when (symbol? head) (str head))
-              macros    (some-> (:*macros* env) deref)]
-          (if (and (sourced? head)
-                   (every? #(number? (unwrap %)) form))
-            ;; Parenthesized numeric lists are useful for data passed to host
-            ;; APIs, e.g. waveshaper curves: (-1.0 -0.5 0 0.5 1.0).
-            (map #(eval-form % env) form)
-            (if-let [macro-fn (and head-name macros (get macros head-name))]
-            ;; Macro expansion: call with unevaluated forms, then eval the result
-              (let [expanded (apply macro-fn tail)]
-                (eval-form expanded env))
-            ;; Normal function call
-              (let [f   (eval-form head env)
-                    src (source-of head)
-                    raw (unwrap f)]
-                (cond
-                  (fn? f)
-                  (try
-                    (with-call-source (apply f (map #(eval-form % env) tail)) form)
-                    (catch :default e
-                      ;; Re-throw with the source position of the call head,
-                      ;; unless the error already carries a more specific range.
-                      (let [data (ex-data e)
-                            loc  (if (contains? data :from)
-                                   (select-keys data [:from :to])
-                                   {:from (:from src) :to (:to src)})]
-                        (throw (ex-info (.-message e)
-                                        (merge {:type :eval-error} loc))))))
-                  ;; Keywords as lookup functions: (:key m) -> (get m :key [default])
-                  (keyword? raw)
-                  (let [[m & more] (map #(unwrap (eval-form % env)) tail)]
-                    (if (seq more)
-                      (get m raw (first more))
-                      (get m raw)))
-                  :else
-                  (throw (ex-info (not-a-function-msg head f)
-                                  {:type :eval-error :from (:from src) :to (:to src)})))))))))
+        (eval-call form head tail env)))
 
     :else
     (throw (ex-info (str "Cannot evaluate: " (pr-str form)) {:type :eval-error}))))

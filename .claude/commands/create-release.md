@@ -10,7 +10,7 @@ description: Create a GitHub release — drafts notes from delivered phases, bum
 - Latest release date: !`gh release list --limit 1 --json publishedAt --jq '.[0].publishedAt'`
 - Latest tag ref: !`git describe --tags --abbrev=0`
 - package.json version on this branch: !`npm pkg get version`
-- Delivered phases (ROADMAP.md): !`grep -E "^## Phase .*✅ \*delivered\*" ROADMAP.md`
+- Delivered phases (ROADMAP.md + archive): !`grep -hE "^## Phase .*✅ \*delivered\*" ROADMAP.md docs/ROADMAP-ARCHIVE.md`
 - Arguments provided by user: $ARGUMENTS
 
 ## Your task
