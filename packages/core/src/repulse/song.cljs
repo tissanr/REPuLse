@@ -1,7 +1,8 @@
 (ns repulse.song
   "Song form: named sections with bar lengths and per-section track lists.
    Pure — no audio, no DOM, no Lisp. 1 bar = 1 cycle; bars are 0-based integers."
-  (:require [repulse.core :as core]))
+  (:require [repulse.core :as core]
+            [repulse.edit-distance :as edit-distance]))
 
 ;;; ── Helpers ───────────────────────────────────────────────────────
 
@@ -242,6 +243,50 @@
 
 (defn section-start-bar [song section-name]
   (some #(when (= section-name (:name %)) (:start %)) (:sections song)))
+
+(defn- section-end-bar-from
+  "End bar of the first section named section-name that starts at or after
+   bar `after`; else the end bar of the first section with that name; nil when
+   no section has that name."
+  [song section-name after]
+  (let [named (filter #(= section-name (:name %)) (:sections song))]
+    (:end (or (first (filter #(>= (:start %) after) named))
+              (first named)))))
+
+(defn resolve-bar
+  "Pure (SMP1). Resolve a section name or a bar number against song.
+   opts — {:who \"play-from\" (prefix of the range / type errors)
+           :role :from (default) | :to
+           :after bar (for :to: the :from bar)}
+   :from — a keyword is the start bar of the first section with that name; an
+           integer must lie in 0 … total−1.
+   :to   — a keyword is the end bar of the first section with that name that
+           starts at or after :after (so the section is included); an integer
+           is an exclusive end bar in 0 … total.
+   → {:bar n} or {:error msg}. An unknown name gets play-from's typo hint."
+  [song target {:keys [who role after] :or {who "play-from" role :from after 0}}]
+  (let [total (:total song)]
+    (cond
+      (keyword? target)
+      (if-let [bar (if (= :to role)
+                     (section-end-bar-from song target after)
+                     (section-start-bar song target))]
+        {:bar bar}
+        (let [names (mapv (comp kw-str :name) (:sections song))
+              hint  (edit-distance/typo-hint (kw-str target) names)]
+          {:error (str "Unknown section " (kw-str target)
+                       (if hint
+                         (str " — did you mean " hint "?")
+                         (str " — sections: " (apply str (interpose " " names)))))}))
+
+      (and (number? target) (integer? target))
+      (let [hi (if (= :to role) total (dec total))]
+        (if (<= 0 target hi)
+          {:bar target}
+          {:error (str who ": bar " target " is outside the song (0–" hi ")")}))
+
+      :else
+      {:error (str who ": expected a section name or a bar number")})))
 
 (defn section-at-bar
   "Section with start ≤ bar < end, or nil. No wrapping."

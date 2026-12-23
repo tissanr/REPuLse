@@ -74,23 +74,34 @@
   (when-let [{:keys [plugin reason]} (:fail plan)]
     (plugin-failure plugin reason)))
 
+(defn job-bars
+  "SMP1. [from-bar to-bar) of a :song job: :from-bar / :to-bar when the job is a
+   loop-region export, else the whole song."
+  [{:keys [from-bar to-bar] s :song}]
+  [(or from-bar 0) (or to-bar (song/song-length s))])
+
 (defn job-frames
   "Frames of the rendered result (without pre-roll) for a job at sample rate sr."
-  [{:keys [kind n tail cycle-dur] s :song} sr]
+  [{:keys [kind n tail cycle-dur] s :song :as job} sr]
   (case kind
     :cycles (audio/export-frames (* n cycle-dur) sr)
-    :song   (audio/export-frames (+ (song/song-duration-secs s (/ 240.0 cycle-dur))
-                                    (or tail 0))
-                                 sr)))
+    :song   (let [[a b] (job-bars job)]
+              (audio/export-frames (+ (song/song-duration-secs (assoc s :total (- b a))
+                                                               (/ 240.0 cycle-dur))
+                                      (or tail 0))
+                                   sr))))
 
 (defn job-events
   "Pure. The export's onsets as [{:track kw :event ev :t secs}] with t relative
    to bar 0 (exports ignore mute, E12).
-   :cycles — cycles 0…n−1 of every track; :song — one pass of the song.
+   :cycles — cycles 0…n−1 of every track; :song — one pass of the song, or
+   bars from-bar … to-bar−1 of it (SMP1), with t relative to from-bar. Song-time
+   automation and fills are functions of the song bar, so a range renders them
+   as if the song had played from bar 0.
    With on-error (fn [track-kw error]), a track whose query throws is left out
    of that cycle and reported; the export goes on (QA1 decision 4)."
   ([job] (job-events job nil))
-  ([{:keys [kind tracks n cycle-dur] s :song} on-error]
+  ([{:keys [kind tracks n cycle-dur] s :song :as job} on-error]
    (case kind
      :cycles
      (vec
@@ -107,11 +118,12 @@
         {:track kw :event ev :t t}))
 
      :song
-     (vec
-      (for [bar (range (song/song-length s))
-            {:keys [track event]} (song/song-onsets s tracks #{} bar on-error)]
-        {:track track :event event
-         :t (* (core/rat->float (:start (:whole event))) cycle-dur)})))))
+     (let [[a b] (job-bars job)]
+       (vec
+        (for [bar (range a b)
+              {:keys [track event]} (song/song-onsets s tracks #{} bar on-error)]
+          {:track track :event event
+           :t (* (- (core/rat->float (:start (:whole event))) a) cycle-dur)}))))))
 
 ;;; ── Graph building ─────────────────────────────────────────────────────
 
@@ -247,6 +259,7 @@
 (defn render!
   "job — {:kind :cycles|:song, :tracks {kw pattern}, :song s (for :song), :n n,
           :tail secs, :cycle-dur cd,
+          :from-bar a :to-bar b (SMP1: only bars a … b−1 of the song),
           :stem kw (SK1: play only this track, build only its FX chain),
           :master? false (SK1: no global chain, unity master gain)}
    → Promise<{:left Float32Array :right Float32Array :sample-rate sr :frames n}>;

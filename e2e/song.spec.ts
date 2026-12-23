@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from './helpers/coverage';
-import { assertFinitePcm, goertzel, mixMono, rms } from './helpers/audio-analysis';
+import { assertFinitePcm, goertzel, mixMono, parseWav16, rms } from './helpers/audio-analysis';
+import { loadApp } from './helpers/app-export';
 
 // Phase SONG1 — song form at event level (TEST1 harness, pure) and the
 // real-time (export :song) capture against a real AudioContext + WASM worklet.
@@ -168,4 +170,74 @@ test('(export :song) captures one pass of WASM output in real time', async ({ pa
   expect(f220).toBeGreaterThan(0);
   expect(f440).toBeGreaterThanOrEqual(0.1 * f220);
   expect(f660).toBeGreaterThanOrEqual(0.1 * f220);
+});
+
+// ── Phase SMP1: loop-region export (export :song :from … :to …) ────────────
+// Full app (/), the real (export …) built-in. Song R: :a 4 bars (kick on every
+// beat), :b 8 bars (snare on the 2nd quarter only), :c 4 bars (kick). At 480 BPM
+// a bar is 0.5 s, so :b is 4.0 s; its first onset is 1/4 bar = 0.125 s in. A
+// render that started at bar 0 would begin with a kick at 0 s.
+
+const R = `(bpm 480)
+(track :kick (seq :bd :bd :bd :bd))
+(track :snare (seq :_ :sd :_ :_))
+(song (section :a 4 [:kick]) (section :b 8 [:snare]) (section :c 4 [:kick]))
+`;
+
+async function exportNamed(page: Page, code: string, timeout = 45_000) {
+  await page.evaluate((t) => {
+    const v = window.__REPULSE_EDITOR__;
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t }, selection: { anchor: 0 } });
+    v.focus();
+  }, code);
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout }),
+    page.keyboard.press('Alt+Enter'),
+  ]);
+  const wav = parseWav16(readFileSync((await download.path())!));
+  return { name: download.suggestedFilename(), wav, mono: mixMono(wav.left, wav.right) };
+}
+
+/** Seconds of the first sample above threshold. */
+function firstOnset(mono: number[], sampleRate: number, threshold = 0.02): number {
+  const i = mono.findIndex((x) => Math.abs(x) > threshold);
+  return i < 0 ? Infinity : i / sampleRate;
+}
+
+test.describe('SMP1 loop-region export', () => {
+  test('(export :song :from :b :to :b) renders only section :b plus the tail; :realtime of bars 4–12 matches', async ({ page }) => {
+    test.setTimeout(120_000);
+    await loadApp(page);
+    const off = await exportNamed(page, `${R}(export :song :from :b :to :b :tail 0.5)`);
+    expect(off.name).toBe('repulse-song-b-b.wav');
+    const sr = off.wav.sampleRate;
+    expect(Math.abs(off.wav.frames - Math.round(4.5 * sr))).toBeLessThanOrEqual(128);
+    expect(firstOnset(off.mono, sr)).toBeGreaterThan(0.115);
+    expect(firstOnset(off.mono, sr)).toBeLessThan(0.14);
+    await expect(page.locator('#output')).toHaveText('exported song — bars 4–11 of 16, 4.5 s (offline)');
+
+    const live = await exportNamed(page, `${R}(export :song :from 4 :to 12 :tail 0.5 :realtime)`, 60_000);
+    expect(live.name).toBe('repulse-song-bars4-12.wav');
+    expect(Math.abs(live.wav.frames - off.wav.frames)).toBeLessThanOrEqual(128);
+    expect(Math.abs(firstOnset(live.mono, sr) - firstOnset(off.mono, sr))).toBeLessThan(0.02);
+    expect(rms(live.mono)).toBeGreaterThan(0.001);
+  });
+
+  test('range errors: unknown section with the typo hint, :to before :from', async ({ page }) => {
+    await loadApp(page);
+    const out = page.locator('#output');
+    for (const [code, msg] of [
+      ['(export :song :from :bb)', 'Error: Unknown section :bb — did you mean :b?'],
+      ['(export :song :from :c :to :a)', 'Error: :to must come after :from'],
+    ]) {
+      await page.evaluate((t) => {
+        const v = window.__REPULSE_EDITOR__;
+        v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } });
+        v.focus();
+      }, `${R}${code}`);
+      await page.keyboard.press('Alt+Enter');
+      await expect(out).toHaveText(msg);
+      await page.evaluate(() => window.__REPULSE_APP__.evaluate('(stop)'));
+    }
+  });
 });

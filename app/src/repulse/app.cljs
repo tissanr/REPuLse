@@ -3,6 +3,9 @@
             [repulse.fx :as fx]
             [repulse.midi :as midi]
             [repulse.samples :as samples]
+            [repulse.samples-idb :as samples-idb]
+            [repulse.samples-store :as samples-store]
+            [repulse.ui.sample-drop :as sample-drop]
             [repulse.voices :as voices]
             [repulse.plugins :as plugins]
             [repulse.session :as session]
@@ -149,18 +152,22 @@
 
 (defn share! []
   (let [base (str (.-origin js/location) (.-pathname js/location))
-        {:keys [url error]} (session/share-link base (session/build-session-snapshot))]
+        {:keys [url error warning]} (session/share-link base (session/build-session-snapshot)
+                                                        (keys @samples/local-banks))]
     (cond
       error
       (set-output! error :error)
 
       (.-clipboard js/navigator)
       (-> (.writeText (.-clipboard js/navigator) url)
-          (.then (fn [] (set-output! (str "URL copied to clipboard") :success)))
-          (.catch (fn [_] (dialog/prompt! "Copy this URL:" url))))
+          (.then (fn [] (if warning
+                          (set-output! (str "URL copied to clipboard. " warning) :warning)
+                          (set-output! (str "URL copied to clipboard") :success))))
+          (.catch (fn [_] (dialog/prompt! (if warning (str warning ". Copy this URL:") "Copy this URL:")
+                                          url))))
 
       :else
-      (dialog/prompt! "Copy this URL:" url))))
+      (dialog/prompt! (if warning (str warning ". Copy this URL:") "Copy this URL:") url))))
 
 ;;; App bootstrap
 
@@ -431,6 +438,32 @@
                                               #js {:sampleRate sample-rate
                                                    :left  (js/Array.from left)
                                                    :right (js/Array.from right)}))))
+                 ;; Phase SMP1 (e2e/local-samples.spec.ts, e2e/rec.spec.ts):
+                 ;; the stored local banks, one stored file decoded, the
+                 ;; (rec …) state and the timing of the last take.
+                 :localBanks   (fn [] (-> (samples-store/init!)
+                                          (.then (fn [_] (samples-idb/list-banks)))
+                                          (.then clj->js)))
+                 :localSample  (fn [bank i]
+                                 (-> (samples-idb/get-blob bank i)
+                                     (.then (fn [^js blob]
+                                              (when blob
+                                                (-> (.arrayBuffer blob)
+                                                    (.then #(.decodeAudioData (audio/get-ctx) %))
+                                                    (.then (fn [^js buf]
+                                                             #js {:sampleRate (.-sampleRate buf)
+                                                                  :frames     (.-length buf)
+                                                                  :left       (js/Array.from (.getChannelData buf 0))}))))))))
+                 :inputRec     (fn [] (clj->js @audio/input-rec))
+                 :lastTake     (fn [] (when-let [t @audio/last-take]
+                                        #js {:gridTime   (:grid-time t)
+                                             :cycle      (:cycle t)
+                                             :frames     (:frames t)
+                                             :startFrame (:start-frame t)
+                                             :sampleRate (:sample-rate t)
+                                             :latency    (:latency t)
+                                             :late       (:late t)}))
+                 :cycleTime    (fn [c] (tempo/time-at-cycle @audio/scheduler-state c))
                  :audioBackend (fn [] (if (and @audio/worklet-ready? @audio/recorder-node)
                                         "audioworklet+wasm" "js"))
                  ;; Phase SK1 (e2e/stems-midi.spec.ts): the last song buffer's
@@ -453,6 +486,11 @@
 
     ;; Register the project getter for session snapshots
     (reset! session/project-fn buffers/current-project)
+
+    ;; Phase SMP1: local sample banks (IndexedDB) — register the stored banks
+    ;; (nothing is decoded), then accept dropped folders / "+ add samples…"
+    (samples-store/init!)
+    (sample-drop/init! set-output!)
 
     ;; Phase SK2: eval history + snapshots (IndexedDB, in-memory fallback)
     (history-panel/init! {:set-output! set-output!})
@@ -604,6 +642,7 @@
   (add-watch samples/active-bank-prefix ::workspace (fn [_ _ _ _] (status-head/schedule-render!)))
   (add-watch audio/worklet-ready?       ::workspace (fn [_ _ _ _] (status-head/schedule-render!)))
   (add-watch samples/loaded-sources     ::workspace (fn [_ _ _ _] (outline-panel/schedule-render!)))
+  (add-watch audio/input-rec            ::workspace (fn [_ _ _ _] (status-head/schedule-render!)))
   (add-watch midi/cc-mappings           ::workspace (fn [_ _ _ _] (outline-panel/schedule-render!)))
 
   (timeline/render-track-panel!)

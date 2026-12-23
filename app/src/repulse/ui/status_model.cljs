@@ -6,6 +6,7 @@
             bpm-of, BPM-MIN, BPM-MAX, parse-bpm, step-bpm, latency-text,
             progress-segments, segment-cue-bar, section-cue-bar."
   (:require [clojure.string :as str]
+            [repulse.samples-local :as samples-local]
             [repulse.song :as song]))
 
 ;;; Song position
@@ -27,13 +28,19 @@
         "▶ song · starting"))))
 
 (defn rec-status-text
-  "\"● REC 12.0 / 50.0 s\" while an (export :song) capture runs, or nil."
+  "\"● REC vox 1/2\" while a (rec …) take records (SMP1, :input-rec — the
+   repulse.audio/input-rec value, merged into state by the caller), \"● REC
+   12.0 / 50.0 s\" while an (export :song) capture runs, or nil."
   [state now]
-  (when-let [{:keys [status start-time end-time]} (:capture state)]
-    (if (= :recording status)
-      (str "● REC " (.toFixed (max 0 (- now start-time)) 1)
-           " / " (.toFixed (- end-time start-time) 1) " s")
-      "● REC waiting")))
+  (if-let [take (:input-rec state)]
+    (str "● " (if (:grid-time take)
+                (samples-local/rec-take-label take now)
+                (str "REC " (:name take) " waiting")))
+    (when-let [{:keys [status start-time end-time]} (:capture state)]
+      (if (= :recording status)
+        (str "● REC " (.toFixed (max 0 (- now start-time)) 1)
+             " / " (.toFixed (- end-time start-time) 1) " s")
+        "● REC waiting"))))
 
 (defn inactive-section
   "In song mode: the current section's name when track-name rests in it, else nil."

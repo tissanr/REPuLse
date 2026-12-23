@@ -1733,6 +1733,23 @@ header h1 {
 .ol-session-k { color: #61afef; overflow: hidden; text-overflow: ellipsis; }
 .ol-session-v { color: #5a6a8a; flex-shrink: 0; }
 .ol-session-src { color: #98c379; }
+/* Phase SMP1 — "+ add samples…" and the window drop overlay */
+.ol-add-samples {
+  margin: 4px 10px 0 22px; padding: 2px 8px; font: inherit; font-size: 9px; color: #61afef;
+  background: transparent; border: 1px dashed #2a3a60; border-radius: 3px; cursor: pointer;
+}
+.ol-add-samples:hover, .ol-add-samples:focus-visible { color: #d7dce4; border-color: #61afef; }
+.local-samples-input { display: none; }
+.drop-overlay {
+  position: fixed; inset: 0; z-index: 9000; display: none; align-items: center;
+  justify-content: center; background: #0b1020cc; pointer-events: none;
+}
+.drop-overlay.visible { display: flex; }
+.drop-overlay-box {
+  padding: 28px 40px; border: 2px dashed #61afef; border-radius: 10px; color: #d7dce4;
+  font-size: 15px; text-align: center; line-height: 1.6;
+}
+.drop-overlay-box small { color: #8a9abe; font-size: 11px; }
 
 /* Editor highlight of the outline selection (WS1) */
 .cm-editor .cm-line.ws-sel-line { background: #1f2d4e70; }

@@ -25,7 +25,8 @@
 (defonce pending-song      (atom nil))
 (defonce pending-play-from (atom nil))  ; integer bar
 ;; {:kind :cycles :n n :track kw-or-nil :set-output! f}
-;; {:kind :song :tail secs :realtime? bool :set-output! f}
+;; {:kind :song :tail secs :realtime? bool :set-output! f
+;;  :region {:from-bar a :to-bar b :from t :to t}}   (:region only with :from / :to, SMP1)
 ;; {:kind :stems :n n-or-nil :tail secs :set-output! f}   (SK1)
 (defonce pending-export    (atom nil))
 (defonce pending-track-srcs (atom {}))  ; {kw src} — first definition's source
@@ -132,12 +133,15 @@
 
 (defn replay-buffer!
   "Restart song buffer {:tracks [[kw pat] …] :song s} from start-bar.
-   opts — {:end :stop|:loop} overrides the song's :end for this run (export)."
+   opts — {:end :stop|:loop} overrides the song's :end for this run (export);
+   :to-bar b (SMP1 loop-region export) ends the song before bar b."
   [buffer start-bar opts]
   (when-let [{:keys [tracks] s :song} buffer]
     (let [cbs @activation-cbs]
       (audio/stop!)
-      (audio/set-song! (merge s (select-keys opts [:end])) {:start-bar start-bar})
+      (audio/set-song! (cond-> (merge s (select-keys opts [:end]))
+                         (:to-bar opts) (assoc :total (:to-bar opts)))
+                       {:start-bar start-bar})
       (play-tracks! tracks cbs)
       (when-let [f (:set-playing! cbs)] (f true))
       true)))
@@ -163,25 +167,59 @@
 
 (defn- secs-str [x] (.toFixed (double x) 1))
 
+(defn region-song
+  "SMP1. The part of song s that a loop-region export plays, for duration math:
+   s with :total = number of bars in region. nil region → s."
+  [s region]
+  (if region
+    (assoc s :total (- (:to-bar region) (:from-bar region)))
+    s))
+
 (defn song-summary
-  "\"24 bars, 50.0 s\" for a song at the current BPM plus tail seconds."
-  [s tail]
-  (str (song/song-length s) " bars, "
-       (secs-str (+ (song/song-duration-secs s (audio/get-bpm)) tail)) " s"))
+  "\"24 bars, 50.0 s\" for a song at the current BPM plus tail seconds; with a
+   loop-region range (SMP1) \"bars 8–15 of 32, 16.0 s\"."
+  ([s tail] (song-summary s tail nil))
+  ([s tail region]
+   (str (if region
+          (str "bars " (:from-bar region) "–" (dec (:to-bar region)) " of " (song/song-length s))
+          (str (song/song-length s) " bars"))
+        ", "
+        (secs-str (+ (song/song-duration-secs (region-song s region) (audio/get-bpm)) tail)) " s")))
+
+(defn- file-part [x]
+  (str/replace (name x) #"[^A-Za-z0-9._-]" "_"))
+
+(defn song-filename
+  "SMP1. WAV name of a song export: repulse-song-<n>bars.wav for the whole song,
+   repulse-song-b-c.wav when :from and :to are both section names, else
+   repulse-song-bars8-16.wav (from bar, exclusive to bar)."
+  [s region]
+  (cond
+    (nil? region)
+    (str "repulse-song-" (song/song-length s) "bars.wav")
+
+    (and (keyword? (:from region)) (keyword? (:to region)))
+    (str "repulse-song-" (file-part (:from region)) "-" (file-part (:to region)) ".wav")
+
+    :else
+    (str "repulse-song-bars" (:from-bar region) "-" (:to-bar region) ".wav")))
 
 (defn capture-song!
   "Replay song buffer {:tracks :song} once from bar 0 (as :end :stop) and
-   capture the master output in real time.
+   capture the master output in real time. With :region (SMP1) only bars
+   from-bar … to-bar−1 are played and captured.
    Resolves with {:left :right :sample-rate :frames :late}.
    The one-argument form captures the last activated song buffer."
   ([opts] (capture-song! @song-buffer opts))
-  ([buffer {:keys [tail]}]
+  ([buffer {:keys [tail region]}]
    (-> (audio/recorder-ready)
        (.then (fn [node]
                 (cond
                   (nil? node)   (throw (ex-info "(export :song) needs AudioWorklet support for real-time capture" {}))
                   (nil? buffer) (throw (ex-info "no song" {}))
-                  :else (do (replay-buffer! buffer 0 {:end :stop})
+                  :else (do (replay-buffer! buffer (or (:from-bar region) 0)
+                                            (cond-> {:end :stop}
+                                              region (assoc :to-bar (:to-bar region))))
                             (audio/capture! {:tail tail}))))))))
 
 (defn synthetic-song-buffer
@@ -237,7 +275,7 @@
 (defn- export-job
   "→ {:job offline-render job :filename str :done str :capture f} for a
    pending export (nil job when there is nothing to render)."
-  [{:keys [kind n track tail]}]
+  [{:keys [kind n track tail region]}]
   (let [cd (:cycle-dur @audio/scheduler-state)]
     (case kind
       :cycles
@@ -252,11 +290,12 @@
       (let [buf @song-buffer
             s   (:song buf)]
         {:job      (when s
-                     {:kind :song :tracks (into {} (:tracks buf)) :song s
-                      :tail tail :cycle-dur cd})
-         :filename (str "repulse-song-" (song/song-length s) "bars.wav")
-         :done     (str "exported song — " (song-summary s tail))
-         :capture  #(capture-song! buf {:tail tail})}))))
+                     (cond-> {:kind :song :tracks (into {} (:tracks buf)) :song s
+                              :tail tail :cycle-dur cd}
+                       region (assoc :from-bar (:from-bar region) :to-bar (:to-bar region))))
+         :filename (when s (song-filename s region))
+         :done     (str "exported song — " (when s (song-summary s tail region)))
+         :capture  #(capture-song! buf {:tail tail :region region})}))))
 
 (defn- stems-job
   "→ {:job offline-render base job :kws [kw …] :done str} for a pending :stems

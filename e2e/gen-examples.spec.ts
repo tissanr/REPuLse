@@ -31,7 +31,13 @@ const ALLOW = {
   /** fails because of an app bug that is not fixed yet */
   KNOWN_BROKEN: {} as Record<string, string>,
   /** not run here */
-  SKIP: {} as Record<string, string>,
+  SKIP: {
+    // Phase SMP1: (rec …) needs a microphone; e2e/rec.spec.ts covers it with a fake one
+    'rec#0': 'needs a microphone (covered by e2e/rec.spec.ts)',
+    'rec#2': 'needs a microphone (covered by e2e/rec.spec.ts)',
+    // forgetting a bank that does not exist is an error by design; covered with a stored bank
+    'forget-samples#0': 'needs a stored local bank (covered by e2e/local-samples.spec.ts, e2e/rec.spec.ts)',
+  } as Record<string, string>,
 };
 
 type Meta = Record<string, { category: string; signature: string; examples: string[]; 'side-effects': string[] }>;

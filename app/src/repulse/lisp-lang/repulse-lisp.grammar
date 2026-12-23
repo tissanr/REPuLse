@@ -66,33 +66,34 @@ Map    { OpenBrace expr* CloseBrace }
     "master" | "distort" | "amp-sim" | "waveshape" | "cab" | "eq" | "limiter" | "gate" |
     "flanger" | "vibrato" | "auto-pan" | "ring-mod" | "width" | "chebyshev" | "fold" |
     "bitcrush" | "load-plugin" | "unload-plugin" | "sound" | "bpm" | "stop" | "samples!" |
-    "sample-banks" | "bank" | "track" | "mute!" | "unmute!" | "solo!" | "clear!" |
-    "tracks" | "upd" | "tap!" | "midi-sync!" | "midi-map" | "midi-out" |
-    "midi-clock-out!" | "midi-export" | "freesound-key!" | "freesound!" | "share!" |
-    "load-gist" | "export" | "snippet" | "demo" | "tutorial" | "reset!" | "help-export" |
-    "snapshot!" | "snapshots" | "restore!" | "rename-snapshot!" | "delete-snapshot!" |
-    "history" | "def" | "defn" | "let" | "fn" | "lambda" | "if" | "do" | "defmacro" |
-    "defsynth" | "loop" | "recur" | "quasiquote" | "quote" | "symbol" | "conj" | "count" |
-    "nth" | "first" | "rest" | "empty?" | "cons" | "concat" | "vec" | "map" | "filter" |
-    "reduce" | "range" | "mod" | "quot" | "abs" | "max" | "min" | "identity" | "apply" |
-    "list" | "str" | "keyword" | "name" | "number?" | "string?" | "keyword?" | "nil?" |
-    "map?" | "seq?" | "vector?" | "not" | "and" | "or" | "+" | "-" | "*" | "/" | "=" |
-    "not=" | "<" | ">" | "<=" | ">=" | "get" | "assoc" | "merge" | "keys" | "vals" |
-    "ai" | "struct" | "mask" | "invert" | "euclid-legato" | "euclid-legato-rot" | "ply" |
-    "ply-with" | "inside" | "outside" | "within" | "swing-by" | "swing" | "brak" |
-    "iter" | "iter-back" | "palindrome" | "rot" | "chunk" | "chunk-back" | "fast-chunk" |
-    "polymeter" | "timecat" | "first-of" | "last-of" | "compress" | "zoom" | "focus" |
-    "fast-gap" | "linger" | "bite" | "ribbon" | "hurry" | "revv" | "repeat-cycles" |
-    "trunc" | "press" | "press-by" | "chunk-into" | "chunk-back-into" | "euclidish" |
-    "ply-for-each" | "filter-events" | "filter-when" | "bypass" | "beat" | "sew" |
-    "stitch" | "binary" | "binary-n" | "unison" | "detune" | "spread" | "sub-osc" | "pw" |
-    "pw-rate" | "pw-depth" | "sync" | "tune" | "tone" | "glide" | "accent" | "lp-rate" |
-    "lp-depth" | "pulse" | "supersaw" | "acid" | "reese" | "sub-bass" | "fm-bass" |
-    "wobble" | "lead" | "sync-lead" | "pluck" | "theremin" | "reed" | "pad" | "strings" |
-    "sweep-pad" | "brass-pad" | "trumpet-cup" | "pianoroll" | "punchcard" | "spiral" |
-    "scope" | "spectrum" | "silence" | "gap" | "pace" | "keep-if" | "keep" | "pow" |
-    "lt" | "gt" | "lte" | "gte" | "ne" | "and-pat" | "or-pat" | "round" | "floor" |
-    "ceil" | "log2" | "squeeze" | "reset" | "restart" | "apply-pat" | "note"
+    "sample-banks" | "bank" | "rec" | "local-samples" | "forget-samples" | "track" |
+    "mute!" | "unmute!" | "solo!" | "clear!" | "tracks" | "upd" | "tap!" | "midi-sync!" |
+    "midi-map" | "midi-out" | "midi-clock-out!" | "midi-export" | "freesound-key!" |
+    "freesound!" | "share!" | "load-gist" | "export" | "snippet" | "demo" | "tutorial" |
+    "reset!" | "help-export" | "snapshot!" | "snapshots" | "restore!" |
+    "rename-snapshot!" | "delete-snapshot!" | "history" | "def" | "defn" | "let" | "fn" |
+    "lambda" | "if" | "do" | "defmacro" | "defsynth" | "loop" | "recur" | "quasiquote" |
+    "quote" | "symbol" | "conj" | "count" | "nth" | "first" | "rest" | "empty?" | "cons" |
+    "concat" | "vec" | "map" | "filter" | "reduce" | "range" | "mod" | "quot" | "abs" |
+    "max" | "min" | "identity" | "apply" | "list" | "str" | "keyword" | "name" |
+    "number?" | "string?" | "keyword?" | "nil?" | "map?" | "seq?" | "vector?" | "not" |
+    "and" | "or" | "+" | "-" | "*" | "/" | "=" | "not=" | "<" | ">" | "<=" | ">=" |
+    "get" | "assoc" | "merge" | "keys" | "vals" | "ai" | "struct" | "mask" | "invert" |
+    "euclid-legato" | "euclid-legato-rot" | "ply" | "ply-with" | "inside" | "outside" |
+    "within" | "swing-by" | "swing" | "brak" | "iter" | "iter-back" | "palindrome" |
+    "rot" | "chunk" | "chunk-back" | "fast-chunk" | "polymeter" | "timecat" | "first-of" |
+    "last-of" | "compress" | "zoom" | "focus" | "fast-gap" | "linger" | "bite" |
+    "ribbon" | "hurry" | "revv" | "repeat-cycles" | "trunc" | "press" | "press-by" |
+    "chunk-into" | "chunk-back-into" | "euclidish" | "ply-for-each" | "filter-events" |
+    "filter-when" | "bypass" | "beat" | "sew" | "stitch" | "binary" | "binary-n" |
+    "unison" | "detune" | "spread" | "sub-osc" | "pw" | "pw-rate" | "pw-depth" | "sync" |
+    "tune" | "tone" | "glide" | "accent" | "lp-rate" | "lp-depth" | "pulse" | "supersaw" |
+    "acid" | "reese" | "sub-bass" | "fm-bass" | "wobble" | "lead" | "sync-lead" |
+    "pluck" | "theremin" | "reed" | "pad" | "strings" | "sweep-pad" | "brass-pad" |
+    "trumpet-cup" | "pianoroll" | "punchcard" | "spiral" | "scope" | "spectrum" |
+    "silence" | "gap" | "pace" | "keep-if" | "keep" | "pow" | "lt" | "gt" | "lte" |
+    "gte" | "ne" | "and-pat" | "or-pat" | "round" | "floor" | "ceil" | "log2" |
+    "squeeze" | "reset" | "restart" | "apply-pat" | "note"
     // END GENERATED BuiltinName
   }
 

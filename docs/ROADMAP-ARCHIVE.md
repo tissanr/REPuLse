@@ -2922,3 +2922,44 @@ signature with the current argument highlighted; hovering `euclidean` or a boole
   docs in `docs/USAGE.md` (*Argument hints and rhythm names*)
 
 See full spec: [PROMPTS/PHASE-WS7.md](../PROMPTS/PHASE-WS7.md)
+
+---
+
+## Phase SMP1 — Own Samples, Audio Input & Loop-Region Export ✅ *delivered*
+
+> **Milestone 4** · **Automation:** 🤖👂 auto + human check (real microphone and sample folder)
+
+Use sample folders from your own disk and record cycles from the audio input, both
+stored in the browser and playable like any bank; export only some sections of a song.
+
+**Key additions:**
+- Drag & drop and "Add samples…" (`<input webkitdirectory>`) → local banks in IndexedDB
+  (`samples_idb.cljs`), registered under `local://<bank>/<i>` URLs that `get-buffer!`
+  reads without `fetch` (no CSP change)
+- `(rec :name cycles)`: a second `recorder-processor.js` instance on the microphone
+  input, quantised to the next cycle, take stored as a bank; REC status in the status head
+- `(local-samples)`, `(forget-samples :name)`; share links warn about local banks
+- `(export :song :from :b :to :c)` (section names or bars, offline and `:realtime`) via a
+  pure `song/resolve-bar` shared with `play-from`
+
+**Delivered:**
+- Local banks: `samples_local.cljs` (pure: names, `-local` collision rule, natural sort,
+  grouping, 200 MB quota, `local://` URLs, `(rec …)` window, share warning), `samples_idb.cljs`
+  (IndexedDB `repulse-samples`, one transaction per import), `samples_store.cljs` (register at
+  startup, import, takes, forget); `get-buffer!` reads `local://` from IndexedDB — no CSP change
+- Import UI `ui/sample_drop.cljs`: window drop with overlay (folders via `webkitGetAsEntry`, capture
+  phase so the editor never inserts files) and "+ add samples…" in the outline's session block
+  (now always shown); output `Loaded 4 samples into :my-kit`
+- `(rec :name cycles [:offset s])` (`audio/input.cljs`): a second unchanged `repulse-recorder` on a
+  `MediaStreamAudioSourceNode` → zero gain → destination, next cycle boundary, exact length,
+  latency shift; status head `● REC vox 1/2`; `(local-samples)`, `(forget-samples :name|:all)`;
+  share links warn `Note: :vox is a local sample bank and is not included in the link`
+- `(export :song … :from a :to b)`: pure `song/resolve-bar` shared with `play-from`, offline
+  (`job-bars`) and `:realtime` (song truncated at `:to`), filenames `repulse-song-b-c.wav` /
+  `repulse-song-bars8-16.wav`; fix: a song started at `:start-bar` > 0 keeps its pre-roll silent
+- Tests: `samples_local_test`, `resolve-bar` / range / take-label unit tests, Playwright
+  `e2e/local-samples.spec.ts`, `e2e/rec.spec.ts` (project `chromium-media`: fake 440 Hz microphone,
+  fake audio output) and SMP1 tests in `e2e/song.spec.ts`; docs in `docs/USAGE.md` (*Own samples
+  & recording*, *Loop-region export*). Human check (real microphone, real folder) in the PR
+
+See full spec: [PROMPTS/PHASE-SMP1.md](../PROMPTS/PHASE-SMP1.md)

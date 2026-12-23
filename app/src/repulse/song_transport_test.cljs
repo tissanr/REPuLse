@@ -253,6 +253,80 @@
              (b-export/parse-song-opts opts))
           (pr-str opts)))))
 
+(deftest smp1-parse-song-opts-range
+  (testing ":from / :to in any order with the other options"
+    (is (= {:tail 2 :realtime? false :from :b :to :c}
+           (b-export/parse-song-opts [:from :b :to :c])))
+    (is (= {:tail 1 :realtime? true :from 4 :to 12}
+           (b-export/parse-song-opts [:to 12 :realtime :from 4 :tail 1])))
+    (is (= {:tail 2 :realtime? false :from :b} (b-export/parse-song-opts [:from :b])))
+    (is (= {:tail 2 :realtime? false :to 8} (b-export/parse-song-opts [:to 8]))))
+  (testing "a missing or wrong value"
+    (doseq [[opts k] [[[:from] ":from"] [[:from "b"] ":from"] [[:from 1.5] ":from"]
+                      [[:to] ":to"] [[:to :realtime 1] ":to"] [[:from :a :from :b] ":from"]]]
+      (is (= {:error (str "Error: " k " must be a section name or a bar number, e.g. "
+                          k " :chorus or " k " 8")}
+             (b-export/parse-song-opts opts))
+          (pr-str opts)))))
+
+(def ^:private abc-song
+  (song/make-song [(song/make-section :a 4 [:k]) (song/make-section :b 8 [:k])
+                   (song/make-section :c 4 [:k])]
+                  {} [:k] nil))
+
+(deftest smp1-resolve-region
+  (is (nil? (b-export/resolve-region abc-song nil nil)))
+  (is (= {:from-bar 4 :to-bar 12 :from :b :to :b} (b-export/resolve-region abc-song :b :b)))
+  (is (= {:from-bar 4 :to-bar 16 :from :b :to :c} (b-export/resolve-region abc-song :b :c)))
+  (is (= {:from-bar 4 :to-bar 12 :from 4 :to 12} (b-export/resolve-region abc-song 4 12)))
+  (is (= {:from-bar 12 :to-bar 16 :from :c :to nil} (b-export/resolve-region abc-song :c nil)))
+  (is (= {:from-bar 0 :to-bar 4 :from nil :to :a} (b-export/resolve-region abc-song nil :a)))
+  (testing "errors"
+    (is (= {:error "Error: Unknown section :bb — did you mean :b?"}
+           (b-export/resolve-region abc-song :bb nil)))
+    (is (= {:error "Error: :to must come after :from"}
+           (b-export/resolve-region abc-song :c :a)))
+    (is (= {:error "Error: :to must come after :from"}
+           (b-export/resolve-region abc-song 8 8)))
+    (is (= {:error "Error: export: bar 16 is outside the song (0–15)"}
+           (b-export/resolve-region abc-song 16 nil)))
+    (is (= {:error "Error: export: bar 17 is outside the song (0–16)"}
+           (b-export/resolve-region abc-song 0 17)))))
+
+(deftest smp1-song-filename-and-summary
+  (is (= "repulse-song-16bars.wav" (st/song-filename abc-song nil)))
+  (is (= "repulse-song-b-b.wav" (st/song-filename abc-song {:from-bar 4 :to-bar 12 :from :b :to :b})))
+  (is (= "repulse-song-bars4-12.wav" (st/song-filename abc-song {:from-bar 4 :to-bar 12 :from 4 :to 12})))
+  (is (= "repulse-song-bars4-16.wav" (st/song-filename abc-song {:from-bar 4 :to-bar 16 :from :b :to nil})))
+  (let [saved @audio/scheduler-state]
+    (try
+      (swap! audio/scheduler-state assoc :cycle-dur 2.0)
+      (is (= "16 bars, 34.0 s" (st/song-summary abc-song 2)))
+      (is (= "bars 4–11 of 16, 18.0 s" (st/song-summary abc-song 2 {:from-bar 4 :to-bar 12})))
+      (finally (reset! audio/scheduler-state saved)))))
+
+(deftest smp1-export-song-range-grammar
+  (let [saved @audio/scheduler-state
+        src   "(track :k (seq :bd)) (song (section :a 4 [:k]) (section :b 8 [:k]) (section :c 4 [:k])) "]
+    (try
+      (swap! audio/scheduler-state assoc :tracks {} :capture nil :cycle-dur 2.0)
+      (reset! st/export-running? false)
+      (is (= {:result "rendering song — bars 4–11 of 16, 18.0 s offline…"
+              :pending {:kind :song :tail 2 :realtime? false
+                        :region {:from-bar 4 :to-bar 12 :from :b :to :b}}}
+             (run-export (str src "(export :song :from :b :to :b)"))))
+      (is (= {:result "rendering song — bars 4–11 of 16, 17.0 s offline…"
+              :pending {:kind :song :tail 1 :realtime? false
+                        :region {:from-bar 4 :to-bar 12 :from 4 :to 12}}}
+             (run-export (str src "(export :song :from 4 :to 12 :tail 1)"))))
+      (is (= {:result "Error: Unknown section :bb — did you mean :b?" :pending nil}
+             (run-export (str src "(export :song :from :bb)"))))
+      (is (= {:result "Error: :to must come after :from" :pending nil}
+             (run-export (str src "(export :song :from :c :to :a)"))))
+      (finally
+        (reset! st/export-running? false)
+        (reset! audio/scheduler-state saved)))))
+
 (deftest cycles-labels-test
   (is (= "all tracks" (st/cycles-label nil)))
   (is (= ":kick" (st/cycles-label :kick)))
