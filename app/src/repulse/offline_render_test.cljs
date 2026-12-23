@@ -124,6 +124,14 @@
         (is (= [[:a :bd 0] [:a :_ 0.125] [:a :hh 0.25] [:a :_ 0.375]
                 [:a :bd 0.5] [:a :_ 0.625] [:a :hh 0.75] [:a :_ 0.875]]
                (mapv (fn [{:keys [track event t]}] [track (:value event) t])
+                     (offline-render/job-events job))))))
+    (testing "DEMO1: :from-bar / :to-bar render a window, t relative to its first bar"
+      (let [s   (song/make-song [(song/make-section :a 4 [:a])] {:end :stop} [:a] nil)
+            job {:kind :song :tracks {:a pat} :song s :tail 0 :cycle-dur 0.5
+                 :from-bar 2 :to-bar 3}]
+        (is (= 24000 (offline-render/job-frames job 48000)))
+        (is (= [[:a :bd 0] [:a :_ 0.125] [:a :hh 0.25] [:a :_ 0.375]]
+               (mapv (fn [{:keys [track event t]}] [track (:value event) t])
                      (offline-render/job-events job))))))))
 
 (deftest song2-automated-job-events-test

@@ -37,8 +37,11 @@ async function command(page: Page, code: string) {
 async function expectTracks(page: Page, names: string[]) {
   await expect.poll(() => tracks(page), { timeout: 15_000 }).toEqual(names);
 }
+// The name must not continue: `:a` must not match a section `:a1` still shown
+// from the first-visit demo while the outline catches up with the new code
+// (a stale match would fail strict mode at once instead of waiting).
 const codeRow = (page: Page, name: string) =>
-  page.locator('#outline-panel .ol-row[data-id]').filter({ has: page.locator('.ol-name', { hasText: new RegExp(`^${name}`) }) });
+  page.locator('#outline-panel .ol-row[data-id]').filter({ has: page.locator('.ol-name', { hasText: new RegExp(`^${name}(?![\\w-])`) }) });
 const runRows = (page: Page) => page.locator('#outline-panel .ol-row:not([data-id]):has(.ol-kind-track)');
 const glyph = (r: any) => r.locator('.ol-glyph');
 

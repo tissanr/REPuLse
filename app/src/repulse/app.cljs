@@ -326,6 +326,11 @@
       (reset! editor/editor-view view)
       (muted-tracks/init! editor/editor-view)
       (buffers/init! view proj exts {:set-output! set-output!})
+      ;; Phase DEMO1: (demo …) loads project demos and replaces a multi-buffer
+      ;; project; repulse.content.demos must not require repulse.ui.*.
+      (reset! demos/project-fns {:current-project   buffers/current-project
+                                 :replace-project!  buffers/replace-project!
+                                 :evaluate-project! #(eo/evaluate-project! {:record? false})})
       (outline-panel/init! view)
       (status-head/init!)
       (inspector/init!)
@@ -448,7 +453,20 @@
                                                 #js {:sampleRate sample-rate
                                                      :frames     frames
                                                      :left       (js/Array.from left)
-                                                     :right      (js/Array.from right)})))))})
+                                                     :right      (js/Array.from right)})))))
+                 ;; Phase DEMO1 (e2e/demos.spec.ts): bars [from, to) of the last
+                 ;; song through the offline export path, with the master chain.
+                 :renderSongWindow (fn [from to]
+                                     (let [{:keys [tracks] s :song} @song-transport/song-buffer]
+                                       (-> (offline-render/render!
+                                            {:kind :song :tracks (into {} tracks) :song s
+                                             :from-bar from :to-bar to :tail 0
+                                             :cycle-dur (:cycle-dur @audio/scheduler-state)})
+                                           (.then (fn [{:keys [left right sample-rate frames]}]
+                                                    #js {:sampleRate sample-rate
+                                                         :frames     frames
+                                                         :left       (js/Array.from left)
+                                                         :right      (js/Array.from right)})))))})
       (.focus view))
 
     ;; Register the project getter for session snapshots

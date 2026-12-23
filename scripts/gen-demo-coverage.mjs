@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+// Phase DEMO1 — writes docs/DEMO-COVERAGE.md: per category of docs/ai/builtins.json,
+// how many of the musical built-ins the demos use and which ones none uses.
+// Informational (CI does not check drift); the floors are enforced by the
+// D-C1 / D-C2 tests in app/src/repulse/content/demos_test.cljs, which use the
+// same counting rule:
+//   1. a name called in head position, (name …);
+//   2. the first argument of (synth :x …) / (fx :x …);
+//   3. a keyword after the first argument of a list form whose name is a built-in
+//      of the `param` category (:unison in (synth :supersaw :unison 3)).
+// Usage: npm run gen:demo-coverage
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const builtins = JSON.parse(readFileSync(join(root, 'docs/ai/builtins.json'), 'utf8'));
+const demosSrc = readFileSync(join(root, 'app/src/repulse/content/demos.cljs'), 'utf8');
+
+const CATEGORIES = ['source', 'transform', 'signal', 'synth', 'param', 'ugen', 'effect', 'sample'];
+const FLOORS = { source: 50, transform: 45, signal: 40, synth: 60, param: 45, ugen: 60, effect: 70, sample: 75 };
+const EXTRA = ['def', 'defn', 'let', 'fn', 'defmacro', 'defsynth', 'loop', 'slider'];
+
+// ── Demo sources: sketch strings in demos.cljs and the inlined song files ──────
+function demoSources() {
+  const out = [];
+  const sketchBlock = demosSrc.slice(demosSrc.indexOf('(def ^:private sketch-templates'),
+                                     demosSrc.indexOf('(def ^:private song-templates'));
+  const re = /(?:\n {3}|\{):([a-z0-9-]+)\n\s*\{:bpm \d+\s*:code\s*"((?:[^"\\]|\\.)*)"/g;
+  for (const m of sketchBlock.matchAll(re)) {
+    out.push({ name: m[1], kind: 'sketch', code: m[2].replace(/\\(.)/g, '$1') });
+  }
+  const songBlock = demosSrc.slice(demosSrc.indexOf('(def ^:private song-templates'));
+  for (const m of songBlock.matchAll(/(?:\n {3}|\{):([a-z0-9-]+)\n([\s\S]*?)(?=\n\n {3}:|\}\)\n)/g)) {
+    const files = [...m[2].matchAll(/rc\/inline "([^"]+)"/g)].map((f) => f[1]);
+    const code = files.map((f) => readFileSync(join(root, 'app/src', f), 'utf8')).join('\n');
+    out.push({ name: m[1], kind: 'song', code });
+  }
+  return out;
+}
+
+// ── A small Lisp reader: lists, vectors, maps, strings, comments ───────────────
+function read(src) {
+  let i = 0;
+  const forms = [];
+  const ws = () => {
+    for (;;) {
+      while (i < src.length && /[\s,]/.test(src[i])) i++;
+      if (src[i] === ';') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      return;
+    }
+  };
+  const form = () => {
+    ws();
+    const c = src[i];
+    if (c === '(' || c === '[' || c === '{') {
+      const close = { '(': ')', '[': ']', '{': '}' }[c];
+      i++;
+      const items = [];
+      for (;;) {
+        ws();
+        if (i >= src.length) throw new Error('unbalanced form');
+        if (src[i] === close) { i++; break; }
+        items.push(form());
+      }
+      return { type: c === '(' ? 'list' : 'coll', items };
+    }
+    if (c === '"') {
+      i++;
+      while (i < src.length && src[i] !== '"') i += src[i] === '\\' ? 2 : 1;
+      i++;
+      return { type: 'string' };
+    }
+    if (c === "'" || c === '`' || c === '~' && src[i + 1] === '@') { i += c === '~' ? 2 : 1; return form(); }
+    let j = i;
+    while (j < src.length && !/[\s,()[\]{}"]/.test(src[j])) j++;
+    const tok = src.slice(i, j);
+    i = j;
+    if (tok.startsWith(':')) return { type: 'keyword', name: tok.slice(1) };
+    return { type: 'symbol', name: tok };
+  };
+  for (;;) { ws(); if (i >= src.length) break; forms.push(form()); }
+  return forms;
+}
+
+function usedNames(code, params) {
+  const used = new Set();
+  const walk = (f) => {
+    if (!f.items) return;
+    if (f.type === 'list' && f.items[0]?.type === 'symbol') {
+      const head = f.items[0].name;
+      used.add(head);
+      const a = f.items[1];
+      if ((head === 'synth' || head === 'fx') && a?.type === 'keyword') used.add(a.name);
+      for (const x of f.items.slice(2)) if (x.type === 'keyword' && params.has(x.name)) used.add(x.name);
+    }
+    f.items.forEach(walk);
+  };
+  read(code).forEach(walk);
+  return used;
+}
+
+const byCat = {};
+for (const [name, m] of Object.entries(builtins)) (byCat[m.category] ||= []).push(name);
+const params = new Set(byCat.param);
+const demos = demoSources();
+const used = new Set();
+const usedBy = {};
+for (const d of demos) {
+  for (const n of usedNames(d.code, params)) { used.add(n); (usedBy[n] ||= new Set()).add(d.name); }
+}
+
+const relevant = new Set([...EXTRA, ...CATEGORIES.flatMap((c) => byCat[c])]);
+const usedRelevant = [...relevant].filter((n) => used.has(n));
+const pct = (a, b) => ((100 * a) / b).toFixed(1);
+const songs = demos.filter((d) => d.kind === 'song').map((d) => d.name).sort();
+const sketches = demos.filter((d) => d.kind === 'sketch').map((d) => d.name).sort();
+
+let md = `# Demo coverage
+
+> Generated by \`npm run gen:demo-coverage\` (\`scripts/gen-demo-coverage.mjs\`) — do not edit
+> by hand. Informational: CI does not check this file for drift, but the floors below are
+> enforced by the D-C1 / D-C2 tests in \`app/src/repulse/content/demos_test.cljs\`.
+
+How much of REPuLse's musical vocabulary the demos show (Phase DEMO1). The relevant set is
+every built-in of the categories below in \`docs/ai/builtins.json\`, plus the special forms
+\`${EXTRA.join(' ')}\`. A name counts as used when a demo calls it in head position, when
+it is the first argument of \`(synth :x …)\` / \`(fx :x …)\`, or when it is a \`param\` name
+written as a keyword option (\`:unison 3\`, \`(automate :arp :lpf …)\`).
+
+Demos: ${songs.length} songs (${songs.join(', ')}) and ${sketches.length} sketches
+(${sketches.join(', ')}).
+
+**Overall: ${usedRelevant.length} of ${relevant.size} musical built-ins used
+(${pct(usedRelevant.length, relevant.size)} %, floor 55 %).**
+
+| Category | Used | Relevant | % | Floor |
+|---|---|---|---|---|
+`;
+for (const c of CATEGORIES) {
+  const names = byCat[c];
+  const n = names.filter((x) => used.has(x)).length;
+  md += `| ${c} | ${n} | ${names.length} | ${pct(n, names.length)} | ${FLOORS[c]} % |\n`;
+}
+const extraUsed = EXTRA.filter((x) => used.has(x)).length;
+md += `| special forms + slider | ${extraUsed} | ${EXTRA.length} | ${pct(extraUsed, EXTRA.length)} | — |\n`;
+
+md += `\n## Not used by any demo\n\nCandidates for the tutorial and USAGE examples.\n\n`;
+for (const c of CATEGORIES) {
+  const missing = byCat[c].filter((x) => !used.has(x)).sort();
+  md += `- **${c}** (${missing.length}): ${missing.length ? missing.map((x) => `\`${x}\``).join(' ') : '—'}\n`;
+}
+const extraMissing = EXTRA.filter((x) => !used.has(x));
+md += `- **special forms + slider** (${extraMissing.length}): ${extraMissing.length ? extraMissing.map((x) => `\`${x}\``).join(' ') : '—'}\n`;
+
+md += `\n## Used, by demo\n\n| Demo | Kind | Musical built-ins used |\n|---|---|---|\n`;
+for (const d of [...demos].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'song' ? -1 : 1))) {
+  const n = [...usedNames(d.code, params)].filter((x) => relevant.has(x)).length;
+  md += `| \`:${d.name}\` | ${d.kind} | ${n} |\n`;
+}
+
+writeFileSync(join(root, 'docs/DEMO-COVERAGE.md'), md);
+console.log(`docs/DEMO-COVERAGE.md: ${usedRelevant.length}/${relevant.size} = ${pct(usedRelevant.length, relevant.size)} % (${demos.length} demos)`);
