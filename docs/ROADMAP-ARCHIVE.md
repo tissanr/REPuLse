@@ -2888,3 +2888,37 @@ mocked network. Unblocks more automated acceptance in QA6, N1, SMP1 and SK3–SK
   that contained `(fx :off :compressor)`; MIDI clock out runs ~4 % fast (whole-ms `setInterval`)
 
 See full spec: [PROMPTS/PHASE-TEST2.md](../PROMPTS/PHASE-TEST2.md)
+
+---
+
+## Phase WS7 — Argument Hints & Rhythm Names ✅ *delivered*
+
+> **Milestone 2** · **Automation:** 🤖 auto
+
+While typing inside a built-in's argument list, a hint above the cursor shows its
+signature with the current argument highlighted; hovering `euclidean` or a boolean
+`struct` with literal steps names the traditional rhythm.
+
+**Key additions:**
+- `scripts/gen_builtins.mjs` parses the `:signature` strings into an `ARGS` export in
+  `builtins.generated.js` (forms, optional groups, keyword options, rest params); no new
+  `.edn` key
+- `lisp-lang/arg-hint.js`: CM6 `StateField` + `showTooltip` above the cursor, form choice
+  by argument count and typed keywords (pure `arg-hint-core.js`), `Escape` hides it
+- `lisp-lang/rhythm-names.js`: curated table from Toussaint (2005) — `(euclidean 3 8 :bd)`
+  hover adds `3 in 8 — tresillo …`; rotations and `struct` step strings recognised
+
+**Delivered:**
+- `scripts/signature-parser.mjs` parses the `:signature` strings; `gen:ai-docs` emits `ARGS` in
+  `builtins.generated.js` (forms with optional groups, keyword options, rest params; aliases such
+  as `western` → `(synth :western)` and `midi-export` get no entry, no new `.edn` key)
+- `lisp-lang/arg-hint-core.js` (pure `chooseForm` / `activeParam`) and `arg-hint.js` (`StateField`
+  + `showTooltip` above the cursor, `Escape` hides it, hides on blur, selection and leaving the list)
+- `lisp-lang/rhythm-names.js`: 22 rhythms from Toussaint (2005), `bjorklund` port pinned to
+  `repulse.core` by `rhythm_names_test.cljs`; `hover.js` adds the `.repulse-hover-rhythm` line for
+  `euclidean` and `struct`; the paper's E(5,16) string has one dot too many, its interval vector
+  (33334) is used
+- Tests: `scripts/ws7.test.mjs` (run by `npm test`), Playwright WS7-1 … WS7-6 in `e2e/editor.spec.ts`;
+  docs in `docs/USAGE.md` (*Argument hints and rhythm names*)
+
+See full spec: [PROMPTS/PHASE-WS7.md](../PROMPTS/PHASE-WS7.md)

@@ -2,6 +2,7 @@
 import { hoverTooltip } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import { DOCS } from "./builtins.generated.js";
+import { rhythmName, rhythmFromSteps } from "./rhythm-names.js";
 
 // Docs (name → { signature, description, example }) are generated from
 // app/src/repulse/content/builtin_meta.edn (npm run gen:ai-docs). Do not add names here.
@@ -51,6 +52,35 @@ function wordAt(state, pos, side = 0) {
 }
 
 /**
+ * Phase WS7: for a hovered `euclidean` / `struct` whose arguments are literals, the name of
+ * the traditional rhythm (rhythm-names.js), else null.
+ */
+function rhythmLine(state, hit) {
+  if (hit.word !== "euclidean" && hit.word !== "struct") return null;
+  const node = syntaxTree(state).resolveInner(hit.from, 1);
+  const list = node && node.parent;
+  if (!list || list.name !== "List") return null;
+  const args = [];
+  for (let c = list.firstChild; c; c = c.nextSibling) {
+    if (c.name === "OpenParen" || c.name === "CloseParen" || c.name === "LineComment" || c.type.isError) continue;
+    args.push(c);
+  }
+  if (args.length < 2 || args[0].from !== node.from) return null;
+  const text = (c) => state.sliceDoc(c.from, c.to);
+  if (hit.word === "struct") {
+    const a = args[1];
+    if (a.name !== "String" || text(a).length < 2) return null;
+    return rhythmFromSteps(text(a).slice(1, -1));
+  }
+  const int = (c) => (c && c.name === "Number" && /^-?\d+$/.test(text(c)) ? Number(text(c)) : null);
+  const [k, n] = [int(args[1]), int(args[2])];
+  if (k === null || n === null) return null;
+  let rot = 0;
+  if (args[4]) { rot = int(args[4]); if (rot === null) return null; }
+  return rhythmName(k, n, rot);
+}
+
+/**
  * CM6 hoverTooltip provider for REPuLse-Lisp built-ins.
  */
 export const lispHoverTooltip = hoverTooltip((view, pos, side) => {
@@ -83,6 +113,14 @@ export const lispHoverTooltip = hoverTooltip((view, pos, side) => {
         ex.className = "repulse-hover-example";
         ex.textContent = doc.example;
         container.appendChild(ex);
+      }
+
+      const rhythm = rhythmLine(view.state, hit);
+      if (rhythm) {
+        const line = document.createElement("div");
+        line.className = "repulse-hover-rhythm";
+        line.textContent = rhythm;
+        container.appendChild(line);
       }
 
       return { dom: container };

@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { parseSignature } from "./signature-parser.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -227,6 +228,25 @@ for (const n of names) {
 }
 js.push("};");
 js.push("");
+// Argument hints (Phase WS7): parsed :signature forms for builtins called as (name …).
+// Forms whose head is not the builtin itself (aliases such as western → (synth :western))
+// are dropped; a signature that does not parse gets no entry.
+const args = {};
+const unparsed = [];
+for (const n of names) {
+  const e = meta[n];
+  if (e.type !== "function" || !e.signature.startsWith("(")) continue;
+  const forms = parseSignature(e.signature);
+  if (!forms) { unparsed.push(n); continue; }
+  const own = forms.filter((f) => f.head === n);
+  if (own.length > 0) args[n] = own;
+}
+js.push("/** Argument hints: name → forms [{ head, params: [{ name, optional?, rest?, keyword?, option?, value?, open?, close? }] }] (false/0 omitted). */");
+js.push("export const ARGS = {");
+for (const n of Object.keys(args)) js.push(`  ${JSON.stringify(n)}: ${JSON.stringify(args[n], (k, v) => (v === false || v === 0 ? undefined : v))},`);
+js.push("};");
+js.push("");
+console.log(`unparsed signatures: ${unparsed.length}${unparsed.length ? " — " + unparsed.join(", ") : ""}`);
 writeFileSync(
   path.join(root, "app/src/repulse/lisp-lang/builtins.generated.js"),
   js.join("\n")

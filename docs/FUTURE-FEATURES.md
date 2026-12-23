@@ -72,5 +72,5 @@ Kept as a list so old links make sense.
 | Wavetable, granular synthesis, multi-operator FM, wind waveguides, high-fidelity piano | Moved to `SYNTHESIS-COVERAGE.md` (💤) |
 | Strudel parity remainder | TL8, planned |
 | Own samples & audio input | SMP1, planned |
-| Signature hints, rhythm-name hover | WS7, planned |
+| Signature hints, rhythm-name hover | WS7, delivered |
 | Loop-region export | SMP1 (part 3), planned |

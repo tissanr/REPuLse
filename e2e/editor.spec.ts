@@ -340,3 +340,99 @@ test('E9: typing the first 3 characters of every 11th name offers it', async ({ 
   }
   expect(missing, 'names not offered after typing their first 3 characters').toEqual([]);
 });
+
+// Phase WS7 — argument hints above the cursor and rhythm names on hover.
+async function typeInEditor(page: Page, text: string) {
+  await load(page);
+  await page.locator('#editor-container .cm-content').click();
+  await page.keyboard.type(text);
+}
+const hintBox = (page: Page) => page.locator('.cm-tooltip.repulse-arg-hint');
+const activeParam = (page: Page) => page.locator('.repulse-arg-hint .repulse-arg-hint-active');
+
+test('WS7-1: (euclidean 5 8 shows the hint with val active, :bd moves it to rot', async ({ page }) => {
+  await typeInEditor(page, '(euclidean 5 8 ');
+  await expect(hintBox(page)).toHaveText('(euclidean k n val)');
+  await expect(activeParam(page)).toHaveText('val');
+  await page.keyboard.type(':bd ');
+  await expect(hintBox(page)).toHaveText('(euclidean k n val rot)');
+  await expect(activeParam(page)).toHaveText('rot');
+});
+
+test('WS7-2: hpq picks the two-argument form; seq keeps val; export :song :tail highlights secs', async ({ page }) => {
+  await typeInEditor(page, '(hpq 0.5 ');
+  await expect(hintBox(page)).toHaveText('(hpq q pat)');
+  await expect(activeParam(page)).toHaveText('pat');
+  await setText(page, '');
+  await page.keyboard.type('(seq :bd :sd :hh ');
+  await expect(hintBox(page)).toHaveText('(seq val ...)');
+  await expect(activeParam(page)).toHaveText('val');
+  await setText(page, '');
+  await page.keyboard.type('(export :song :tail ');
+  await expect(hintBox(page)).toContainText('(export :song [:tail secs] [:realtime])');
+  await expect(activeParam(page)).toHaveText('secs');
+});
+
+test('WS7-3: nested lists use the innermost builtin, then the outer one after the )', async ({ page }) => {
+  await load(page);
+  const text = '(fast 2 (euclidean 3 8 :bd))';
+  await setText(page, text, text.indexOf(':bd') + 4); // after ":bd "-slot, before the inner )
+  await page.evaluate(() => {
+    const v = window.__REPULSE_EDITOR__;
+    v.dispatch({ changes: { from: v.state.doc.length - 2, insert: ' ' }, selection: { anchor: v.state.doc.length - 1 } });
+  });
+  await expect(hintBox(page)).toContainText('(euclidean k n val rot)');
+  await expect(activeParam(page)).toHaveText('rot');
+  await setText(page, text, text.length - 1); // right after the inner )
+  await expect(hintBox(page)).toHaveText('(fast factor pat)');
+  await expect(activeParam(page)).toHaveText('pat');
+});
+
+test('WS7-4: Escape, leaving the list and a selection hide the hint', async ({ page }) => {
+  await load(page);
+  const text = '(euclidean 5 8 ) :x';
+  await setText(page, text, '(euclidean 5 8 '.length);
+  await expect(hintBox(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hintBox(page)).toHaveCount(0);
+  await setText(page, text, text.length); // outside any list
+  await expect(hintBox(page)).toHaveCount(0);
+  await setText(page, text, '(euclidean 5 8 '.length);
+  await expect(hintBox(page)).toBeVisible();
+  await setText(page, text, 1, 5); // selection
+  await expect(hintBox(page)).toHaveCount(0);
+});
+
+test('WS7-5: the hint and the completion popup are both visible and do not overlap', async ({ page }) => {
+  await typeInEditor(page, '(euclidean 5 8 ');
+  await expect(hintBox(page)).toBeVisible();
+  await page.keyboard.type(':b');
+  const popup = page.locator('.cm-tooltip-autocomplete');
+  await expect(popup).toBeVisible();
+  await expect(hintBox(page)).toBeVisible();
+  const a = (await hintBox(page).boundingBox())!;
+  const b = (await popup.boundingBox())!;
+  const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  expect(overlap).toBe(false);
+});
+
+test('WS7-6: hovering euclidean / struct names the traditional rhythm', async ({ page }) => {
+  await load(page);
+  const hoverLine = async (text: string, needle: string) => {
+    await setText(page, text, text.length);
+    const { x, y } = await page.evaluate(([t, n]) => {
+      const v = window.__REPULSE_EDITOR__;
+      const r = v.coordsAtPos(v.state.doc.toString().indexOf(n) + 2);
+      return { x: r.left + 1, y: (r.top + r.bottom) / 2 };
+    }, [text, needle]);
+    await page.mouse.move(0, 0);
+    await page.mouse.move(x, y, { steps: 4 });
+    await expect(page.locator('.cm-tooltip-hover .repulse-hover-sig')).toBeVisible();
+    return page.locator('.cm-tooltip-hover .repulse-hover-rhythm');
+  };
+  await expect(await hoverLine('(euclidean 3 8 :bd)\n(seq :hh)', 'euclidean')).toHaveText('3 in 8 — tresillo (Cuba, West Africa)');
+  await expect(await hoverLine('(euclidean 5 8 :bd)\n(seq :hh)', 'euclidean')).toContainText('cinquillo');
+  await expect(await hoverLine('(euclidean 3 8 :bd 1)\n(seq :hh)', 'euclidean')).toContainText('rotation 1 of 3 in 8 — tresillo');
+  await expect(await hoverLine('(struct "t ~ ~ t ~ ~ t ~" (pure :hh))\n(seq :hh)', 'struct')).toContainText('tresillo');
+  await expect(await hoverLine('(euclidean 4 8 :bd)\n(seq :hh)', 'euclidean')).toHaveCount(0);
+});

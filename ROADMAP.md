@@ -1,11 +1,11 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-04)
+## Where we stand (updated 2026-12-05)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
-| **M2** Full songs | 10 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂, implemented — listen check open), WS7 (🤖) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂, ⏸ on hold) |
+| **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂, implemented — listen check open) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -37,15 +37,17 @@
   (ii–V–I, modulation, modes, odd meters, canon) that together use ≥ 55 % of the musical
   built-ins; delivered after the owner's listen check.
 - **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
-  quieter than streaming audio; three owner decisions (Q1–Q3) are open in its spec.
+  quieter than streaming audio. **On hold since 2026-12-08:** all owner decisions are
+  recorded (Q1 revised to an always-on output stage with an off switch,
+  `(master :limiter false)`); the pipeline skips MST1 until the owner sets it back to 📋.
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
   the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
   names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
   third part of SMP1.
-- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`), DEMO1
-  and WS7 (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`) and DEMO1
+  (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
@@ -135,7 +137,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 9 | [KIT1](docs/ROADMAP-ARCHIVE.md#phase-kit1--high-quality-drum-kits--delivered) | ✅ | High-quality drum kits | 🤖👂 | full | opus |
 | 9a | [SYN6](docs/ROADMAP-ARCHIVE.md#phase-syn6--synth-essentials-oscillators-drum-kit--synth-instruments--delivered) | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | [FX1](docs/ROADMAP-ARCHIVE.md#phase-fx1--mixing-space--modulation-effects--delivered) | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
-| 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
+| 9c | MST1 | ⏸ | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
 | 9d | [TL8](docs/ROADMAP-ARCHIVE.md#phase-tl8--strudel-parity-remainder-comparisons-rounding-reset--steps--delivered) | ✅ | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
 | **M2** | | | **Full songs** | | | |
 | 10 | [SONG1](docs/ROADMAP-ARCHIVE.md#phase-song1--sections-song-form--full-song-render--delivered) | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
@@ -150,7 +152,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 13f | [WS6](docs/ROADMAP-ARCHIVE.md#phase-ws6--runtime-aware-outline-what-you-hear-is-what-you-see--delivered) | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
 | 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
 | 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
-| 13i | WS7 | 📋 | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
+| 13i | [WS7](docs/ROADMAP-ARCHIVE.md#phase-ws7--argument-hints--rhythm-names--delivered) | ✅ | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
 | **M3** | | | **Plays with others** | | | |
 | 14 | N1 | 📋 | MIDI CC → parameter mapping | 🤖👂 | full | sonnet |
 | 15 | LIVE1 | 📋 | Companion bridge: Ableton Link & OSC | 🧑 | outline | opus |
@@ -247,7 +249,7 @@ See full spec: [PROMPTS/PHASE-O2-PWA-OFFLINE.md](PROMPTS/PHASE-O2-PWA-OFFLINE.md
 
 ---
 
-## Phase MST1 — Master Output Stage & Loudness 📋 *planned*
+## Phase MST1 — Master Output Stage & Loudness ⏸ *on hold*
 
 > **Milestone 1** · **Automation:** 🤖👂 auto + human check
 
@@ -260,7 +262,8 @@ fixed output stage at the end of the master chain brings typical patches to abou
 - `app/src/repulse/loudness.cljs`: BS.1770 / EBU R128 LUFS (momentary, short-term, integrated) and true peak, tested against EBU Tech 3341 signals
 - `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
 - LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
-- Owner decisions open: Q1 default make-up + limiter, Q2 exports vs stems, Q3 where `volume` is stored
+- `(master :limiter false)` turns the output stage off (raw output, as today)
+- **On hold (2026-12-08):** owner decisions recorded — Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
 
 See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
@@ -473,26 +476,6 @@ See full spec: [PROMPTS/PHASE-UI1.md](PROMPTS/PHASE-UI1.md)
 
 ---
 
-## Phase WS7 — Argument Hints & Rhythm Names 📋 *planned*
-
-> **Milestone 2** · **Automation:** 🤖 auto
-
-While typing inside a built-in's argument list, a hint above the cursor shows its
-signature with the current argument highlighted; hovering `euclidean` or a boolean
-`struct` with literal steps names the traditional rhythm.
-
-**Key additions:**
-- `scripts/gen_builtins.mjs` parses the `:signature` strings into an `ARGS` export in
-  `builtins.generated.js` (forms, optional groups, keyword options, rest params); no new
-  `.edn` key
-- `lisp-lang/arg-hint.js`: CM6 `StateField` + `showTooltip` above the cursor, form choice
-  by argument count and typed keywords (pure `arg-hint-core.js`), `Escape` hides it
-- `lisp-lang/rhythm-names.js`: curated table from Toussaint (2005) — `(euclidean 3 8 :bd)`
-  hover adds `3 in 8 — tresillo …`; rotations and `struct` step strings recognised
-
-See full spec: [PROMPTS/PHASE-WS7.md](PROMPTS/PHASE-WS7.md)
-
----
 
 ## Phase VIZ1 — Honest Track Visuals & In-Code Visualizers 📋 *planned*
 
