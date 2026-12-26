@@ -68,7 +68,9 @@ work per run:
 - **Implementation:** the next approved 🤖 or 🤖👂 phase from the *Implementation order*
   table, in its own worktree on `auto/<id>`. It expands outline specs, implements,
   verifies, and opens a PR labelled `auto-phase`. 🤖 PRs auto-merge when CI is green;
-  🤖👂 PRs are labelled `needs-review` and wait for the human check and merge.
+  🤖👂 PRs are labelled `needs-review` and wait for the human check and merge. They never
+  stop the pipeline: it goes on with the next phase and keeps the waiting PRs merged with
+  `dev` and green.
 
 The pipeline notifies the owner when something waits for them, and stops on the
 `needs-human` label. The full rules are in `.claude/commands/auto-phase.md` and
