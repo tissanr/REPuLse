@@ -215,6 +215,7 @@ unit of work per run:
 4. **Implementation.** Approved phases are implemented in roadmap order. **🤖** phases
    auto-merge into `dev` once CI passes; **🤖👂** phases get a ready PR labelled
    `needs-review`, the human is notified, does the listen/hardware check and merges.
+   Waiting PRs don't stop the pipeline; it keeps them merged with `dev` and green.
    **🧑** phases are never picked. Stories are closed when their phase lands on `dev`.
 
 **Source of truth:** the *Implementation order* table in `ROADMAP.md` holds every phase
