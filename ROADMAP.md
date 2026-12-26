@@ -1,10 +1,10 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-05)
+## Where we stand (updated 2026-12-26)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂, ⏸ on hold) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
 | **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
@@ -22,20 +22,21 @@
 - **TEST2 delivered (2026-12-03):** live-path capture and engine counters
   (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
   sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
-- **Next for the unattended pipeline:** TEST4 (e2e coverage expansion: generated tests
-  from `builtin_meta.edn`, demos and tutorial, measured e2e coverage, fuzzing, added
-  2026-11-27; merged into `dev`). Since 2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, …
-  in table order) into `needs-review` PRs that wait for the human check; MST1 waits for
-  its owner decisions. VIZ1 is implemented (2026-11-24); WS6 and QA1–QA4 are delivered.
+- **Next for the unattended pipeline:** MST1 (off hold since 2026-12-26). TEST4 (e2e
+  coverage expansion: generated tests from `builtin_meta.edn`, demos and tutorial,
+  measured e2e coverage, fuzzing, added 2026-11-27) is merged into `dev`. Since
+  2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, … in table order) into
+  `needs-review` PRs that wait for the human check. VIZ1 is implemented (2026-11-24);
+  WS6 and QA1–QA4 are delivered.
 - **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
   (see *Where new phases come from* below).
 - **Added 2026-11-27:** DEMO1 (song demos): ten complete pieces built on real harmony
   (ii–V–I, modulation, modes, odd meters, canon) that together use ≥ 55 % of the musical
   built-ins; delivered after the owner's listen check.
 - **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
-  quieter than streaming audio. **On hold since 2026-12-08:** all owner decisions are
-  recorded (Q1 revised to an always-on output stage with an off switch,
-  `(master :limiter false)`); the pipeline skips MST1 until the owner sets it back to 📋.
+  quieter than streaming audio. All owner decisions are recorded (Q1 revised to an
+  always-on output stage with an off switch, `(master :limiter false)`). On hold from
+  2026-12-08 to 2026-12-26; the owner has released it for the pipeline.
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
@@ -133,7 +134,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 9 | [KIT1](docs/ROADMAP-ARCHIVE.md#phase-kit1--high-quality-drum-kits--delivered) | ✅ | High-quality drum kits | 🤖👂 | full | opus |
 | 9a | [SYN6](docs/ROADMAP-ARCHIVE.md#phase-syn6--synth-essentials-oscillators-drum-kit--synth-instruments--delivered) | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | [FX1](docs/ROADMAP-ARCHIVE.md#phase-fx1--mixing-space--modulation-effects--delivered) | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
-| 9c | MST1 | ⏸ | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
+| 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
 | 9d | [TL8](docs/ROADMAP-ARCHIVE.md#phase-tl8--strudel-parity-remainder-comparisons-rounding-reset--steps--delivered) | ✅ | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
 | **M2** | | | **Full songs** | | | |
 | 10 | [SONG1](docs/ROADMAP-ARCHIVE.md#phase-song1--sections-song-form--full-song-render--delivered) | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
@@ -245,7 +246,7 @@ See full spec: [PROMPTS/PHASE-O2-PWA-OFFLINE.md](PROMPTS/PHASE-O2-PWA-OFFLINE.md
 
 ---
 
-## Phase MST1 — Master Output Stage & Loudness ⏸ *on hold*
+## Phase MST1 — Master Output Stage & Loudness 📋 *planned*
 
 > **Milestone 1** · **Automation:** 🤖👂 auto + human check
 
@@ -259,7 +260,7 @@ fixed output stage at the end of the master chain brings typical patches to abou
 - `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
 - LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
 - `(master :limiter false)` turns the output stage off (raw output, as today)
-- **On hold (2026-12-08):** owner decisions recorded — Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
+- Owner decisions recorded (2026-12-08): Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
 
 See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
