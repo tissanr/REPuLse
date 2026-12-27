@@ -85,7 +85,7 @@
       (reset! env-atom
               (merge (assoc (leval/make-env (make-stop-fn) audio/set-bpm!)
                             :*register-synth-fn* synth/register-synth!
-                            :*master-fn* b-fx/run-master!)
+                            :*master-fn* (partial b-fx/run-master! record-eval-warning!))
                      ;; WS3: the app's slider reports clamped values as warnings
                      {"slider" (b-slider/make-slider-fn record-eval-warning!)}
                      (b-tracks/make-builtins ctx)

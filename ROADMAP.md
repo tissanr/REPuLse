@@ -1,10 +1,10 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-26)
+## Where we stand (updated 2026-12-27)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
+| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂, implemented — listen check open) |
 | **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
@@ -22,7 +22,10 @@
 - **TEST2 delivered (2026-12-03):** live-path capture and engine counters
   (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
   sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
-- **Next for the unattended pipeline:** MST1 (off hold since 2026-12-26). TEST4 (e2e
+- **MST1 implemented (2026-12-27), listen check open:** the output stage (+9 dB make-up into
+  a −1 dBTP limiter), `(master :gain/:limiter)`, `(volume …)` and the loudness meter are
+  built; the phase is delivered once the owner has done the listen check L1–L7.
+- **Next for the unattended pipeline:** the next 🤖 or 🤖👂 phase in table order. TEST4 (e2e
   coverage expansion: generated tests from `builtin_meta.edn`, demos and tutorial,
   measured e2e coverage, fuzzing, added 2026-11-27) is merged into `dev`. Since
   2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, … in table order) into
@@ -35,15 +38,15 @@
   built-ins; delivered after the owner's listen check.
 - **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
   quieter than streaming audio. All owner decisions are recorded (Q1 revised to an
-  always-on output stage with an off switch, `(master :limiter false)`). On hold from
-  2026-12-08 to 2026-12-26; the owner has released it for the pipeline.
+  always-on output stage with an off switch, `(master :limiter false)`). Implemented
+  2026-12-27.
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
   the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
   names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
   third part of SMP1.
-- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`) and DEMO1
+- **Next for a human session:** the MST1 listen check, the VIZ1 watch-and-listen check (PR on `dev`) and DEMO1
   (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
@@ -261,6 +264,42 @@ fixed output stage at the end of the master chain brings typical patches to abou
 - LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
 - `(master :limiter false)` turns the output stage off (raw output, as today)
 - Owner decisions recorded (2026-12-08): Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
+
+**Implemented (2026-12-27) — not delivered until the owner's listen check (🤖👂) has passed:**
+- Output stage (`repulse.audio.output`): `master-tap → make-up gain → output-limiter-processor.js
+  (4× oversampled detector, 5 ms look-ahead, 0.1 s release) → recorder → analyser → volume`.
+  Unity gain until the worklet has loaded. Mixdown exports build the same stage and trim its
+  delay, real-time song captures start later by it; stems are bit-identical to before.
+- **`DEFAULT-MAKEUP-DB` = 9 dB**: R1 lands at −14.7 LUFS, the least limiting that is safely
+  inside −14 ±1 (8 dB gives −15.1, 10 dB −14.2).
+- `(master :gain dB)` (−24…12), `(master :limiter false)`, `(volume dB)` (−60…0, per browser);
+  options are staged like global `(fx …)` calls, unknown or invalid ones warn.
+- `repulse.loudness` (BS.1770-4 loudness and true peak) feeds the export message
+  (`… · −14.7 LUFS · TP −1.0 dBTP`) and, through a meter worklet, the status-head readout.
+- Measured (4 cycles, offline, 48 kHz; compressor = the default master compressor):
+
+  | Mix | Compressor | Before: LUFS / TP / PLR | Output stage: LUFS / TP / PLR |
+  |---|---|---|---|
+  | R1 drums + saw bass | on | −21.5 / −3.7 / 17.8 | −14.7 / −1.0 / 13.6 |
+  | R1 | off | −20.8 / −2.9 / 17.9 | −16.5 / −1.0 / 15.5 |
+  | R2 sparse drums | on | −22.6 / −4.1 / 18.5 | −17.1 / −1.0 / 16.1 |
+  | R2 | off | −21.5 / −3.4 / 18.0 | −17.0 / −1.0 / 16.0 |
+  | R3 sine arpeggio | on | −17.1 / −9.2 / 7.9 | −8.4 / −1.0 / 7.4 |
+  | R3 | off | −20.6 / −10.8 / 9.8 | −11.6 / −1.8 / 9.8 |
+  | R4 16 hot sines | on | −12.3 / −2.8 / 9.5 | −6.0 / −1.0 / 5.0 |
+  | R4 | off | −3.5 / 0.1 (clipped) / 3.6 | −5.7 / −1.0 / 4.6 |
+
+- **Default compressor (part E): unchanged.** It lowers R1's PLR by 0.1 LU before the output stage
+  and 1.9 LU after it, both below the 3 LU limit. Whether R2 pumps is part of the listen check.
+- Fixed on the way: after an evaluation with `(fx :off :compressor)`, removing the form left the
+  compressor off and made the next offline export silent (the plugin had no `resetParams`).
+- Tests: `loudness_test`, `output_test`, `scripts/output-limiter.test.mjs` (worst-case signals through
+  the limiter worklet), `e2e/loudness.spec.ts`.
+- Deviations: `(master :gain -6)` lowers R1 by 3.8 LU, not 5–7: at the default level R1's kicks
+  already drive the limiter, so part of the 6 dB only relaxes it (exactly 6 dB on a mix below the
+  ceiling). With the specified 0.1 s release, 5 LU and R1 at −14 ±1 exclude each other. The
+  limiter's internal ceiling is −1.02 dBTP. The spec's `completions.js` / grammar steps are
+  generated from `builtin_meta.edn` since QA4. Live MIDI out is not shifted by the 5 ms look-ahead.
 
 See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 

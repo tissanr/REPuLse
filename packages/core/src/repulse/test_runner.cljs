@@ -13,6 +13,8 @@
             [repulse.session-test]
             [repulse.song-transport-test]
             [repulse.offline-render-test]
+            [repulse.loudness-test]
+            [repulse.audio.output-test]
             [repulse.wav-test]
             [repulse.zip-test]
             [repulse.midi-export-test]
@@ -64,6 +66,7 @@
                   'repulse.lisp.integration-test
                   'repulse.fx-test 'repulse.session-test
                   'repulse.song-transport-test 'repulse.offline-render-test
+                  'repulse.loudness-test 'repulse.audio.output-test
                   'repulse.wav-test 'repulse.zip-test 'repulse.midi-export-test
                   'repulse.samples-test
                   'repulse.sound-check-test

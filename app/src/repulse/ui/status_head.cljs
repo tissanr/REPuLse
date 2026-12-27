@@ -2,10 +2,11 @@
   "Status head at the top of the outline column (Phase WS1): BPM (click to
    edit, ↑↓ ±1, ⇧↑↓ ±10, 40–300), bank prefix and wasm/js badges, a song
    progress bar with one segment per section (click = cue that section at the
-   next bar) and the audio latency (or the REC status while (export :song)
-   captures).  Renders into #status-head.
+   next bar), the output loudness (Phase MST1) and the audio latency (or the
+   REC status while (export :song) captures).  Renders into #status-head.
    Exports: init!, render!, schedule-render!."
   (:require [repulse.audio :as audio]
+            [repulse.audio.loudness-meter :as loudness-meter]
             [repulse.eval-orchestrator :as eo]
             [repulse.samples :as samples]
             [repulse.song-transport :as song-transport]
@@ -82,7 +83,27 @@
          (if @audio/worklet-ready? "wasm" "js") "</span>"
          "</div>"
          (progress-html state (current-song))
+         ;; filled by paint-loudness!
+         "<div class=\"sh-loud\"></div>"
          (meta-html state))))
+
+;;; Loudness readout (Phase MST1) — painted in place ~10×/s: replacing the whole
+;;; head that often would swallow clicks on the BPM field and the song bar.
+
+(defonce ^:private readout (atom nil))
+
+(defn- paint-loudness! []
+  (when-let [^js n (some-> (el) (.querySelector ".sh-loud"))]
+    (let [r     @readout
+          text  (sm/loudness-text r)
+          title (sm/loudness-title (when r (loudness-meter/integrated)))]
+      (when-not (= text (.-textContent n)) (set! (.-textContent n) text))
+      (when-not (= title (.-title n)) (set! (.-title n) title))
+      (.toggle (.-classList n) "sh-over" (boolean (:over? r))))))
+
+(defn- on-loudness! [r]
+  (reset! readout r)
+  (paint-loudness!))
 
 ;;; Render
 
@@ -98,6 +119,7 @@
                         (.getAttribute active "data-key"))]
           (reset! last-html html)
           (set! (.-innerHTML root) html)
+          (paint-loudness!)
           (when fkey
             (when-let [n (.querySelector root (str "[data-key=\"" fkey "\"]"))]
               (.focus n))))))))
@@ -189,4 +211,5 @@
     (.addEventListener root "click" on-click)
     (.addEventListener root "keydown" on-keydown)
     (.addEventListener root "focusout" on-focusout))
-  (render!))
+  (render!)
+  (loudness-meter/enable! on-loudness!))

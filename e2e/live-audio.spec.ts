@@ -145,9 +145,8 @@ test('L1: backend is audioworklet+wasm; live onsets match the pattern', async ()
 
 // The always-on master compressor (threshold −24 dB) would squash the ratio
 // (measured with it: 0.45); it is switched off so the engine's linear amp shows.
-// L2 runs on a page of its own: after an eval with (fx :off :compressor), a
-// later (export N) without that line renders silence (an app bug, reported
-// with TEST2), which would break L12 on the shared page.
+// L2 runs on a page of its own (written when an eval with (fx :off :compressor)
+// silenced every later (export N) on the page; fixed in MST1).
 const AMP = (a: number) =>
   `(bpm 120)\n(fx :off :compressor)\n(->> (seq :c4 :e4 :g4 :c5) (synth :saw) (decay 0.3) (amp ${a}))`;
 
@@ -302,8 +301,9 @@ test('L10: an orbit reverb send leaves a tail on the live path; send 0 does not'
 const LIM = (fx: string) => `(bpm 120)${fx}\n(->> (chord :major :c3) (synth :saw) (amp 1))`;
 
 test('L11: the limiter plugin worklet holds its ceiling on the live output', async () => {
-  const raw = await playAndCapture(page, LIM(''), { warmup: 0.5, seconds: 2 });
-  const lim = await playAndCapture(page, LIM('\n(master (fx :limiter -12))'), { warmup: 0.5, seconds: 2 });
+  // MST1: without the output stage, whose make-up gain comes after the plugin
+  const raw = await playAndCapture(page, LIM('\n(master :limiter false)'), { warmup: 0.5, seconds: 2 });
+  const lim = await playAndCapture(page, LIM('\n(master :limiter false (fx :limiter -12))'), { warmup: 0.5, seconds: 2 });
   const pRaw = Math.max(peakDb(raw.left), peakDb(raw.right));
   const pLim = Math.max(peakDb(lim.left), peakDb(lim.right));
   console.log('L11 peak raw', pRaw, 'limited', pLim);
