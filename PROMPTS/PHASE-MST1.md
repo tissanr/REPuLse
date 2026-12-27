@@ -1,9 +1,9 @@
 # Phase MST1 — Master Output Stage & Loudness
 
-> **Spec status:** full, **on hold** (2026-12-08). All owner decisions are recorded
+> **Spec status:** full. All owner decisions are recorded
 > ([Owner decisions](#owner-decisions)); Q1 was revised on 2026-12-08 to option (b), an
-> always-on output stage with an off switch. Do not implement until the owner sets the
-> phase back to 📋 *planned*.
+> always-on output stage with an off switch. The owner took the phase off hold on
+> 2026-12-26; the implementer follows the recorded decisions.
 >
 > **Automation:** 🤖👂 auto + human check. Loudness, peaks and true peaks are measured in
 > offline renders and live captures; "does it sound as loud as a streaming track without
