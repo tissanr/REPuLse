@@ -83,7 +83,10 @@
                :warn!        record-eval-warning!}]
       (samples/init!)
       (reset! env-atom
-              (merge (assoc (leval/make-env (make-stop-fn) audio/set-bpm!)
+              ;; mark-builtins!: the app's built-ins can be shadowed by a
+              ;; session def too, like the language's own.
+              (leval/mark-builtins!
+               (merge (assoc (leval/make-env (make-stop-fn) audio/set-bpm!)
                             :*register-synth-fn* synth/register-synth!
                             :*master-fn* b-fx/run-master!)
                      ;; WS3: the app's slider reports clamped values as warnings
@@ -100,7 +103,7 @@
                      (b-song/make-builtins ctx)
                      (b-project/make-builtins ctx)
                      (b-history/make-builtins ctx)
-                     (b-viz/make-builtins ctx)))
+                     (b-viz/make-builtins ctx))))
       ;; Wire the FX event notification callback (used by sidechain plugin)
       (swap! audio/scheduler-state assoc :on-fx-event fx/notify-fx-event!)
       ;; Snapshot built-in names so user bindings can be told apart from built-ins

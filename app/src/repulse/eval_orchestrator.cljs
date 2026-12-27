@@ -36,6 +36,7 @@
             [repulse.ai.tools :as ai-tools]
             [repulse.history-store :as history-store]
             [repulse.session :as session]
+            [repulse.snippets.sandbox :as sandbox]
             [clojure.string :as cstr]
             ["@codemirror/lint" :refer [setDiagnostics]]
             ["@codemirror/state" :refer [Transaction]]
@@ -61,7 +62,8 @@
 ;;; Silent evaluation for AI agent preview
 
 (defn evaluate-in-context!
-  "Evaluate REPuLse-Lisp code silently (no audio, no UI side-effects).
+  "Evaluate REPuLse-Lisp code silently (no audio, no UI side-effects, no
+   change to the session: its defs, tempo, tracks and effects stay as they are).
    Returns {:ok true :event-count N :duration-bars 1} or {:ok false :error msg}."
   [code]
   ;; track/song/play-from/export only collect into song-transport's pending
@@ -71,9 +73,10 @@
   (reset! builtins/eval-warnings [])
     (b-viz/reset-calls!)
   (try
-    (builtins/ensure-env!)
-    (let [env    @builtins/env-atom
-          result (lisp/eval-string code env)]
+    ;; In a fork of the live env: a (def …) stays in the preview, and built-ins
+    ;; that act on the session — (bpm …), (stop), (reset!) — do nothing or are
+    ;; refused (repulse.snippets.sandbox/silent-env).
+    (let [result (sandbox/eval-silently code)]
       (if (lisp/eval-error? result)
         {:ok false :error (:message result)}
         (let [val (:result result)]
@@ -642,8 +645,7 @@
 
 ;;; Code patching for live slider updates
 
-(defn- fmt-num [v]
-  (if (== v (Math/round v)) (str (int v)) (.toFixed v 2)))
+(def ^:private fmt-num sm/fmt-code)
 
 ;; Slider drag session (Phase WS1): the doc string at drag start, or nil.
 ;; While set, slider patches stay out of the undo history; end-slider-drag!
@@ -701,14 +703,13 @@
                                  :annotations #js [(.of isolateHistory "full")]})))))))
 
 (defn- patch-param-in-editor!
-  "Replace the number in the first (param-name NUMBER) form at or after
-   the position of :track-name in the editor, using a paren-aware scanner."
+  "Replace the number in the first (param-name NUMBER) form inside
+   (track :track-name …). A track whose form has no such parameter is left
+   alone — the next track's parameter is not this slider's to edit."
   [track-name param-name new-val]
   (when-let [view @editor/editor-view]
-    (let [doc         (.. view -state -doc (toString))
-          track-kw    (str ":" track-name)
-          scope-start (let [p (.indexOf doc track-kw)] (if (>= p 0) p 0))]
-      (when-let [{:keys [from to] :as r} (patcher/find-param-num doc scope-start (.-length doc) param-name)]
+    (let [doc (.. view -state -doc (toString))]
+      (when-let [{:keys [from to] :as r} (patcher/track-param-num doc track-name param-name)]
         (dispatch-replace! view from to (fmt-num (clamp-to-slider r new-val)))))))
 
 (defn slider-patch-and-eval! [track-name param-name new-val]
@@ -762,13 +763,9 @@
   "Update or insert a param in (fx :effect-name ...) scoped to (track :track-name ...)."
   [track-name effect-name param-name new-val]
   (when-let [view @editor/editor-view]
-    (let [doc         (.. view -state -doc (toString))
-          track-kw    (str "(track :" track-name)
-          track-start (.indexOf doc track-kw)]
-      (when (>= track-start 0)
-        (let [scope-end (let [p (.indexOf doc "(track :" (inc track-start))]
-                          (if (>= p 0) p (.-length doc)))
-              primary?  (= param-name (get sm/FX-PRIMARY-PARAM effect-name))
+    (let [doc (.. view -state -doc (toString))]
+      (when-let [[track-start scope-end] (patcher/track-scope doc track-name)]
+        (let [primary?  (= param-name (get sm/FX-PRIMARY-PARAM effect-name))
               fmtd      (fmt-num new-val)
               result    (or (patcher/find-fx-named-param-num doc track-start scope-end effect-name param-name)
                             (when primary?
@@ -788,13 +785,9 @@
   "Update or insert a keyword param in (fx :effect-name ...) scoped to (track :track-name ...)."
   [track-name effect-name param-name new-val]
   (when-let [view @editor/editor-view]
-    (let [doc         (.. view -state -doc (toString))
-          track-kw    (str "(track :" track-name)
-          track-start (.indexOf doc track-kw)]
-      (when (>= track-start 0)
-        (let [scope-end (let [p (.indexOf doc "(track :" (inc track-start))]
-                          (if (>= p 0) p (.-length doc)))
-              fmtd      (str ":" new-val)
+    (let [doc (.. view -state -doc (toString))]
+      (when-let [[track-start scope-end] (patcher/track-scope doc track-name)]
+        (let [fmtd      (str ":" new-val)
               result    (patcher/find-fx-named-param-keyword doc track-start scope-end effect-name param-name)]
           (if result
             (dispatch-replace! view (:from result) (:to result) fmtd)

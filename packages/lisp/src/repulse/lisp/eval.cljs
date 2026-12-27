@@ -140,11 +140,16 @@
     :else form))
 
 (defn- not-a-function-msg
-  "Error text for calling a non-function. Signals/patterns get a hint."
-  [head-form f]
+  "Error text for calling a non-function. Signals/patterns get a hint, and so
+   does a session def that shadows a built-in function (shadowed? true)."
+  [head-form f shadowed?]
   (let [nm  (let [h (unwrap head-form)] (when (symbol? h) (str h)))
         raw (unwrap f)]
     (cond
+      (and nm shadowed? (core/pattern? raw))
+      (str nm " is a pattern, not a function: (def " nm " …) replaced the built-in "
+           nm " in this session. Use another name for your pattern; reload to get"
+           " the built-in back")
       (and (core/pattern? raw) (#{"saw" "square"} nm))
       (str nm " is a signal (a continuous pattern), not a function. Use it without "
            "parentheses, e.g. (segment 8 " nm "). For the " nm " synth voice use "
@@ -152,6 +157,10 @@
       (core/pattern? raw)
       (str nm " is a pattern, not a function. Use it without parentheses, "
            "e.g. (segment 8 " nm ") or (pan " nm " pat)")
+      (and nm shadowed?)
+      (str nm " is not a function: (def " nm " …) replaced the built-in " nm
+           " in this session. Use another name for your value; reload to get the"
+           " built-in back")
       :else
       (str (form-str head-form) " is not a function"))))
 
@@ -187,13 +196,32 @@
 ;; Special forms and calls, one function each (QA7). eval-form below keeps
 ;; the dispatch and the branch order.
 
+(defn mark-builtins!
+  "Record env's string-keyed bindings as its built-ins: the names a session def
+   may shadow. make-env calls it; call it again after adding built-ins to an
+   env. Returns env."
+  [env]
+  (when-let [b (:*builtins* env)]
+    (reset! b (into {} (filter (fn [[k _]] (string? k))) env)))
+  env)
+
+(defn- builtin-binding?
+  "Is env's binding of n the built-in itself — not a local (let, fn parameter,
+   loop) and not an override put into a derived env (a preview stub)?"
+  [env n]
+  (when-let [b (some-> (:*builtins* env) deref)]
+    (and (contains? b n) (identical? (get b n) (get env n)))))
+
 (defn- eval-symbol
-  "Look a symbol up in the local env, then the session defs; typo hint when undefined."
+  "Look a symbol up: locals first, then the session defs, then the built-ins —
+   so (def gain 0.8) shadows the built-in gain, and a local shadows both.
+   Typo hint when undefined."
   [form env]
   (let [n    (str form)
         defs (some-> (:*defs* env) deref)
         src  (source-of form)]
     (cond
+      (and (contains? defs n) (builtin-binding? env n)) (get defs n)
       (contains? env n)   (get env n)
       (contains? defs n)  (get defs n)
       :else
@@ -407,7 +435,11 @@
                 (get m raw (first more))
                 (get m raw)))
             :else
-            (throw (ex-info (not-a-function-msg head f)
+            (throw (ex-info (not-a-function-msg
+                             head f
+                             (and (symbol? head)
+                                  (contains? (some-> (:*defs* env) deref) (str head))
+                                  (builtin-binding? env (str head))))
                             {:type :eval-error :from (:from src) :to (:to src)}))))))))
 
 (defn eval-form [form env]
@@ -498,7 +530,8 @@
   (let [defs   (atom {})
         macros (atom {})
         synths (atom {})]
-    (merge
+    (mark-builtins!
+     (merge
       (b-pattern/make-builtins)
       (b-signals/make-builtins)
       (b-structure/make-builtins)
@@ -517,4 +550,6 @@
        "stop"    stop-fn
        :*defs*   defs
        :*macros* macros
-       :*synths* synths})))
+       :*synths* synths
+       ;; the bindings a session def may shadow — see mark-builtins!
+       :*builtins* (atom {})}))))

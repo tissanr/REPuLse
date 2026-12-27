@@ -128,6 +128,29 @@
       (is (= [:bd :sd] (mapv :value (c/query pat (c/cycle-span 0)))))
       (is (= [:hh]     (mapv :value (c/query pat (c/cycle-span 1))))))))
 
+(deftest cat-children-advance-one-cycle-per-turn
+  ;; Tidal/Strudel cat: each child sees its own cycle count, so a child that
+  ;; itself changes per cycle plays all its material (regression: the child was
+  ;; queried at the absolute cycle and half of it never played).
+  (testing "nested cat: <a <b c>> plays a b a c"
+    (let [pat (c/cat* [(c/pure :a) (c/cat* [(c/pure :b) (c/pure :c)])])]
+      (is (= [[:a] [:b] [:a] [:c] [:a] [:b]]
+             (mapv #(mapv :value (c/query pat (c/cycle-span %))) (range 6))))))
+  (testing "a slowed child is not skipped: (cat (slow 2 (seq :a :b)) :c)"
+    (let [pat (c/cat* [(c/slow 2 (c/seq* [:a :b])) (c/pure :c)])]
+      (is (= [[:a] [:c] [:b] [:c]]
+             (mapv #(mapv :value (c/query pat (c/cycle-span %))) (range 4))))))
+  (testing "events stay inside the cycle that was asked for"
+    (let [pat (c/cat* [(c/pure :a) (c/cat* [(c/pure :b) (c/pure :c)])])
+          ev  (first (c/query pat (c/cycle-span 3)))]
+      (is (= :c (:value ev)))
+      (is (= (c/cycle-span 3) (:whole ev)))
+      (is (= (c/cycle-span 3) (:part ev)))))
+  (testing "negative cycles keep the same rotation"
+    (let [pat (c/cat* [(c/pure :a) (c/cat* [(c/pure :b) (c/pure :c)])])]
+      (is (= [[:c] [:a] [:b]]
+             (mapv #(mapv :value (c/query pat (c/cycle-span %))) [-1 0 1]))))))
+
 ;; ── Queries spanning several cycles ─────────────────────────────────
 ;; The scheduler asks for one cycle at a time, but (fast n …) asks its input
 ;; for n cycles at once — cycle-dependent combinators must answer per cycle.

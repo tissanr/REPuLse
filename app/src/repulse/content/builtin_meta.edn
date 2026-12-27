@@ -45,7 +45,7 @@
  :cat        {:type "function"
               :detail "(cat pat …) — play patterns one per cycle, then loop the sequence"
               :signature "(cat pat ...)"
-              :doc "Concatenate patterns: each plays for one full cycle in sequence, then loops."
+              :doc "Concatenate patterns: each plays for one full cycle in sequence, then loops. A pattern that itself changes from cycle to cycle moves on by one of its own cycles each time it has its turn, so (cat a (cat b c)) plays a b a c."
               :category "source"
               :returns "Pattern"
               :side-effects []
@@ -56,7 +56,7 @@
  :alt        {:type "function"
               :detail "(alt pat-a pat-b …) — cycle-based alternation: play pat-a on cycle 0, pat-b on cycle 1, …"
               :signature "(alt pat-a pat-b ...)"
-              :doc "Cycle-based alternation: plays the first pattern on cycle 0, the second on cycle 1, and so on, wrapping around after the last."
+              :doc "Cycle-based alternation: plays the first pattern on cycle 0, the second on cycle 1, and so on, wrapping around after the last. Same as cat: a nested (alt …) moves on by one step each time it has its turn."
               :category "source"
               :returns "Pattern"
               :side-effects []
@@ -890,18 +890,19 @@
  :amp        {:type "function"
               :detail "(amp val pat) — amplitude 0.0–1.0; (amp val) returns transformer"
               :signature "(amp val pat) or (amp val)"
-              :doc "Set event amplitude (0.0 = silent, 1.0 = full). One-arg form returns a transformer for use with ->> or comp."
+              :doc "Set event amplitude (0.0 = silent, 1.0 = full). One-arg form returns a transformer for use with ->> or comp. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
               :examples ["(amp 0.8 (seq :c4 :e4 :g4))"
-                         "(->> (seq :bd) (amp 0.6))"]
+                         "(->> (seq :bd) (amp 0.6))"
+                         "(amp \"0.9 0.5\" (seq :bd :bd))"]
               :see-also ["attack" "decay" "release" "pan" "->>"]}
 
  :attack     {:type "function"
               :detail "(attack secs pat) — envelope attack time in seconds; (attack secs) returns transformer"
               :signature "(attack secs pat) or (attack secs)"
-              :doc "Set envelope attack time in seconds. 0.001 = percussive, 0.3 = slow swell."
+              :doc "Set envelope attack time in seconds. 0.001 = percussive, 0.3 = slow swell. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -912,7 +913,7 @@
  :decay      {:type "function"
               :detail "(decay secs pat) — envelope decay time in seconds; (decay secs) returns transformer"
               :signature "(decay secs pat) or (decay secs)"
-              :doc "Set envelope decay time in seconds. 0.08 = short stab, 2.0 = long tone."
+              :doc "Set envelope decay time in seconds. 0.08 = short stab, 2.0 = long tone. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -924,7 +925,7 @@
  :release    {:type "function"
               :detail "(release secs pat) — envelope release time in seconds; (release secs) returns transformer"
               :signature "(release secs pat) or (release secs)"
-              :doc "Set envelope release time in seconds. Defaults to decay value when omitted."
+              :doc "Set envelope release time in seconds. Defaults to decay value when omitted. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -935,12 +936,13 @@
  :pan        {:type "function"
               :detail "(pan pos pat) — stereo pan -1.0 (left) to 1.0 (right); (pan pos) returns transformer"
               :signature "(pan pos pat) or (pan pos)"
-              :doc "Set stereo panning. -1.0 = hard left, 0.0 = centre, 1.0 = hard right."
+              :doc "Set stereo panning. -1.0 = hard left, 0.0 = centre, 1.0 = hard right. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
               :examples ["(pan -0.5 (seq :c4 :e4))"
-                         "(->> (seq :hh) (pan 0.7))"]
+                         "(->> (seq :hh) (pan 0.7))"
+                         "(pan \"<-0.7 0.7>\" (seq :hh :hh))"]
               :see-also ["jux" "amp"]}
 
  ;; ── Music theory ────────────────────────────────────────────────────────────
@@ -1139,7 +1141,7 @@
  :rate       {:type "function"
               :detail "(rate n pat) — playback rate: 1.0 = normal, 2.0 = octave up; (rate n) returns transformer"
               :signature "(rate n pat)"
-              :doc "Sets the sample playback rate: 1.0 is normal speed, 2.0 is an octave up. With one argument, (rate n) returns a transformer for use inside ->>."
+              :doc "Sets the sample playback rate: 1.0 is normal speed, 2.0 is an octave up. With one argument, (rate n) returns a transformer for use inside ->>. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -1150,7 +1152,7 @@
  :begin      {:type "function"
               :detail "(begin frac pat) — sample start offset 0.0–1.0; (begin frac) returns transformer"
               :signature "(begin frac pat)"
-              :doc "Sets the sample start offset as a fraction of the sample, 0.0 to 1.0. With one argument, returns a transformer."
+              :doc "Sets the sample start offset as a fraction of the sample, 0.0 to 1.0. With one argument, returns a transformer. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -1161,7 +1163,7 @@
  :end        {:type "function"
               :detail "(end frac pat) — sample end offset 0.0–1.0; (end frac) returns transformer"
               :signature "(end frac pat)"
-              :doc "Sets the sample end offset as a fraction of the sample, 0.0 to 1.0. With one argument, returns a transformer."
+              :doc "Sets the sample end offset as a fraction of the sample, 0.0 to 1.0. With one argument, returns a transformer. The value may be a number, a pattern or a mini-notation string."
               :category "transform"
               :returns "Pattern"
               :side-effects []
@@ -3038,7 +3040,7 @@
  :def        {:type "keyword"
               :detail "(def name val) — bind a name in the global environment"
               :signature "(def name value)"
-              :doc "Bind a name in the global environment. The name persists across evaluations."
+              :doc "Bind a name in the global environment. The name persists across evaluations. A name defined here replaces a built-in of the same name for the rest of the session (reload to get the built-in back); a let or fn binding wins over both."
               :category "special"
               :returns "nil"
               :side-effects []

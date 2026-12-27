@@ -8,18 +8,26 @@
 (defn cat*
   "Concatenate patterns: each plays for one full cycle, then the whole sequence loops.
    Unlike seq* (which subdivides one cycle), cat* gives each pattern its own cycle.
-   (cat* [p1 p2 p3]) — 3-cycle loop: p1 for cycle 0, p2 for cycle 1, p3 for cycle 2."
+   (cat* [p1 p2 p3]) — 3-cycle loop: p1 for cycle 0, p2 for cycle 1, p3 for cycle 2.
+   As in Tidal's cat, a pattern advances by one of its own cycles per turn: on its
+   k-th turn it plays its cycle k, not the absolute cycle. So a child that changes
+   from cycle to cycle plays all of its material:
+   (cat* [a (cat* [b c])]) — a b a c."
   [pats]
   (let [n (count pats)]
     (if (zero? n)
       (pattern (fn [_] []))
       (pattern
        (per-cycle
-        (fn [{:keys [start] :as sp}]
+        (fn [{:keys [start end]}]
           (let [cycle  (int (Math/floor (rat->float start)))
                 idx    (mod cycle n)
-                pat    (nth pats idx)]
-            (query pat sp))))))))
+                pat    (nth pats idx)
+                ;; whole cycles to shift by: cycle − (the child's own cycle)
+                off    (->rat (- cycle (/ (- cycle idx) n)))]
+            (map (fn [e]
+                   (map-spans #(span (rat+ (:start %) off) (rat+ (:end %) off)) e))
+                 (query pat (span (rat- start off) (rat- end off)))))))))))
 
 (defn late* [amount pat]
   (let [off (->rat amount)]

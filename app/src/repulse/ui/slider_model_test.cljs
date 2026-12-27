@@ -48,6 +48,35 @@
   (is (= "2400" (sm/fmt-pv 2400)))
   (is (= "saw" (sm/fmt-pv "saw"))))
 
+(deftest fmt-code-keeps-the-slider-step
+  ;; Regression: every value was written with two decimals, so (attack 0.005)
+  ;; became 0.01 and a flanger delay of 0.0005 became 0.00.
+  (testing "unchanged: whole numbers, and values exact to two decimals"
+    (is (= "2400" (sm/fmt-code 2400)))
+    (is (= "0" (sm/fmt-code 0)))
+    (is (= "0.70" (sm/fmt-code 0.7)))
+    (is (= "0.50" (sm/fmt-code 0.5)))
+    (is (= "-0.50" (sm/fmt-code -0.5)))
+    (is (= "0.30" (sm/fmt-code (+ 0.1 0.2)))))
+  (testing "finer steps keep their digits"
+    (is (= "0.005" (sm/fmt-code 0.005)))
+    (is (= "0.0005" (sm/fmt-code 0.0005)))
+    (is (= "0.0625" (sm/fmt-code 0.0625)))
+    (is (= "0.125" (sm/fmt-code 0.125)))
+    (is (= "0.011" (sm/fmt-code (* 11 0.001)))))
+  (testing "at most four decimals"
+    (is (= "0.1235" (sm/fmt-code 0.123456)))
+    (is (= "0.00" (sm/fmt-code 0.00001))))
+  (testing "every slider step survives a round trip through the code"
+    (doseq [cfg (concat (vals sm/SLIDER-PARAMS) (mapcat vals (vals sm/FX-SLIDER-PARAMS)))
+            :let [step (:step cfg)]
+            :when step
+            k [1 3 7]
+            :let [v (+ (:min cfg) (* k step))]
+            :when (<= v (:max cfg))]
+      (is (< (js/Math.abs (- (js/parseFloat (sm/fmt-code v)) v)) (/ step 100))
+          (pr-str cfg v (sm/fmt-code v))))))
+
 (deftest value-t-roundtrip
   (is (= 0.6 (sm/t->value amp (sm/value->t amp 0.6))))
   (is (= 0.5 (sm/value->t {:values [1 2 4]} 2)))
