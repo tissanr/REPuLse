@@ -7,6 +7,7 @@ import {
   rms,
   type Wav16,
 } from './helpers/audio-analysis';
+import { mixdownMessage } from './helpers/app-export';
 import { parseZipStore } from './helpers/zip';
 
 // Phase SK1 — stems (export :stems), (export :track n) and (midi-export :song).
@@ -247,7 +248,7 @@ test('(export :track n) renders n cycles of one track', async ({ page }) => {
   expect(filename).toBe('repulse-drums-8cycles.wav');
   const w = wavOf(buf);
   expect(w.frames).toBe(Math.round(8 * 1.0 * rate));
-  await expect(output(page)).toHaveText('exported :drums — 8 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported :drums — 8 cycles (offline)'));
 });
 
 // ── MIDI ────────────────────────────────────────────────────────────────

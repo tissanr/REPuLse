@@ -67,7 +67,7 @@ Map    { OpenBrace expr* CloseBrace }
     "flanger" | "vibrato" | "auto-pan" | "ring-mod" | "width" | "chebyshev" | "fold" |
     "bitcrush" | "load-plugin" | "unload-plugin" | "sound" | "bpm" | "stop" | "samples!" |
     "sample-banks" | "bank" | "track" | "mute!" | "unmute!" | "solo!" | "clear!" |
-    "tracks" | "upd" | "tap!" | "midi-sync!" | "midi-map" | "midi-out" |
+    "tracks" | "upd" | "volume" | "tap!" | "midi-sync!" | "midi-map" | "midi-out" |
     "midi-clock-out!" | "midi-export" | "freesound-key!" | "freesound!" | "share!" |
     "load-gist" | "export" | "snippet" | "demo" | "tutorial" | "reset!" | "help-export" |
     "snapshot!" | "snapshots" | "restore!" | "rename-snapshot!" | "delete-snapshot!" |

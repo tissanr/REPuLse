@@ -16,9 +16,11 @@
 (defonce worklet-ready? (atom false))
 
 ;; Master signal chain:
-;;   sources → master-gain → [global FX…] → master-tap → [recorder] → analyser → destination
+;;   sources → master-gain → [global FX…] → master-tap → output stage
+;;     → [recorder] → analyser → monitor gain → destination
 ;; master-tap is a permanent pass-through GainNode marking the end of the master
-;; FX chain; the recorder (SONG1 real-time export) sits between it and the analyser.
+;; FX chain. Everything after it is wired by repulse.audio.output (Phase MST1);
+;; the recorder (SONG1 real-time export) records the output stage's result.
 (defonce master-gain   (atom nil))
 (defonce master-tap    (atom nil))
 (defonce analyser-node (atom nil))
@@ -63,7 +65,10 @@
 (defn public-url [path]
   (.-href (js/URL. path public-base-url)))
 
-(defn build-master-chain! [ac]
+(defn build-master-chain!
+  "Create master-gain → master-tap and the analyser; repulse.audio.output/build!
+   adds the output stage between them and connects the destination."
+  [ac]
   (let [gain (doto (.createGain ac)
                (-> .-gain (.setValueAtTime 1.0 (.-currentTime ac))))
         tap  (doto (.createGain ac)
@@ -72,8 +77,6 @@
                (aset "fftSize" 2048)
                (aset "smoothingTimeConstant" 0.8))]
     (.connect gain tap)
-    (.connect tap anl)
-    (.connect anl (.-destination ac))
     (reset! master-gain gain)
     (reset! master-tap tap)
     (reset! analyser-node anl)))

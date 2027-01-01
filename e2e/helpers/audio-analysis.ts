@@ -363,3 +363,100 @@ export function rmsBetween(x: ArrayLike<number>, sampleRate: number, from: numbe
   for (let i = a; i < b; i += 1) s += x[i] * x[i];
   return b > a ? Math.sqrt(s / (b - a)) : 0;
 }
+
+// ── Phase MST1 — loudness (ITU-R BS.1770-4) ─────────────────────────────
+// The same algorithm as app/src/repulse/loudness.cljs, ported on purpose: the
+// specs measure the exported WAV independently of the app's own meter.
+
+type Biquad = [b0: number, b1: number, b2: number, a1: number, a2: number];
+
+/** The two K-weighting biquads (head shelf, RLB high-pass) for any sample rate. */
+export function kWeighting(sampleRate: number): [Biquad, Biquad] {
+  const k1 = Math.tan((Math.PI * 1681.974450955533) / sampleRate);
+  const q1 = 0.7071752369554196;
+  const vh = 10 ** (3.999843853973347 / 20);
+  const vb = vh ** 0.4996667741545416;
+  const n1 = 1 + k1 / q1 + k1 * k1;
+  const k2 = Math.tan((Math.PI * 38.13547087602444) / sampleRate);
+  const q2 = 0.5003270373238773;
+  const n2 = 1 + k2 / q2 + k2 * k2;
+  return [
+    [
+      (vh + (vb * k1) / q1 + k1 * k1) / n1,
+      (2 * (k1 * k1 - vh)) / n1,
+      (vh - (vb * k1) / q1 + k1 * k1) / n1,
+      (2 * (k1 * k1 - 1)) / n1,
+      (1 - k1 / q1 + k1 * k1) / n1,
+    ],
+    [1, -2, 1, (2 * (k2 * k2 - 1)) / n2, (1 - k2 / q2 + k2 * k2) / n2],
+  ];
+}
+
+function biquad(x: ArrayLike<number>, [b0, b1, b2, a1, a2]: Biquad): Float64Array {
+  const y = new Float64Array(x.length);
+  let z1 = 0;
+  let z2 = 0;
+  for (let i = 0; i < x.length; i += 1) {
+    const v = b0 * x[i] + z1;
+    z1 = b1 * x[i] - a1 * v + z2;
+    z2 = b2 * x[i] - a2 * v;
+    y[i] = v;
+  }
+  return y;
+}
+
+/** Integrated loudness in LUFS: 400 ms blocks every 100 ms, −70 LUFS and −10 LU gates. */
+export function lufsIntegrated(channels: ArrayLike<number>[], sampleRate: number): number {
+  const [s1, s2] = kWeighting(sampleRate);
+  const hop = Math.round(0.1 * sampleRate);
+  const n = Math.floor(channels[0].length / hop);
+  const hops = new Float64Array(n);
+  for (const ch of channels) {
+    const y = biquad(biquad(ch, s1), s2);
+    for (let h = 0; h < n; h += 1) {
+      for (let i = h * hop; i < (h + 1) * hop; i += 1) hops[h] += y[i] * y[i];
+    }
+  }
+  const blocks: number[] = [];
+  for (let h = 0; h + 4 <= n; h += 1) {
+    blocks.push((hops[h] + hops[h + 1] + hops[h + 2] + hops[h + 3]) / (4 * hop));
+  }
+  const lufs = (z: number) => -0.691 + 10 * Math.log10(z);
+  const mean = (zs: number[]) => zs.reduce((a, b) => a + b, 0) / zs.length;
+  const abs = blocks.filter((z) => lufs(z) > -70);
+  if (abs.length === 0) return -Infinity;
+  const gate = lufs(mean(abs)) - 10;
+  const rel = abs.filter((z) => lufs(z) > gate);
+  return lufs(mean(rel));
+}
+
+/** BS.1770-4 Annex 2: 4-phase, 12-tap interpolation filter (phases 2 and 3 mirror 1 and 0). */
+const TP_0 = [
+  0.001708984375, 0.010986328125, -0.0196533203125, 0.033203125, -0.0594482421875, 0.1373291015625,
+  0.97216796875, -0.102294921875, 0.047607421875, -0.026611328125, 0.014892578125, -0.00830078125,
+];
+const TP_1 = [
+  -0.0291748046875, 0.029296875, -0.0517578125, 0.089111328125, -0.16650390625, 0.465087890625,
+  0.77978515625, -0.2003173828125, 0.1015625, -0.0582275390625, 0.0330810546875, -0.0189208984375,
+];
+const TP_PHASES = [TP_0, TP_1, [...TP_1].reverse(), [...TP_0].reverse()];
+
+/**
+ * True peak in dBTP: the 4× oversampled peak, never below the sample peak. Like
+ * libebur128 the filter stops with the last sample: a loop that is cut off
+ * mid-sound is not measured as if silence followed it.
+ */
+export function truePeakDb(channels: ArrayLike<number>[]): number {
+  let p = 0;
+  for (const x of channels) {
+    for (let i = 0; i < x.length; i += 1) p = Math.max(p, Math.abs(x[i]));
+    for (const h of TP_PHASES) {
+      for (let i = 0; i < x.length; i += 1) {
+        let s = 0;
+        for (let k = 0; k < 12; k += 1) if (i - k >= 0) s += h[k] * x[i - k];
+        p = Math.max(p, Math.abs(s));
+      }
+    }
+  }
+  return p === 0 ? -Infinity : 20 * Math.log10(p);
+}
