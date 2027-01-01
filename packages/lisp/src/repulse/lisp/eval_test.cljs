@@ -581,3 +581,63 @@
          (:error (qa1-eval "(arrange [[(seq :a) 0]])"))))
   (is (= "every: n must be at least 1, got 0" (:error (qa1-eval "(every 0 rev (seq 1 2))"))))
   (is (= "every: n must be at least 1, got 1/2" (:error (qa1-eval "(every 1/2 rev (seq 1 2))")))))
+
+;;; ── Regressions from the December 2026 review ───────────────────────
+
+(defn- param-vals
+  "Values of event key k over cycle 0 of the pattern code evaluates to."
+  [code k]
+  (let [r (qa1-eval code)]
+    (if (:error r)
+      r
+      (mapv #(get (:value %) k) (core/query (:result r) one-cycle)))))
+
+(deftest basic-params-take-mini-notation
+  ;; amp, attack, decay, release, pan, rate, begin, end and loop-sample rejected
+  ;; a mini-notation string, unlike every other parameter.
+  (is (= [0.8 0.4] (param-vals "(amp \"0.8 0.4\" (seq :a :b))" :amp)))
+  (is (= [0.01 0.2] (param-vals "(attack \"0.01 0.2\" (seq :a :b))" :attack)))
+  (is (= [0.1 0.5] (param-vals "(decay \"0.1 0.5\" (seq :a :b))" :decay)))
+  (is (= [0.3 1] (param-vals "(release \"0.3 1\" (seq :a :b))" :release)))
+  (is (= [-1 1] (param-vals "(pan \"-1 1\" (seq :a :b))" :pan)))
+  (is (= [1 2] (param-vals "(rate \"1 2\" (seq :a :b))" :rate)))
+  (is (= [0 0.5] (param-vals "(begin \"0 0.5\" (seq :a :b))" :begin)))
+  (is (= [0.5 1] (param-vals "(end \"0.5 1\" (seq :a :b))" :end)))
+  (testing "alternation, and the curried form in a ->> chain"
+    (is (= [0.2 0.2] (param-vals "(amp \"<0.2 0.9>\" (seq :a :b))" :amp)))
+    (is (= [-1 1] (param-vals "(->> (seq :a :b) (pan \"-1 1\"))" :pan))))
+  (testing "numbers and patterns still work"
+    (is (= [0.7 0.7] (param-vals "(amp 0.7 (seq :a :b))" :amp)))
+    (is (= [0.9 0.5] (param-vals "(amp (seq 0.9 0.5) (seq :a :b))" :amp)))
+    (is (= [true true] (param-vals "(loop-sample true (seq :a :b))" :loop))))
+  (testing "a mini-notation error points into the string"
+    (is (= "Expected > in mini-notation at position 4"
+           (:error (qa1-eval "(amp \"<1 2\" (seq :bd))"))))))
+
+(deftest def-shadows-a-builtin
+  ;; (def gain 0.8) was silently ignored: the built-in won the lookup.
+  (is (= 0.8 (leval/unwrap (:result (qa1-eval "(def gain 0.8) gain")))))
+  (is (= 3 (leval/unwrap (:result (qa1-eval "(defn fast [x] x) (fast 3)")))))
+  (testing "the manual's example: a def named like a built-in voice"
+    (is (= [0.8 0.8]
+           (param-vals "(def pluck (comp (amp 0.8) (decay 0.15))) (pluck (seq :c4 :e4))" :amp))))
+  (testing "other built-ins are untouched, and can use the def"
+    (is (= [0.8 0.8] (param-vals "(def gain 0.8) (amp gain (seq :a :b))" :amp))))
+  (testing "a later def of the same name wins"
+    (is (= 2 (leval/unwrap (:result (qa1-eval "(def gain 1) (def gain 2) gain"))))))
+  (testing "locals still shadow session defs and built-ins"
+    (is (= 2 (leval/unwrap (:result (qa1-eval "(def x 1) (let [x 2] x)")))))
+    (is (= 5 (leval/unwrap (:result (qa1-eval "(def gain 1) ((fn [gain] gain) 5)")))))
+    (is (= 7 (leval/unwrap (:result (qa1-eval "(let [gain 7] gain)"))))))
+  (testing "an override in a derived env (a preview stub) is not shadowed"
+    (let [env (assoc (make-test-env) "stop" (fn [] :stub))
+          r   (lisp/eval-string "(def stop 1) (stop)" env)]
+      (is (= :stub (leval/unwrap (:result r))))))
+  (testing "calling a def that replaced a built-in function explains itself"
+    (is (= (str "gain is not a function: (def gain …) replaced the built-in gain in this"
+                " session. Use another name for your value; reload to get the built-in back")
+           (:error (qa1-eval "(def gain 0.8) (gain 0.5 (seq :a))"))))
+    (is (= (str "fast is a pattern, not a function: (def fast …) replaced the built-in fast"
+                " in this session. Use another name for your pattern; reload to get the"
+                " built-in back")
+           (:error (qa1-eval "(def fast (seq :a :b)) (fast 2 (seq :a))"))))))

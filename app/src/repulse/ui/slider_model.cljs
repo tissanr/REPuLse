@@ -5,7 +5,7 @@
    No DOM, no atoms.
    Exports: TRACK-PARAM-KEYS, SLIDER-PARAMS, FX-SLIDER-PARAMS, FX-SELECT-PARAMS,
             FX-PRIMARY-PARAM, fmt-pv, decimals, snap, value->t, t->value,
-            drag-value, key-step, text-diff;
+            drag-value, key-step, text-diff, fmt-code;
             inline sliders (WS3): parse-num-literal, inline-cfg, inline-t,
             inline-value, inline-fmt, INLINE-DRAG-PX, inline-drag-t,
             inline-range-text, WRAP-RANGES, wrap-range."
@@ -149,6 +149,20 @@
   (if (number? v)
     (if (== v (Math/round v)) (str (int v)) (.toFixed v 2))
     (str v)))
+
+(defn fmt-code
+  "A number as code text, for writing a control's value into the buffer. Whole
+   numbers have no decimals. Other numbers have two decimals when that is exact,
+   otherwise up to four with trailing zeros dropped — so a step finer than 0.01
+   survives: (attack 0.005), a flanger delay of 0.0005, a sync of 0.0625."
+  [v]
+  (cond
+    (== v (Math/round v))
+    (str (int v))
+    (< (Math/abs (- (* v 100) (Math/round (* v 100)))) 1e-9)
+    (.toFixed v 2)
+    :else
+    (.replace (.toFixed v 4) (js/RegExp. "0{1,2}$") "")))
 
 ;;; Snapping and mapping
 

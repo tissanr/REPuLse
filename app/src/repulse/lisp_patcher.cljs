@@ -509,6 +509,24 @@
                                  (drop 2 args)))}))
           (range n))))
 
+(defn track-scope
+  "[from to] of the first `(track :name …)` form in doc — the only text a
+   control of that track may edit — or nil when doc has no such form. Matches
+   the whole name (:bass is not :bassline) and skips comments and strings."
+  [doc track-name]
+  (when-let [{:keys [from to]} (find-track-form doc track-name)]
+    [from to]))
+
+(defn track-param-num
+  "The number of the first (param-name NUMBER) inside `(track :track-name …)`,
+   as find-param-num returns it. nil when the track's form has no such
+   parameter, or when a named track is not in doc: never a match in another
+   track. The anonymous track \"_\" has no form; its scope is the whole doc."
+  [doc track-name param-name]
+  (when-let [[from to] (or (track-scope doc track-name)
+                           (when (= "_" (name track-name)) [0 (count doc)]))]
+    (find-param-num doc from to param-name)))
+
 (defn- flag-edit-in-form
   "The edit for one `(track …)` form (args, closed), :none when the form is
    already in the requested state."

@@ -218,6 +218,13 @@
   (is (= [[:b [1 1] [3 2]] [:c [3 2] [2 1]]] (wh (cyc-evs "<a b> c" 1))))
   (is (= [[:a [0 1] [1 2]] [:c [1 2] [1 1]]] (wh (cyc-evs "<a b> c" 0)))))
 
+(deftest alternation-inside-alternation-plays-everything
+  ;; Regression: "<a <b c>>" played a c a c — b was never reached.
+  (is (= [[:a] [:b] [:a] [:c]]
+         (mapv #(mapv :value (cyc-evs "<a <b c>>" %)) (range 4))))
+  (is (= [[:a] [:b] [:a] [:c] [:a] [:d]]
+         (mapv #(mapv :value (cyc-evs "<a <b c d>>" %)) (range 6)))))
+
 (deftest tl3-bang-replicate
   (is (= (wh (cyc-evs "bd bd bd sd" 0)) (wh (cyc-evs "bd!3 sd" 0))))
   (is (= (wh (cyc-evs "bd bd sd" 0)) (wh (cyc-evs "bd ! sd" 0))))

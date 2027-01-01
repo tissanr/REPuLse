@@ -129,6 +129,42 @@ test('read-only tools return the buffer, session, track, snippets, banks and a p
   expect(await page.evaluate(() => window.__REPULSE_APP__.tracks())).toEqual(['bass', 'drums']);
 });
 
+// Regression (review, December 2026): the preview ran in the live environment,
+// so a previewed (def …) stayed in the session, (bpm …) changed the tempo and
+// (reset!) wiped the session and reloaded the page.
+test('eval_preview leaves the live session alone', async ({ page }) => {
+  await setup(page, 'anthropic', [
+    toolUse([
+      ['p1', 'eval_preview', { code: '(def preview-only (seq :bd :sd))' }],
+      ['p2', 'eval_preview', { code: 'preview-only' }],
+      ['p3', 'eval_preview', { code: '(bpm 200)' }],
+      ['p4', 'eval_preview', { code: '(stop)' }],
+      ['p5', 'eval_preview', { code: '(reset!)' }],
+      ['p6', 'eval_preview', { code: '(track :ghost (seq :cp :cp))' }],
+      ['p7', 'eval_preview', { code: '(do (def kick (seq :bd :bd)) (fast 2 kick))' }],
+    ]),
+    anthropicText('Previews done.'),
+  ]);
+  const before = await page.evaluate(() => window.__REPULSE_APP__.cycleDur());
+  await page.evaluate(() => { (window as any).__notReloaded = true; });
+  await ask(page, 'try a few things');
+  await expect(page.locator('#ai-panel')).toContainText('Previews done.');
+
+  const r = anthropicResults(envs[1].body);
+  expect(r.p1.ok).toBe(true);
+  expect(r.p2).toEqual({ ok: false, error: 'Undefined symbol: preview-only' });
+  expect(r.p3.ok).toBe(true);
+  expect(r.p4.ok).toBe(true);
+  expect(r.p5).toEqual({ ok: false, error: 'reset! is not available in a preview' });
+  expect(r.p6.ok).toBe(true);
+  expect(r.p7).toEqual({ ok: true, 'event-count': 4, 'duration-bars': 1 });
+
+  expect(await page.evaluate(() => (window as any).__notReloaded)).toBe(true);
+  expect(await page.evaluate(() => window.__REPULSE_APP__.cycleDur())).toBe(before);
+  expect(await page.evaluate(() => window.__REPULSE_APP__.playing())).toBe(true);
+  expect(await page.evaluate(() => window.__REPULSE_APP__.tracks())).toEqual(['bass', 'drums']);
+});
+
 test('Freesound, web search and a BPM proposal the user applies', async ({ page }) => {
   await page.route('https://freesound.org/apiv2/search/text/**', (r) => r.fulfill({
     contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },

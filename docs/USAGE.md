@@ -536,7 +536,10 @@ divider; its children are the block's `(fx …)` forms. Selecting the group high
 
 Sliders **write into your code**: dragging the `amp` slider of `(track :bass (->> … (amp 0.6)))`
 to 0.75 turns the buffer into `(amp 0.75)` and re-evaluates it 150 ms later (effect sliders
-change the sound immediately). Hold **⇧** while dragging for 10× finer control. A focused
+change the sound immediately). A track slider only edits a number inside that track's own
+`(track :name …)` form; if the parameter is set somewhere else, for example in a `def` the
+track uses, the slider leaves the code alone. Numbers are written with two decimals, or with
+up to four where the slider's step is finer (`(attack 0.006)`). Hold **⇧** while dragging for 10× finer control. A focused
 slider also responds to **← / →** (one step) and **⇧← / ⇧→** (ten steps). A whole drag — or
 one key press — is **one undo step**: `Cmd/Ctrl+Z` restores the previous number. Drag the
 inspector's right edge to resize it (180–380 px; the width is remembered).
@@ -874,6 +877,13 @@ This is useful when you want to perform a side effect (like `bpm`) before return
 Re-evaluate a `def` to change it — patterns that use the name pick up the new value on the next
 cycle. Use `let` for names you only need inside one expression.
 
+A `def` or `defn` may reuse the name of a built-in, and then your definition wins: after
+`(def pad (comp (amp 0.4) (attack 0.3)))`, `(pad (chord :minor :a3))` calls your function, not
+the built-in. A `let` or `fn` binding of the same name wins over both. The definition stays for
+the rest of the session, also after you delete its line; reload the page to get the built-in
+back. If you then call the name as the built-in, the error says so:
+`gain is not a function: (def gain …) replaced the built-in gain in this session. …`
+
 `defn` defines a named function — shorthand for `(def name (fn [args] body))`:
 
 ```lisp
@@ -1012,7 +1022,12 @@ Play patterns in sequence, one per cycle, then loop:
 ```lisp
 (cat (seq :bd :sd) (seq :hh :oh :hh :oh))   ; 2-cycle loop
 (cat kick fill fill fill)                     ; 1 fill per 4 cycles
+(cat (seq :a) (cat (seq :b) (seq :c)))        ; a b a c — the inner cat moves on one step per turn
+(cat (slow 2 (seq :a :b)) (seq :c))           ; a c b c — the slowed pattern continues where it stopped
 ```
+
+Each pattern counts its own cycles: on its second turn it plays its second cycle, whatever
+the song's cycle number is. A pattern that is the same every cycle is not affected.
 
 ### `late` / `early` — time shifting
 
@@ -1761,6 +1776,7 @@ Lisp is the host language and `~` is just another function returning a Pattern.
 (~ "bd hh/2")        ; slow — :hh lasts two cycles, so it plays every other cycle
 (~ "[bd sd]/2")      ; a whole group slowed: bd in cycle 0, sd in cycle 1
 (~ "<a b>/2")        ; alternation advancing every two cycles
+(~ "<a <b c>>")      ; nested alternation — a b a c: the inner one moves on one step per turn
 (~ "hh*8?0.3")       ; ?amount — drop 30% of the hats (the number must touch the ?)
 (~ "[bd | sd sd | hh*3]") ; "|" — one random alternative per cycle
 ```
@@ -2534,8 +2550,8 @@ Use `(sound :RolandTR808_bd 2)` to pick from multiple kit variations.
 ## Per-event parameters
 
 Attach synthesis parameters to any pattern using `amp`, `attack`, `decay`, `release`, and
-`pan`. Each parameter function accepts a scalar value or a pattern of values, and can be
-applied directly or returned as a transformer for composition.
+`pan`. Each parameter function accepts a scalar value, a pattern of values or a mini-notation
+string, and can be applied directly or returned as a transformer for composition.
 
 ### Thread-last: `->>`
 
@@ -2560,7 +2576,12 @@ steps, and a keyword works as a lookup step: `(-> {:a 1} :a)` → `1`.
 ```lisp
 (amp 0.8 (seq :c4 :e4 :g4))              ; all notes at 80%
 (amp (seq 0.9 0.4 0.9 0.4) kick)         ; accent pattern — 1st and 3rd louder
+(amp "0.9 0.4 0.9 0.4" kick)             ; the same as a mini-notation string
+(pan "<-0.7 0.7>" (seq :hh :hh))         ; left on one cycle, right on the next
 ```
+
+`attack`, `decay`, `release`, `pan`, `rate`, `begin` and `end` take a mini-notation string in
+the same way.
 
 ### `attack` — onset time in seconds
 
@@ -5275,7 +5296,7 @@ The assistant lives in a right-hand **rail**: a 28 px strip on the right edge of
 |---|---|
 | `read_buffer` | Reads the full editor text |
 | `propose_edit` | Replaces an exact-text match in the buffer (or appends when the match is empty); shows a before/after diff card with **Apply** / **Reject** buttons |
-| `eval_preview` | Evaluates code silently and returns event count + duration (no audio) |
+| `eval_preview` | Evaluates code silently in a copy of the session and returns event count + duration. No audio, and nothing in your session changes: a previewed `def` is gone afterwards, `(bpm …)` and `(stop)` do nothing, and built-ins that act outside the evaluation, such as `(reset!)`, are refused |
 | `query_session` | Returns BPM, track names, muted tracks, global FX |
 | `query_track` | Returns details for one track (mute state, FX chain) |
 | `find_snippet` | Searches the community snippet library |

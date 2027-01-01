@@ -104,33 +104,15 @@
    "accent"       (param params/accent)
    "lp-rate"      (param params/lp-rate)
    "lp-depth"     (param params/lp-depth)
-"amp"     (fn
-               ([v]   (params/amp (u/unwrap v)))
-               ([v p] (params/amp (u/unwrap v) (u/unwrap p))))
-   "attack"  (fn
-               ([v]   (params/attack (u/unwrap v)))
-               ([v p] (params/attack (u/unwrap v) (u/unwrap p))))
-   "decay"   (fn
-               ([v]   (params/decay (u/unwrap v)))
-               ([v p] (params/decay (u/unwrap v) (u/unwrap p))))
-   "release" (fn
-               ([v]   (params/release (u/unwrap v)))
-               ([v p] (params/release (u/unwrap v) (u/unwrap p))))
-   "pan"     (fn
-               ([v]   (params/pan (u/unwrap v)))
-               ([v p] (params/pan (u/unwrap v) (u/unwrap p))))
-   "rate"    (fn
-               ([v]   (params/rate (u/unwrap v)))
-               ([v p] (params/rate (u/unwrap v) (u/unwrap p))))
-   "begin"   (fn
-               ([v]   (params/begin (u/unwrap v)))
-               ([v p] (params/begin (u/unwrap v) (u/unwrap p))))
-   "end"     (fn
-               ([v]   (params/end* (u/unwrap v)))
-               ([v p] (params/end* (u/unwrap v) (u/unwrap p))))
-   "loop-sample" (fn
-                   ([v]   (params/loop-sample (u/unwrap v)))
-                   ([v p] (params/loop-sample (u/unwrap v) (u/unwrap p))))
+"amp"     (param params/amp)
+   "attack"  (param params/attack)
+   "decay"   (param params/decay)
+   "release" (param params/release)
+   "pan"     (param params/pan)
+   "rate"    (param params/rate)
+   "begin"   (param params/begin)
+   "end"     (param params/end*)
+   "loop-sample" (param params/loop-sample)
    "comp"    (fn [& fs] (apply comp fs))
    "tween"   (fn [curve-arg start-arg end-arg dur-arg]
                (let [curve (u/unwrap curve-arg)

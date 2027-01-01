@@ -213,3 +213,37 @@
   (testing "no (bpm …) form: inserted as the first line"
     (let [doc "(track :a (seq :bd :sd))"]
       (is (= "(bpm 90)\n(track :a (seq :bd :sd))" (apply-edit doc (p/bpm-edit doc 90)))))))
+
+;;; ── Inspector sliders stay inside their own track (review, Dec 2026) ──
+
+(deftest track-param-num-stays-in-its-track
+  (testing "a track without the parameter never matches the next track's"
+    (let [doc (str "(def riff (->> (seq :c2) (amp 0.4)))\n"
+                   "(track :a riff)\n"
+                   "(track :b (->> (seq :c3) (amp 0.8)))")]
+      (is (nil? (p/track-param-num doc "a" "amp")))
+      (is (= "0.8" (let [{:keys [from to]} (p/track-param-num doc "b" "amp")]
+                     (subs doc from to))))))
+  (testing "a track name that is a prefix of another, or only mentioned elsewhere"
+    (let [doc (str ";; :bass is too loud\n"
+                   "(mute! :bass)\n"
+                   "(track :bassline (->> (seq :c3) (amp 0.3)))\n"
+                   "(track :bass (->> (seq :c2) (amp 0.6) (decay 0.25)))")]
+      (is (= "0.6" (let [{:keys [from to]} (p/track-param-num doc "bass" "amp")]
+                     (subs doc from to))))
+      (is (= "0.3" (let [{:keys [from to]} (p/track-param-num doc "bassline" "amp")]
+                     (subs doc from to))))
+      (is (nil? (p/track-param-num doc "bassline" "decay")))))
+  (testing "a (slider …) value is still found, with its range"
+    (let [doc "(track :a (seq :c2))\n(track :b (amp (slider 0.7 0 1) (seq :c3)))"]
+      (is (= {:min 0 :max 1} (select-keys (:slider (p/track-param-num doc "b" "amp")) [:min :max])))
+      (is (nil? (p/track-param-num doc "a" "amp")))))
+  (testing "the anonymous track has no form: the whole buffer is its scope"
+    (is (= {:from 5 :to 8} (p/track-param-num "(amp 0.5 (seq :bd))" "_" "amp"))))
+  (testing "a named track that is not in this buffer matches nothing"
+    (is (nil? (p/track-param-num "(track :b (amp 0.8 (seq :c3)))" "a" "amp")))))
+
+(deftest track-scope-test
+  (is (= [0 20] (p/track-scope "(track :a (seq :c2))\n(track :ab (seq :c3))" "a")))
+  (is (= [21 42] (p/track-scope "(track :a (seq :c2))\n(track :ab (seq :c3))" "ab")))
+  (is (nil? (p/track-scope "(track :a (seq :c2))" "b"))))

@@ -134,7 +134,8 @@
        :sampleRate  (.-sampleRate (audio/get-ctx))
        :version     "1.0.0"
        :registerLisp (fn [name f]
-                       (swap! builtins/env-atom assoc name f))})
+                       (leval/mark-builtins!
+                        (swap! builtins/env-atom assoc name f)))})
 
 (defn mount-visual! [plugin]
   (let [panel (el "plugin-panel")]

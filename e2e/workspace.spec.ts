@@ -24,11 +24,12 @@ declare global {
   }
 }
 
-async function load(page: Page, text: string = W) {
+// `def` is the name of a def in `text`: its outline row shows the buffer was read.
+async function load(page: Page, text: string = W, def: string = 'kick') {
   await page.goto('/');
   await page.waitForFunction(() => !!window.__REPULSE_EDITOR__ && !!window.__REPULSE_APP__);
   await setText(page, text);
-  await expect(page.locator('#outline-panel .ol-name', { hasText: /^kick$/ })).toBeVisible();
+  await expect(page.locator('#outline-panel .ol-name', { hasText: new RegExp(`^${def}$`) })).toBeVisible();
 }
 
 async function setText(page: Page, text: string) {
@@ -185,6 +186,40 @@ test('pointer drag rewrites only the amp number and is one undo step', async ({ 
   await focusEditor(page);
   await page.keyboard.press('ControlOrMeta+z');
   expect(await doc(page)).toBe(W);
+});
+
+// Regressions from the December 2026 review. :lead takes its amp from a def, so
+// its own (track …) form has no amp; :bass has a parameter finer than 0.01.
+const W2 = `(def riff (->> (seq :c3 :eb3) (synth :saw) (amp 0.4)))
+(track :lead riff)
+(track :bass (->> (seq :c2 :eb2) (synth :saw) (amp 0.6) (attack 0.005)))`;
+
+test('a track slider never edits another track', async ({ page }) => {
+  await load(page, W2, 'riff');
+  await evalW(page);
+  await row(page, 'track::lead').click();
+  const slider = page.locator('#inspector .ins-slider[data-key="lead|amp"]');
+  await slider.focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  // The re-evaluation after a slider change is debounced by 150 ms.
+  await page.waitForTimeout(400);
+  expect(await doc(page)).toBe(W2);
+  expect(await page.evaluate(() => window.__REPULSE_APP__.trackParam('bass', 'amp'))).toBe(0.6);
+});
+
+test('a slider step finer than 0.01 is written in full', async ({ page }) => {
+  await load(page, W2, 'riff');
+  await evalW(page);
+  await row(page, 'track::bass').click();
+  const slider = page.locator('#inspector .ins-slider[data-key="bass|attack"]');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  const text = await doc(page);
+  expect(text).toContain('(attack 0.006)');
+  expect(text).toContain('(amp 0.6)');
+  await expect
+    .poll(() => page.evaluate(() => window.__REPULSE_APP__.trackParam('bass', 'attack')), { timeout: 1000 })
+    .toBe(0.006);
 });
 
 test('BPM: click to edit, Enter commits, Esc cancels, invalid input is rejected, arrows step', async ({ page }) => {
