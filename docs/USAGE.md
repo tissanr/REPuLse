@@ -555,6 +555,11 @@ The **status head** sits at the top of the outline column:
   its bars; the playing section is bright cyan and fills up bar by bar. Hover it for
   `▶ chorus · bar 13/20`. **Click a segment to cue that section**: while the song plays it starts
   at the next bar; while stopped, the last evaluated song starts there.
+- **Loudness** — `−14.2 LUFS · TP −1.0` while playing: short-term loudness and true peak of the
+  last 3 seconds, after the output stage and before `(volume …)`. It turns yellow for a second
+  when the true peak goes above −1.0 dBTP, and shows `—` when stopped. Hover it for the
+  integrated loudness since the last evaluation. See
+  [Loudness & monitoring](#loudness--monitoring).
 - **Latency** — `latency 5.3 ms` (the audio output latency) once audio has started. During a
   real-time `(export :song :realtime)` capture it shows `● REC 12.0 / 50.0 s` instead.
 
@@ -1911,7 +1916,12 @@ per-track `(fx …)` chains and the global / `(master …)` chain all sound exac
 
 - **When it runs.** The export starts after the whole buffer has evaluated, so `(fx …)` and
   `(master …)` forms below `(export 4)` are included. The output shows
-  `rendering all tracks — 4 cycles offline…`, then `exported all tracks — 4 cycles (offline)`.
+  `rendering all tracks — 4 cycles offline…`, then
+  `exported all tracks — 4 cycles (offline) · −14.7 LUFS · TP −1.0 dBTP` — the integrated
+  loudness and true peak of the file.
+- **Mixdowns are mastered** like playback: make-up gain and the −1 dBTP limiter
+  ([Loudness & monitoring](#loudness--monitoring)). `(master :limiter false)` gives the raw mix;
+  stems are never mastered; `(volume …)` never matters.
 - **Sample rate** = the sample rate of your audio device (e.g. 44.1 or 48 kHz); `n` cycles are
   exactly `round(n × seconds-per-cycle × rate)` frames.
 - **Tweens start at bar 0 of the export**, in both paths: `(amp (tween :linear 0 1 4))` ramps
@@ -1961,7 +1971,8 @@ up.
   above the song but used in no section would be silence and is left out). Without a song, every
   active track. Mute is ignored. Characters outside `A–Z a–z 0–9 . _ -` in a track name become
   `_`, and names that collide get `-2`, `-3`, … appended.
-- **Per-track FX are in, master FX are out.** A stem is "the track before the master": its own
+- **Per-track FX are in, master FX are out** (and so is the
+  [output stage](#loudness--monitoring): no make-up gain, no limiter). A stem is "the track before the master": its own
   `(fx …)` chain is rendered into it, but the global / `(master …)` chain and the master gain are
   *not* — so the stems sum to the dry mix, not to `(export :song)`, which always runs through the
   global chain (the always-on compressor, the default reverb entry, your `(master (fx …))`). Add
@@ -3727,13 +3738,13 @@ inspector and are drawn like muted tracks in the timeline.
 `(export :song)` renders one pass of the song from bar 0 **offline**, faster than real time,
 with WASM voices, per-track and global FX — the WAV sounds exactly like playback. Playback is
 not interrupted. The output shows `rendering song — 24 bars, 50.0 s offline…`, then
-`exported song — 24 bars, 50.0 s (offline)`, and `repulse-song-24bars.wav` downloads (sample rate
-of your audio device). A `:loop` song is exported as one pass.
+`exported song — 24 bars, 50.0 s (offline) · −14.3 LUFS · TP −1.0 dBTP` (the loudness of the
+file), and `repulse-song-24bars.wav` downloads (sample rate of your audio device). A `:loop` song is exported as one pass.
 
 `(export :song :realtime)` restarts the song from bar 0 and records the master output — after
 every global effect — in real time, so it takes as long as the song; the status head shows
 `● REC 12.0 / 50.0 s`. `(stop)` cancels (`export cancelled`); when it finishes the output shows
-`exported song — 24 bars, 50.0 s`. The offline render falls back to this path (and says so) when
+`exported song — 24 bars, 50.0 s · −14.3 LUFS · TP −1.0 dBTP`. The offline render falls back to this path (and says so) when
 it can't start — see "`export` — render to WAV".
 
 Inside `export`, `:song`, `:stems` and `:realtime` are reserved: tracks with these names can't be
@@ -3946,19 +3957,21 @@ Effect names themselves are not checked (effects load asynchronously at startup)
 `master` groups the global `(fx …)` forms of a buffer. Each `(fx …)` inside runs exactly like
 the same form at top level, in source order. Rules:
 
-- Only `(fx …)` forms may appear inside. Anything else is an error:
+- After the options `:gain` and `:limiter` (see [Loudness & monitoring](#loudness--monitoring)),
+  only `(fx …)` forms may appear inside. Anything else is an error:
   `master only takes (fx …) forms — got (seq :bd)`. A per-track `(fx … pat)` is rejected too
-  (put it in the track's `->>` chain instead). `(master)` is allowed and does nothing.
+  (put it in the track's `->>` chain instead). `(master)` is allowed and means "all defaults".
 - One `master` per buffer — and per project: a second one is an error
   (`Only one (master …) per buffer …`, or `… per project — already defined in buffer :name`).
   None of the second block's effects are applied.
 - Top-level `(fx …)` keeps working. A buffer with both runs everything in source order and logs a
   one-time console hint suggesting you move them into `master`.
-- `master` takes no options and does not change the signal order, which stays the built-in
+- `master` does not change the signal order, which stays the built-in
   [Effect chain order](#effect-chain-order).
 - The outline shows the block as a `master fx N` group; selecting it opens its effects in the
   inspector, and the sliders rewrite the literal inside that `(fx …)`.
-- `(master …)` evaluates to `master: <n> fx` in the output. After a `(song …)` the song summary
+- `(master …)` evaluates to `master: <n> fx` in the output, plus the options that differ from
+  the default (`master: 1 fx · gain +3 dB`, `master: 0 fx · limiter off`). After a `(song …)` the song summary
   is shown as usual.
 
 ### Per-track effects
@@ -4016,15 +4029,63 @@ EQ the tracks that clash, then EQ and limit the sum on the master:
   (fx :limiter -1))
 ```
 
-The `limiter` is off until you name it. Put it on the master, where it is always last in the
+The `(fx :limiter …)` effect is off until you name it. Put it on the master, where it is always last in the
 chain: no output sample then exceeds its ceiling, however loud the tracks get. It delays the
 signal by 5 ms; on the master that is inaudible, on a single track it moves that track 5 ms late
 against the others.
 
 Since FX1 the synthesis engine no longer clips its output at ±1 (it keeps a ±8 safety bound),
-so a hot synth mix reaches the master chain unclipped and a limiter can catch it. Without a
-limiter the overs are clipped by the audio output, and `(export …)` still clips at ±1 when it
-writes the WAV.
+so a hot synth mix reaches the master chain unclipped. The output stage behind the master chain
+catches what is too loud, in playback and in mixdown exports. Only with `(master :limiter false)`
+are overs clipped, by the audio output and at ±1 in the WAV. Stems are not limited either.
+
+### Loudness & monitoring
+
+Every mix ends in a fixed **output stage**:
+
+```
+tracks → (master (fx …) …) → make-up gain → true-peak limiter → recorder, meter → volume → speakers
+                              +9 dB, :gain    −1 dBTP            exports read here  (volume …)
+```
+
+- **Make-up gain** (+9 dB) brings a typical patch to about −14 LUFS, the level YouTube and Spotify
+  normalise to, so REPuLse is as loud as what you heard before you opened it. *LUFS* is loudness as
+  the ear judges it, averaged over time; −14 is louder than −20. The gain is fixed: it never moves
+  with the music.
+- **The limiter** is always on and keeps the *true peak* (the level between the samples, as a
+  converter rebuilds it) at or below −1 dBTP. A mix that stays below that passes unchanged. The
+  stage delays the output by about 5 ms; exports are trimmed, so they line up with their stems.
+- Until the limiter has loaded, and if it can't be loaded, there is no make-up gain either.
+
+| Form | What it does | Range, default |
+|---|---|---|
+| `(master :gain dB …)` | Level into the limiter, on top of the make-up gain: more is louder and denser, less keeps more dynamics | −24…12, `0` |
+| `(master :limiter false …)` | Raw output: no make-up gain, no limiter, overs clip. `:gain` is then relative to unity | `true` |
+| `(volume dB)` | How loud *this browser* plays | −60…0, `0` |
+| `(volume)` | Returns the current volume, `volume: -12 dB` | |
+
+```lisp
+(master :gain 3 (fx :reverb 0.2))   ; mix 3 dB hotter into the same ceiling
+(master :gain -6)                   ; quieter, more dynamics
+(master :gain (slider 0 -12 6))     ; set it by ear
+(master :limiter false)             ; raw mix, e.g. for mastering in a DAW
+(volume -12)                        ; listen quieter; exports and the meter do not change
+```
+
+- `:gain` and `:limiter` come before the `(fx …)` forms. They belong to the code: an evaluation
+  without them is back at the defaults. A value outside the range is clamped with a warning; an
+  unknown option warns `master has no option :loud — options: :gain, :limiter`.
+- `:gain` moves the level *into* the limiter. When drums already push it, 6 dB less gain lowers the
+  loudness by less than 6 LU.
+- `(volume …)` belongs to your room, not to the piece: it is stored per browser, survives a reload
+  and is not part of the project, a share link or an export.
+- **The meter** in the status head shows short-term loudness and true peak
+  (`−14.2 LUFS · TP −1.0`); the message of a mixdown export ends with the integrated loudness and
+  true peak of the file. With `(master :limiter false)` a true peak above 0 tells you by how much
+  the WAV clips.
+- `(export :stems)` is **unmastered**: no master effects, no make-up gain, no limiter.
+- The `(fx :limiter …)` effect is something else: a creative limiter you place yourself, before
+  this stage.
 
 ### Built-in effects
 

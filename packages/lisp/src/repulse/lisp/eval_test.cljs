@@ -400,6 +400,33 @@
   (testing "E4: (master) is allowed"
     (is (= {:result nil} (lisp/eval-string "(master)" (master-env (atom [])))))))
 
+;;; ── master options (Phase MST1) ───────────────────────────────────────
+
+(deftest master-options-reach-the-hook
+  (let [calls (atom [])
+        seen  (atom nil)
+        env   (assoc (master-env calls)
+                     :*master-fn* (fn [_src n run opts]
+                                    (run)
+                                    (reset! seen [n (mapv (juxt :key :value) opts)
+                                                  (mapv (comp #(select-keys % [:from :to]) leval/source-of :arg) opts)])
+                                    "ok"))]
+    (testing "leading pairs are evaluated and handed over; fx children still run and count"
+      (is (= {:result "ok"}
+             (lisp/eval-string "(master :gain (+ 1 2) :limiter false (fx :reverb 0.3))" env)))
+      (is (= [1 [[:gain 3] [:limiter false]]] (vec (take 2 @seen))))
+      (is (= {:from 8 :to 13} (first (nth @seen 2))) "the key carries its range")
+      (is (= [[:reverb 0.3]] @calls)))
+    (testing "no options → an empty vector"
+      (lisp/eval-string "(master)" env)
+      (is (= [0 []] (vec (take 2 @seen)))))
+    (testing "a key without a value is an error"
+      (doseq [src ["(master :gain)" "(master :gain (fx :reverb 0.3))"]]
+        (is (= "master :gain needs a value" (:message (lisp/eval-string src env))))))
+    (testing "options go in front of the fx forms"
+      (is (= "master only takes (fx …) forms — got :gain"
+             (:message (lisp/eval-string "(master (fx :reverb 0.3) :gain 3)" env)))))))
+
 ;;; ── slider (Phase WS3) ────────────────────────────────────────────────
 
 (defn- slider-envw [warns]

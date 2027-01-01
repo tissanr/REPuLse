@@ -1,11 +1,11 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2026-12-26)
+## Where we stand (updated 2027-01-01)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
-| **M1** Tidal-Lisp core | 15 / 16 | MST1 (🤖👂) |
-| **M2** Full songs | 11 / 13 | VIZ1 (🤖👂, implemented — watch-and-listen check open), DEMO1 (🤖👂, implemented — listen check open) |
+| **M1** Tidal-Lisp core | 16 / 16 | — |
+| **M2** Full songs | 12 / 13 | DEMO1 (🤖👂, implemented — listen check open) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
 | **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
 
@@ -26,11 +26,14 @@
 - **TEST2 delivered (2026-12-03):** live-path capture and engine counters
   (`e2e/helpers/live.ts`), a Web MIDI mock (`e2e/helpers/midi-mock.ts`) and GitHub
   sample-repo fixtures; the MIDI bugs it found are pinned with `test.fail()` for QA6.
-- **Next for the unattended pipeline:** MST1 (off hold since 2026-12-26). TEST4 (e2e
+- **MST1 delivered (2027-01-01):** the output stage (+9 dB make-up into
+  a −1 dBTP limiter), `(master :gain/:limiter)`, `(volume …)` and the loudness meter are
+  built, and the owner's listen check L1–L7 has passed.
+- **Next for the unattended pipeline:** the next 🤖 or 🤖👂 phase in table order. TEST4 (e2e
   coverage expansion: generated tests from `builtin_meta.edn`, demos and tutorial,
   measured e2e coverage, fuzzing, added 2026-11-27) is merged into `dev`. Since
   2026-11-28 the pipeline also builds 🤖👂 phases (QA6, DEMO1, N1, … in table order) into
-  `needs-review` PRs that wait for the human check. VIZ1 is implemented (2026-11-24);
+  `needs-review` PRs that wait for the human check. VIZ1 is delivered (2027-01-01);
   WS6 and QA1–QA4 are delivered.
 - **New ideas** go in as *Story* issues; the pipeline turns them into phase-proposal PRs
   (see *Where new phases come from* below).
@@ -39,16 +42,16 @@
   built-ins; delivered after the owner's listen check.
 - **Added 2026-11-24:** MST1 (master output stage & loudness): REPuLse plays 6–11 dB
   quieter than streaming audio. All owner decisions are recorded (Q1 revised to an
-  always-on output stage with an off switch, `(master :limiter false)`). On hold from
-  2026-12-08 to 2026-12-26; the owner has released it for the pipeline.
+  always-on output stage with an off switch, `(master :limiter false)`). Implemented
+  2026-12-27.
 - **Added 2026-12-03:** TL8 (Strudel parity remainder: `docs/STRUDEL-PARITY.md` still had
   22 📋 rows although TL1 was delivered) and SMP1 (own sample folders and `(rec …)` from
   the audio input, M4). `docs/FUTURE-FEATURES.md` was pruned: delivered ideas removed,
   the rest questioned. Later the same day: WS7 (argument hints while typing and rhythm
   names on hover, M2) and loop-region export (`(export :song :from :b :to :c)`) as a
   third part of SMP1.
-- **Next for a human session:** the VIZ1 watch-and-listen check (PR on `dev`) and DEMO1
-  (the open M2 phases), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
+- **Next for a human session:** the DEMO1 listen check
+  (the last open M2 phase), then N1 opens M3. FX1 and KIT1 passed their listen checks on 2026-11-24. TL7c's
   listen check runs in the next release test round.
 - **Added 2026-11-27:** V1 (version 1 launch: domain, link previews, phone fallback,
   issues #11 and #73, version label, demo video, `1.0.0` release). 🧑; waits for MST1
@@ -138,7 +141,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 9 | [KIT1](docs/ROADMAP-ARCHIVE.md#phase-kit1--high-quality-drum-kits--delivered) | ✅ | High-quality drum kits | 🤖👂 | full | opus |
 | 9a | [SYN6](docs/ROADMAP-ARCHIVE.md#phase-syn6--synth-essentials-oscillators-drum-kit--synth-instruments--delivered) | ✅ | Synth essentials: oscillators, drum kit, synth instruments | 🤖👂 | full | opus |
 | 9b | [FX1](docs/ROADMAP-ARCHIVE.md#phase-fx1--mixing-space--modulation-effects--delivered) | ✅ | Mixing, space & modulation effects | 🤖👂 | full | sonnet |
-| 9c | MST1 | 📋 | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
+| 9c | [MST1](docs/ROADMAP-ARCHIVE.md#phase-mst1--master-output-stage--loudness--delivered) | ✅ | Master output stage & loudness (−14 LUFS, true-peak limiter, meter) | 🤖👂 | full | opus |
 | 9d | [TL8](docs/ROADMAP-ARCHIVE.md#phase-tl8--strudel-parity-remainder-comparisons-rounding-reset--steps--delivered) | ✅ | Strudel parity remainder: comparisons, rounding, reset, steps, `note`, per-event `bank` | 🤖 | full | sonnet |
 | **M2** | | | **Full songs** | | | |
 | 10 | [SONG1](docs/ROADMAP-ARCHIVE.md#phase-song1--sections-song-form--full-song-render--delivered) | ✅ | Sections, song form & full-song render | 🤖 | full | opus |
@@ -151,7 +154,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 13d | [WS4](docs/ROADMAP-ARCHIVE.md#phase-ws4--ai-assistant-rail--delivered) | ✅ | AI assistant rail | 🤖 | outline | sonnet |
 | 13e | [WS5](docs/ROADMAP-ARCHIVE.md#phase-ws5--code-is-the-source-of-truth-track-reconciliation-mute--solo--delivered) | ✅ | Code is the source of truth: track reconciliation, `:mute`/`:solo` in code | 🤖 | full | opus |
 | 13f | [WS6](docs/ROADMAP-ARCHIVE.md#phase-ws6--runtime-aware-outline-what-you-hear-is-what-you-see--delivered) | ✅ | Runtime-aware outline: run state per track, running group | 🤖 | full | sonnet |
-| 13g | VIZ1 | 📋 | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
+| 13g | [VIZ1](docs/ROADMAP-ARCHIVE.md#phase-viz1--honest-track-visuals--in-code-visualizers--delivered) | ✅ | Honest track visuals & in-code visualizers (`pianoroll`, `scope`, …) | 🤖👂 | full | opus |
 | 13h | DEMO1 | 📋 | Song demos: real music that shows everything | 🤖👂 | full | opus |
 | 13i | [WS7](docs/ROADMAP-ARCHIVE.md#phase-ws7--argument-hints--rhythm-names--delivered) | ✅ | Argument hints while typing & rhythm names on hover | 🤖 | full | sonnet |
 | **M3** | | | **Plays with others** | | | |
@@ -247,26 +250,6 @@ Installable/offline REPuLse app shell.
 - Clear cache/update behaviour so stale WASM/worklet assets do not linger
 
 See full spec: [PROMPTS/PHASE-O2-PWA-OFFLINE.md](PROMPTS/PHASE-O2-PWA-OFFLINE.md)
-
----
-
-## Phase MST1 — Master Output Stage & Loudness 📋 *planned*
-
-> **Milestone 1** · **Automation:** 🤖👂 auto + human check
-
-REPuLse plays at −20 to −25 dB RMS, 6–11 dB quieter than streaming audio (−14 LUFS). A
-fixed output stage at the end of the master chain brings typical patches to about
-−14 LUFS without clipping, with metering and a listening volume.
-
-**Key additions:**
-- Output stage in `audio.cljs` after `master-tap`: make-up gain → always-on true-peak limiter (−1 dBTP, new `output-limiter-processor.js`) → recorder → analyser → `monitor-gain`; also in mixdown exports (`offline_render.cljs`), not in stems
-- `app/src/repulse/loudness.cljs`: BS.1770 / EBU R128 LUFS (momentary, short-term, integrated) and true peak, tested against EBU Tech 3341 signals
-- `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
-- LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
-- `(master :limiter false)` turns the output stage off (raw output, as today)
-- Owner decisions recorded (2026-12-08): Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
-
-See full spec: [PROMPTS/PHASE-MST1.md](PROMPTS/PHASE-MST1.md)
 
 ---
 
@@ -477,62 +460,6 @@ See full spec: [PROMPTS/PHASE-UI1.md](PROMPTS/PHASE-UI1.md)
 
 ---
 
-
-## Phase VIZ1 — Honest Track Visuals & In-Code Visualizers 📋 *planned*
-
-> **Milestone 2** · **Automation:** 🤖👂 auto + human watch-and-listen check
-
-The track panel shows the exact pattern events or the track's real audio, timed by the
-heard clock, and five Strudel-style built-ins draw a live view of a track under its form
-in the code.
-
-**Key additions:**
-- Panel modes `punch roll scope spec level` replace the synthesized `wave spec loud beat
-  seg`; pure `repulse.ui.viz-model` (heard cycle, window, real pitch rows via a shared
-  `audio/event-hz`, drum lanes) and a shared `repulse.ui.viz-draw` renderer
-- Per-track audio: a JS `tap` + `AnalyserNode` per track for JS voices, and 16 meter slots
-  inside the WASM `AudioEngine` (`meter_snapshot`, `trigger_v3` params slot 15), read via
-  ping-pong transferable buffers
-- Built-ins `pianoroll`, `punchcard`, `spiral`, `scope`, `spectrum` (`(pianoroll pat)`,
-  `(pianoroll {:cycles 2} pat)`), shown inline by a CodeMirror block widget
-  (`repulse.ui.inline-viz`); warning when a combinator wraps the viz and drops it
-
-**Implemented (2026-11-24) — not delivered until the watch-and-listen check (🤖👂) has passed:**
-- Track panel (`repulse.ui.timeline`): modes `punch roll scope spec level`; the synthesized
-  `wave spec loud beat seg` modes, `energy-curve`, `value-pitch` and the wall-clock `phase`
-  are gone. One animation loop (`start-viz-raf!`) draws the panel and every visible inline
-  canvas; event queries are cached per track and integer cycle window.
-- Pure model `repulse.ui.viz-model` (heard cycle, windows, event layout with real MIDI rows
-  from `voices/played-hz` — shared with MIDI out —, drum lanes, opacity from `amp`, option
-  validation with exact texts, scope trigger, `song-resting-tracks`) and the shared renderer
-  `repulse.ui.viz-draw` (six views, plain-CLJS radix-2 FFT). `audio/heard-cycle-pos` = cycle
-  at `currentTime − outputLatency`; song mode follows the wrapped song bar.
-- Per-track audio: a `tap` GainNode + `AnalyserNode` per track for JS voices (rewired with
-  the track FX chain); 16 meter slots in the WASM engine (`meter_next`, `meter_snapshot`,
-  rings of 2048 samples, peaks decaying 20 dB/s, allocation-free), ping-pong transferable
-  buffers ≤ 30×/s while an audio view is visible; `audio/track-audio` sums both.
-  Deviation from the spec: the slot travels as a `meter` field on every trigger message
-  (the worklet calls `meter_next` before the trigger) instead of `trigger_v3` slot 44, so
-  bare-keyword `trigger` and `trigger_v2` events are metered too without padding slots.
-- Built-ins `pianoroll punchcard spiral scope spectrum` (`env/builtins/viz.cljs`, also in the
-  TEST1 harness env), `track` warnings (viz dropped, at most 3), inline block widgets
-  (`repulse.ui.inline-viz`, main app only).
-- Tests: `viz_model_test` (all spec reference vectors), 6 Rust tests (`viz1_tests.rs`: slot
-  isolation, unmetered voices, ring order, stop, no allocation / no growth),
-  `e2e/viz.spec.ts` (9 tests: events unchanged, pianoroll rows, punchcard lanes, per-track
-  scope for WASM and JS voices, muted/silent flat, tempo 60 vs 180 BPM, song dimming, exact
-  warning and error texts, panel modes).
-- Review follow-ups (2026-11-27): sharp, unstretched panel text (canvas sized to its box ×
-  `devicePixelRatio`, 32 px per track instead of clipped rows); song playhead held at bar 0
-  until the song is heard; `×` on the track panel and the frequency analyser with
-  `+ track viz` / `+ spectrum` restore buttons in the status bar (`repulse.ui.panels`,
-  remembered in `localStorage`); muted track forms greyed out in the editor
-  (`repulse.ui.muted-tracks`); toolbar no longer rebuilt every tick (clicks were lost);
-  flaky `per-event-inserts` hat-onset threshold fixed. `e2e/viz.spec.ts` now 11 tests.
-
-See full spec: [PROMPTS/PHASE-VIZ1.md](PROMPTS/PHASE-VIZ1.md)
-
----
 
 ## Phase DEMO1 — Song Demos: Real Music That Shows Everything 📋 *planned*
 

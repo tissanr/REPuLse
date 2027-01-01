@@ -40,7 +40,7 @@ captured as a `velocity` pattern. The result is inserted at the cursor or into a
 - Click: synth voices / samples via `audio/play-event`; tempo via `audio/set-bpm!`.
 - Insertion: editor view in `app/src/repulse/ui/editor.cljs`; new-buffer API from SONG4.
 - "Which scale is active" has no explicit state today — must be inferred from the buffer
-  or chosen in the capture dialog (open question).
+  or chosen in the capture dialog (decision 1: both).
 
 ## Scope
 
@@ -48,18 +48,25 @@ captured as a `velocity` pattern. The result is inserted at the cursor or into a
   event timestamps mapped to audio time.
 - Capture dialog and `capture!` built-in: BPM, bars, grid (8/16/32, triplets?), count-in bars, click on/off, target (cursor / new buffer).
 - Fixed-grid quantiser (pure): onset → nearest step; note-offs → durations (rests between notes).
-- Polyphony: simultaneous notes become chords (see open question 2).
-- Code generator (pure): mini-notation string; scale degrees when a scale/root is set
-  (out-of-scale notes fall back to note names or accidental degrees — decide);
-  optional `velocity` pattern (toggle).
+- Polyphony: simultaneous notes become chords, written `[c4,e4,g4]` (decision 2).
+- Code generator (pure): mini-notation string; scale degrees when a scale/root is set,
+  otherwise note names (decision 1); `velocity` pattern when the playing varies (decision 4).
 - Preview: play back the captured code before inserting.
 
-## Open design questions
+## Design decisions
 
-1. How is "the active scale" determined — capture-dialog setting, or parsed from the buffer?
-2. Chord notation: `mini.cljs` has **no `,` stack syntax** today. Extend mini-notation with Tidal's `[c4,e4,g4]` (fits TL parity work) or emit `stack`?
-3. Long notes: `@N` weights vs. `_` holds vs. a separate `legato`/`decay`?
-4. Velocity mapping curve and when to omit the `velocity` pattern (all velocities similar → omit).
+All four questions were **decided** by the owner on 2027-01-01.
+
+1. **Active scale — Decided: from the code, changeable before recording.** The capture takes
+   the `(scale …)` of the track the cursor is in and preselects it in the capture dialog,
+   where it can be changed. Without a scale, or when a captured note lies outside it, the
+   whole capture is written as note names, not as a mix of degrees and names.
+2. **Chords — Decided: `[c4,e4,g4]`.** `mini.cljs` has had the `,` stack syntax since this
+   outline was written, so no new syntax is needed.
+3. **Long notes — Decided: `@N`**, e.g. `c4@3` for three steps. `_` can't be a hold: in
+   REPuLse's mini-notation it is a rest.
+4. **Velocity — Decided: linear, `velocity / 127`, rounded to 0.1.** The `velocity` pattern is
+   left out when all notes were played about equally hard; the expansion sets the threshold.
 
 ## Definition of done
 
@@ -68,6 +75,9 @@ captured as a `velocity` pattern. The result is inserted at the cursor or into a
 - [ ] Generator outputs mini-notation that **round-trips**: parsing it yields events matching the quantised notes (unit test).
 - [ ] With `(scale :minor :c3)` selected, C3–E♭3–G3 become `0 2 4` (unit test).
 - [ ] Velocity 127/64 maps to ≈ 1.0/0.5 in the generated `velocity` pattern (unit test).
+- [ ] A capture without a scale, or with a note outside it, is written in note names only (unit test).
+- [ ] A note held for three steps is written `@3` (unit test).
+- [ ] The `velocity` pattern is missing when all notes have about the same velocity (unit test).
 - [ ] Chords captured as simultaneous notes appear as stacked events (unit test).
 - [ ] Count-in and click play at the chosen BPM; capture stops after N bars (Playwright with mocked MIDI input + offline/event assertions).
 - [ ] Result inserts at the cursor or into a new SONG4 buffer (Playwright).

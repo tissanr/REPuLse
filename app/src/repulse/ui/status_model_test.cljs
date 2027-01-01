@@ -55,3 +55,10 @@
   (let [s (assoc-in S [:sections 0 :tracks] [:drums])]
     (is (= :intro (sm/inactive-section {:cycle 22 :song {:song s :origin 20}} :bass)))
     (is (nil? (sm/inactive-section {:cycle 22 :song {:song s :origin 20}} :drums)))))
+
+(deftest loudness-readout-text
+  (is (= "—" (sm/loudness-text nil)))
+  (is (= "−14.2 LUFS · TP −1.0" (sm/loudness-text {:short -14.21 :tp -1.02})))
+  (is (= "−∞ LUFS · TP 0.4" (sm/loudness-text {:short js/Number.NEGATIVE_INFINITY :tp 0.4})))
+  (is (re-find #"integrated since the last evaluation: −14\.7 LUFS$" (sm/loudness-title -14.66)))
+  (is (not (re-find #"integrated" (sm/loudness-title nil)))))

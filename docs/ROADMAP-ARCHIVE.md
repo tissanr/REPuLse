@@ -2922,3 +2922,115 @@ signature with the current argument highlighted; hovering `euclidean` or a boole
   docs in `docs/USAGE.md` (*Argument hints and rhythm names*)
 
 See full spec: [PROMPTS/PHASE-WS7.md](../PROMPTS/PHASE-WS7.md)
+
+---
+
+## Phase MST1 — Master Output Stage & Loudness ✅ *delivered*
+
+> **Milestone 1** · **Automation:** 🤖👂 auto + human check
+
+REPuLse plays at −20 to −25 dB RMS, 6–11 dB quieter than streaming audio (−14 LUFS). A
+fixed output stage at the end of the master chain brings typical patches to about
+−14 LUFS without clipping, with metering and a listening volume.
+
+**Key additions:**
+- Output stage in `audio.cljs` after `master-tap`: make-up gain → always-on true-peak limiter (−1 dBTP, new `output-limiter-processor.js`) → recorder → analyser → `monitor-gain`; also in mixdown exports (`offline_render.cljs`), not in stems
+- `app/src/repulse/loudness.cljs`: BS.1770 / EBU R128 LUFS (momentary, short-term, integrated) and true peak, tested against EBU Tech 3341 signals
+- `(master :gain db …)` for mix level into the limiter; new built-in `(volume db)` for listening level only (per browser, never in exports)
+- LUFS + true-peak readout in the status head and in the export message; default master compressor measured and re-tuned
+- `(master :limiter false)` turns the output stage off (raw output, as today)
+- Owner decisions recorded (2026-12-08): Q1 always on with an off switch (alternatives kept in the spec), Q2 mixdown mastered / stems not, Q3 `volume` per browser
+
+**Delivered:** (built 2026-12-27; the owner's listen check L1–L7 passed on 2027-01-01)
+- Output stage (`repulse.audio.output`): `master-tap → make-up gain → output-limiter-processor.js
+  (4× oversampled detector, 5 ms look-ahead, 0.1 s release) → recorder → analyser → volume`.
+  Unity gain until the worklet has loaded. Mixdown exports build the same stage and trim its
+  delay, real-time song captures start later by it; stems are bit-identical to before.
+- **`DEFAULT-MAKEUP-DB` = 9 dB**: R1 lands at −14.7 LUFS, the least limiting that is safely
+  inside −14 ±1 (8 dB gives −15.1, 10 dB −14.2).
+- `(master :gain dB)` (−24…12), `(master :limiter false)`, `(volume dB)` (−60…0, per browser);
+  options are staged like global `(fx …)` calls, unknown or invalid ones warn.
+- `repulse.loudness` (BS.1770-4 loudness and true peak) feeds the export message
+  (`… · −14.7 LUFS · TP −1.0 dBTP`) and, through a meter worklet, the status-head readout.
+- Measured (4 cycles, offline, 48 kHz; compressor = the default master compressor):
+
+  | Mix | Compressor | Before: LUFS / TP / PLR | Output stage: LUFS / TP / PLR |
+  |---|---|---|---|
+  | R1 drums + saw bass | on | −21.5 / −3.7 / 17.8 | −14.7 / −1.0 / 13.6 |
+  | R1 | off | −20.8 / −2.9 / 17.9 | −16.5 / −1.0 / 15.5 |
+  | R2 sparse drums | on | −22.6 / −4.1 / 18.5 | −17.1 / −1.0 / 16.1 |
+  | R2 | off | −21.5 / −3.4 / 18.0 | −17.0 / −1.0 / 16.0 |
+  | R3 sine arpeggio | on | −17.1 / −9.2 / 7.9 | −8.4 / −1.0 / 7.4 |
+  | R3 | off | −20.6 / −10.8 / 9.8 | −11.6 / −1.8 / 9.8 |
+  | R4 16 hot sines | on | −12.3 / −2.8 / 9.5 | −6.0 / −1.0 / 5.0 |
+  | R4 | off | −3.5 / 0.1 (clipped) / 3.6 | −5.7 / −1.0 / 4.6 |
+
+- **Default compressor (part E): unchanged.** It lowers R1's PLR by 0.1 LU before the output stage
+  and 1.9 LU after it, both below the 3 LU limit. Whether R2 pumps is part of the listen check.
+- Fixed on the way: after an evaluation with `(fx :off :compressor)`, removing the form left the
+  compressor off and made the next offline export silent (the plugin had no `resetParams`).
+- Tests: `loudness_test`, `output_test`, `scripts/output-limiter.test.mjs` (worst-case signals through
+  the limiter worklet), `e2e/loudness.spec.ts`.
+- Deviations: `(master :gain -6)` lowers R1 by 3.8 LU, not 5–7: at the default level R1's kicks
+  already drive the limiter, so part of the 6 dB only relaxes it (exactly 6 dB on a mix below the
+  ceiling). With the specified 0.1 s release, 5 LU and R1 at −14 ±1 exclude each other. The
+  limiter's internal ceiling is −1.02 dBTP. The spec's `completions.js` / grammar steps are
+  generated from `builtin_meta.edn` since QA4. Live MIDI out is not shifted by the 5 ms look-ahead.
+
+See full spec: [PROMPTS/PHASE-MST1.md](../PROMPTS/PHASE-MST1.md)
+
+---
+
+## Phase VIZ1 — Honest Track Visuals & In-Code Visualizers ✅ *delivered*
+
+> **Milestone 2** · **Automation:** 🤖👂 auto + human watch-and-listen check
+
+The track panel shows the exact pattern events or the track's real audio, timed by the
+heard clock, and five Strudel-style built-ins draw a live view of a track under its form
+in the code.
+
+**Key additions:**
+- Panel modes `punch roll scope spec level` replace the synthesized `wave spec loud beat
+  seg`; pure `repulse.ui.viz-model` (heard cycle, window, real pitch rows via a shared
+  `audio/event-hz`, drum lanes) and a shared `repulse.ui.viz-draw` renderer
+- Per-track audio: a JS `tap` + `AnalyserNode` per track for JS voices, and 16 meter slots
+  inside the WASM `AudioEngine` (`meter_snapshot`, `trigger_v3` params slot 15), read via
+  ping-pong transferable buffers
+- Built-ins `pianoroll`, `punchcard`, `spiral`, `scope`, `spectrum` (`(pianoroll pat)`,
+  `(pianoroll {:cycles 2} pat)`), shown inline by a CodeMirror block widget
+  (`repulse.ui.inline-viz`); warning when a combinator wraps the viz and drops it
+
+**Delivered:** (built 2026-11-24; the owner's watch-and-listen check passed on 2027-01-01)
+- Track panel (`repulse.ui.timeline`): modes `punch roll scope spec level`; the synthesized
+  `wave spec loud beat seg` modes, `energy-curve`, `value-pitch` and the wall-clock `phase`
+  are gone. One animation loop (`start-viz-raf!`) draws the panel and every visible inline
+  canvas; event queries are cached per track and integer cycle window.
+- Pure model `repulse.ui.viz-model` (heard cycle, windows, event layout with real MIDI rows
+  from `voices/played-hz` — shared with MIDI out —, drum lanes, opacity from `amp`, option
+  validation with exact texts, scope trigger, `song-resting-tracks`) and the shared renderer
+  `repulse.ui.viz-draw` (six views, plain-CLJS radix-2 FFT). `audio/heard-cycle-pos` = cycle
+  at `currentTime − outputLatency`; song mode follows the wrapped song bar.
+- Per-track audio: a `tap` GainNode + `AnalyserNode` per track for JS voices (rewired with
+  the track FX chain); 16 meter slots in the WASM engine (`meter_next`, `meter_snapshot`,
+  rings of 2048 samples, peaks decaying 20 dB/s, allocation-free), ping-pong transferable
+  buffers ≤ 30×/s while an audio view is visible; `audio/track-audio` sums both.
+  Deviation from the spec: the slot travels as a `meter` field on every trigger message
+  (the worklet calls `meter_next` before the trigger) instead of `trigger_v3` slot 44, so
+  bare-keyword `trigger` and `trigger_v2` events are metered too without padding slots.
+- Built-ins `pianoroll punchcard spiral scope spectrum` (`env/builtins/viz.cljs`, also in the
+  TEST1 harness env), `track` warnings (viz dropped, at most 3), inline block widgets
+  (`repulse.ui.inline-viz`, main app only).
+- Tests: `viz_model_test` (all spec reference vectors), 6 Rust tests (`viz1_tests.rs`: slot
+  isolation, unmetered voices, ring order, stop, no allocation / no growth),
+  `e2e/viz.spec.ts` (9 tests: events unchanged, pianoroll rows, punchcard lanes, per-track
+  scope for WASM and JS voices, muted/silent flat, tempo 60 vs 180 BPM, song dimming, exact
+  warning and error texts, panel modes).
+- Review follow-ups (2026-11-27): sharp, unstretched panel text (canvas sized to its box ×
+  `devicePixelRatio`, 32 px per track instead of clipped rows); song playhead held at bar 0
+  until the song is heard; `×` on the track panel and the frequency analyser with
+  `+ track viz` / `+ spectrum` restore buttons in the status bar (`repulse.ui.panels`,
+  remembered in `localStorage`); muted track forms greyed out in the editor
+  (`repulse.ui.muted-tracks`); toolbar no longer rebuilt every tick (clicks were lost);
+  flaky `per-event-inserts` hat-onset threshold fixed. `e2e/viz.spec.ts` now 11 tests.
+
+See full spec: [PROMPTS/PHASE-VIZ1.md](../PROMPTS/PHASE-VIZ1.md)

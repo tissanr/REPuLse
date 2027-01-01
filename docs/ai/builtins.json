@@ -3906,22 +3906,26 @@
   },
   "master": {
     "category": "effect",
-    "signature": "(master (fx :name …) …)",
-    "returns": "nil",
+    "signature": "(master [:gain dB] [:limiter true|false] (fx :name …) …)",
+    "returns": "String",
     "side-effects": [
       "audio"
     ],
     "examples": [
       "(master (fx :reverb 0.3))",
+      "(master :gain 3 (fx :reverb 0.2))",
+      "(master :limiter false)",
       "(master (fx :delay :time 0.375 :feedback 0.4) (fx :reverb 0.3))"
     ],
     "see-also": [
       "fx",
+      "volume",
+      "limiter",
       "track",
       "song"
     ],
-    "detail": "(master (fx …) …) — global effect chain block; only (fx …) forms inside, at most one per buffer",
-    "description": "Group the global effect chain in one block. Each (fx …) inside runs exactly like a top-level (fx …); anything else is an error. One master per buffer. The signal order stays the built-in chain order."
+    "detail": "(master [:gain dB] [:limiter false] (fx …) …) — output gain + global effect chain; at most one per buffer",
+    "description": "Group the global effect chain in one block. Each (fx …) inside runs exactly like a top-level (fx …); anything else is an error. One master per buffer. The signal order stays the built-in chain order. After the effects the mix goes through the output stage: fixed make-up gain into a true-peak limiter at −1 dBTP (about −14 LUFS for a typical patch). :gain −24…12 dB makes the mix hotter or quieter into that limiter (0 = default). :limiter false switches make-up and limiter off: the raw mix, overs clip, :gain is then relative to unity. Without an option its default comes back. Both also apply to mixdown exports; stems stay unmastered."
   },
   "distort": {
     "category": "effect",
@@ -4487,6 +4491,26 @@
     ],
     "detail": "(upd) — hot-swap: re-evaluate editor buffer and update running tracks without stopping",
     "description": "Hot-swap: re-evaluate the editor buffer and update running tracks without stopping playback."
+  },
+  "volume": {
+    "category": "audio",
+    "signature": "(volume dB) or (volume)",
+    "returns": "String",
+    "side-effects": [
+      "audio",
+      "storage"
+    ],
+    "examples": [
+      "(volume -12)",
+      "(volume)"
+    ],
+    "see-also": [
+      "master",
+      "bpm",
+      "amp"
+    ],
+    "detail": "(volume dB) — listening volume −60…0 dB; exports and the loudness meter are unchanged",
+    "description": "Set how loud this browser plays, in dB (−60…0, 0 = full level). The volume sits after the output stage, the recorder and the loudness meter, so exports and the LUFS readout do not change. It is stored per browser, not in the project. (volume) returns the current value. To change the level of the piece itself use (master :gain …)."
   },
   "tap!": {
     "category": "audio",

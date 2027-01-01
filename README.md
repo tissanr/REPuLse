@@ -70,6 +70,9 @@ and **when** — not **how** synthesis works internally.
 - **Effects:** `(fx :reverb :type :hall :wet 0.4)`, `(fx :delay :sync 3/16 :mode :ping-pong :wet 0.3)`,
   `(fx :cab :ir :4x12)`, flanger, vibrato, auto-pan, ring-mod, width; mix with EQ, gate and a
   limiter: `(master (fx :eq :high 2) (fx :limiter -1))`
+- **Loudness:** plays and exports at about −14 LUFS, never above −1 dBTP, with a LUFS and
+  true-peak meter; `(master :gain 3)` mixes hotter, `(master :limiter false)` gives the raw mix,
+  `(volume -12)` only turns down your speakers
 - **Performance:** named tracks you can mute, solo and replace live; MIDI in/out; WAV, stem
   and MIDI export
 - **Code is the source of truth:** Alt+Enter plays exactly the tracks the code declares

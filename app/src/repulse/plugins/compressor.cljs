@@ -13,6 +13,15 @@
 ;; Default: dry=0, wet=1 (fully compressed).
 ;; (fx :off :compressor) swaps to dry=1, wet=0 for transparent bypass.
 
+(defn- set-defaults! [{:keys [^js comp ^js dry ^js wet]}]
+  (set! (.. comp -threshold -value) -24)
+  (set! (.. comp -knee      -value) 10)
+  (set! (.. comp -ratio     -value) 4)
+  (set! (.. comp -attack    -value) 0.003)
+  (set! (.. comp -release   -value) 0.25)
+  (set! (.. dry  -gain -value) 0.0)   ;; fully compressed by default
+  (set! (.. wet  -gain -value) 1.0))
+
 (defn make []
   (let [state (atom nil)]
 
@@ -29,13 +38,7 @@
                  dry   (.createGain ctx)
                  wet   (.createGain ctx)
                  out   (.createGain ctx)]
-             (set! (.. comp -threshold -value) -24)
-             (set! (.. comp -knee      -value) 10)
-             (set! (.. comp -ratio     -value) 4)
-             (set! (.. comp -attack    -value) 0.003)
-             (set! (.. comp -release   -value) 0.25)
-             (set! (.. dry  -gain -value) 0.0)   ;; fully compressed by default
-             (set! (.. wet  -gain -value) 1.0)
+             (set-defaults! {:comp comp :dry dry :wet wet})
              ;; wire the graph
              (.connect input dry)
              (.connect input comp)
@@ -66,6 +69,13 @@
                    (set! (.. dry -gain -value) 1))
                (do (set! (.. wet -gain -value) (or (:saved-wet @state) 1.0))
                    (set! (.. dry -gain -value) 0)))))
+
+         ;; Phase MST1: without this, one evaluation of (fx :off :compressor)
+         ;; left the compressor bypassed after the form was removed, and the next
+         ;; offline export copied wet 0 without the bypass — a silent file.
+         :resetParams
+         (fn []
+           (when-let [nodes @state] (set-defaults! nodes)))
 
          :getParams
          (fn []

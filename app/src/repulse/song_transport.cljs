@@ -11,6 +11,7 @@
   (:require [repulse.audio :as audio]
             [repulse.core :as core]
             [repulse.fx :as fx]
+            [repulse.loudness :as loudness]
             [repulse.offline-render :as offline-render]
             [repulse.song :as song]
             [repulse.wav :as wav]
@@ -234,6 +235,13 @@
 (defn- download! [{:keys [left right sample-rate]} filename]
   (wav/download-wav! (wav/encode-wav-16 left right sample-rate) filename))
 
+(defn- with-loudness
+  "MST1: export message + the loudness of the rendered mix. It is measured
+   before the 16-bit encoding, so with (master :limiter false) a true peak above
+   0 shows by how much the file clips."
+  [msg {:keys [left right sample-rate]}]
+  (str msg " · " (loudness/summary-text [left right] sample-rate)))
+
 (defn- export-job
   "→ {:job offline-render job :filename str :done str :capture f} for a
    pending export (nil job when there is nothing to render)."
@@ -346,7 +354,7 @@
                       (-> (capture)
                           (.then (fn [res]
                                    (download! res filename)
-                                   (out (if (= kind :song) done (str done " (real time)"))
+                                   (out (with-loudness (if (= kind :song) done (str done " (real time)")) res)
                                         :success)))))]
     (cond
       (nil? job)
@@ -366,7 +374,7 @@
               (-> (offline-render/render! job)
                   (.then (fn [res]
                            (download! res filename)
-                           (out (str done " (offline)") :success)))
+                           (out (with-loudness (str done " (offline)") res) :success)))
                   (.catch (fn [e]
                             (if (:fallback (ex-data e))
                               (do (js/console.warn "[REPuLse] offline export unavailable:" (ex-message e))
