@@ -1,14 +1,20 @@
 (ns repulse.content.demos
   "Demo template data and the `demo` Lisp built-in factory.
-   Responsibility: store demo-templates map; provide a factory for the demo builtin fn.
-   Exports: demo-templates, demo-builtin."
+   Responsibility: store demo-templates (song demos and sketches); provide a factory
+   for the demo builtin fn. Song demos live as plain .lisp files under
+   content/songs/ (inlined at compile time); a project demo has several buffers.
+   Exports: demo-templates, demo-names, demo-listing, demo-project, project-fns,
+   demo-builtin."
   (:require [repulse.lisp.eval :as leval]
             [repulse.audio :as audio]
-            [clojure.string :as cstr]))
+            [repulse.project :as project]
+            [clojure.string :as cstr]
+            [shadow.resource :as rc]))
 
-;; Each demo is a genre sketch that also showcases one group of features —
+;; Each sketch is a short genre loop that also showcases one group of features —
 ;; the `;; Shows:` line names them. Keep that line accurate when editing.
-(def demo-templates
+(def ^:private sketch-templates
+  "The nine genre sketches (before DEMO1 these were all demos): one loop each."
   {:techno
    {:bpm 130
     :code
@@ -316,31 +322,150 @@
          (amp 0.2))))
 "}})
 
+;; Phase DEMO1 — song demos: complete pieces with a form and an ending, each built
+;; on one idea from harmony. Each file starts with a header block (;; Theory:,
+;; ;; Listen for:, ;; Form:, ;; Shows:) — demos_test enforces it.
+(def ^:private song-templates
+  {:nocturne
+   {:bpm 72 :title "Nocturne" :key "D♭ major"
+    :idea "ii–V–I chains, tritone substitution, voice-led extended chords"
+    :code (rc/inline "repulse/content/songs/nocturne.lisp")}
+
+   :anthem
+   {:bpm 102 :title "Anthem" :key "G major → A major" :first-visit true
+    :idea "I–V–vi–IV, modal interchange (♭VI–♭VII–I), last chorus up a whole step"
+    :code (rc/inline "repulse/content/songs/anthem.lisp")}
+
+   :canon
+   {:bpm 80 :title "Canon" :key "D major"
+    :idea "ground bass, three-voice canon, sequence by falling fifths, cadences"
+    :code (rc/inline "repulse/content/songs/canon.lisp")}
+
+   :bossa
+   {:bpm 130 :title "Bossa" :key "A minor" :first-visit true
+    :idea "minor ii–V, line cliché Am–Am(maj7)–Am7–Am6, chromatic descent"
+    :code (rc/inline "repulse/content/songs/bossa.lisp")}
+
+   :blues
+   {:bpm 96 :title "Blues" :key "E"
+    :idea "12-bar blues with quick change and turnaround, blues scale over dominant chords"
+    :code (rc/inline "repulse/content/songs/blues.lisp")}
+
+   :cinema
+   {:bpm 70 :title "Cinema" :key "D minor"
+    :idea "i–♭VI–♭III–♭VII, chromatic mediant, pedal point, suspensions, Picardy third"
+    :code (rc/inline "repulse/content/songs/cinema.lisp")}
+
+   :aurora
+   {:bpm 60 :title "Aurora" :key "D Lydian"
+    :idea "Lydian ♯4 colour over a pedal; loops of 5, 7, 11 and 13 cycles never align"
+    :code (rc/inline "repulse/content/songs/aurora.lisp")}
+
+   :lofi
+   {:bpm 82 :title "Lo-fi" :key "F major" :first-visit true
+    :idea "jazz 9th/11th chords, borrowed minor iv (B♭m6), chromatic passing chord"
+    :code (rc/inline "repulse/content/songs/lofi.lisp")}
+
+   :odyssey
+   {:bpm 140 :title "Odyssey" :key "E dorian"
+    :idea "7/8 and 5/4 meters, 3:4 polyrhythm, quartal harmony"
+    :code (rc/inline "repulse/content/songs/odyssey.lisp")}
+
+   :sunrise
+   {:bpm 138 :title "Sunrise" :key "A minor"
+    :idea "i–♭VI–♭III–♭VII, suspended arpeggios, dominant pedal, tension → release"
+    :buffers [[:main    (rc/inline "repulse/content/songs/sunrise/main.lisp")]
+              [:drums   (rc/inline "repulse/content/songs/sunrise/drums.lisp")]
+              [:harmony (rc/inline "repulse/content/songs/sunrise/harmony.lisp")]
+              [:lead    (rc/inline "repulse/content/songs/sunrise/lead.lisp")]]}})
+
+(def demo-templates
+  "keyword → template. Every template has :kind (:song | :sketch), :bpm and exactly
+   one of :code (one buffer) or :buffers (an ordered [[name code] …] project whose
+   first buffer is :main). :first-visit true marks the demos the first visit picks."
+  (merge (into {} (map (fn [[k v]]
+                         [k (cond-> (assoc v :kind :sketch)
+                              (#{:house :techno} k) (assoc :first-visit true))]))
+               sketch-templates)
+         (into {} (map (fn [[k v]] [k (assoc v :kind :song)])) song-templates)))
+
+(defn demo-names
+  "Sorted names (strings) of the demos of one kind."
+  [kind]
+  (sort (keep (fn [[k v]] (when (= kind (:kind v)) (name k))) demo-templates)))
+
+(defn demo-listing
+  "The (demo) listing: songs and sketches, each sorted."
+  []
+  (str "songs: " (cstr/join " " (demo-names :song))
+       " · sketches: " (cstr/join " " (demo-names :sketch))))
+
+(defn main-code
+  "The code a demo puts in the main buffer."
+  [{:keys [code buffers]}]
+  (or code (second (first buffers))))
+
+(defn demo-project
+  "The project a demo loads: one main buffer for a :code demo, every buffer of a
+   :buffers demo (main active). Pure — uses repulse.project."
+  [{:keys [code buffers]}]
+  (let [[[_ main] & more] (or buffers [[:main code]])
+        p (reduce (fn [p [n c]] (:ok (project/add-buffer p (name n) c)))
+                  (assoc-in (project/empty-project) [:buffers 0 :code] main)
+                  more)]
+    (:ok (project/set-active p "main"))))
+
+;; Project hooks, wired by app.cljs (repulse.content must not require repulse.ui.*):
+;; {:current-project   (fn [] project)
+;;  :replace-project!  (fn [project])     — swap every buffer (repulse.ui.buffers)
+;;  :evaluate-project! (fn [])}           — evaluate from main, like Alt+Enter
+(defonce project-fns (atom nil))
+
+(defn- load-project-demo!
+  "Replace the open project with the demo's buffers and evaluate it from main."
+  [tpl]
+  (let [{:keys [replace-project! evaluate-project!]} @project-fns]
+    (replace-project! (demo-project tpl))
+    (js/setTimeout #(evaluate-project!) 50)))
+
+(defn- load-code-demo!
+  "Put a one-buffer demo into the editor and evaluate it. With several buffers
+   open, the project is first replaced by a single main buffer, so the old
+   buffers stop playing through (use …)."
+  [editor-view-atom evaluate-ref code tpl]
+  (let [{:keys [current-project replace-project!]} @project-fns]
+    (if (and current-project
+             (> (count (:buffers (current-project))) 1))
+      (replace-project! (demo-project tpl))
+      (when-let [view @editor-view-atom]
+        (.dispatch view
+                   #js {:changes #js {:from 0
+                                      :to   (.. view -state -doc -length)
+                                      :insert code}})))
+    (js/setTimeout #(when-let [f @evaluate-ref] (f code)) 50)))
+
 (defn demo-builtin
   "Returns the Lisp `demo` built-in fn.
    editor-view-atom — atom holding the current CodeMirror EditorView.
-   evaluate-ref     — atom holding the evaluate! fn (populated after eval-orchestrator init)."
+   evaluate-ref     — atom holding the evaluate! fn (populated after eval-orchestrator init).
+   Project demos use the hooks in project-fns."
   [editor-view-atom evaluate-ref]
   (fn [& args]
     (let [kw (when (seq args) (leval/unwrap (first args)))]
       (if (nil? kw)
-        (str "available demos: "
-             (cstr/join " " (map #(str ":" (name %))
-                                 (sort (keys demo-templates)))))
-        (if-let [{:keys [bpm code]} (get demo-templates kw)]
-          (do
-            ;; Drop the previous demo's tracks, buses and per-track fx —
-            ;; evaluation only replaces tracks the new code names.
-            (audio/stop!)
-            (audio/set-bpm! bpm)
-            (when-let [view @editor-view-atom]
-              (.dispatch view
-                         #js {:changes #js {:from 0
-                                            :to   (.. view -state -doc -length)
-                                            :insert code}})
-              (js/setTimeout #(when-let [f @evaluate-ref] (f code)) 50))
-            (str "=> loaded demo :" (name kw)))
-          (str "unknown demo :" (name kw)
-               " — available: "
-               (cstr/join " " (map #(str ":" (name %))
-                                   (sort (keys demo-templates))))))))))
+        (demo-listing)
+        (if-let [{:keys [bpm code buffers] :as tpl} (get demo-templates kw)]
+          (if (and buffers (nil? (:replace-project! @project-fns)))
+            (str "demo :" (name kw) " is a project — it needs the editor with buffers")
+            (do
+              ;; Drop the previous demo's tracks, buses and per-track fx —
+              ;; evaluation only replaces tracks the new code names.
+              (audio/stop!)
+              (audio/set-bpm! bpm)
+              (if buffers
+                (load-project-demo! tpl)
+                (load-code-demo! editor-view-atom evaluate-ref code tpl))
+              (str "=> loaded demo :" (name kw)
+                   (when buffers (str " — project with buffers "
+                                      (cstr/join " " (map (comp name first) buffers)))))))
+          (str "unknown demo :" (name kw) " — " (demo-listing)))))))

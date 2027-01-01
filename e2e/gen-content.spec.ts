@@ -6,7 +6,13 @@ import { routeTestSamples } from './helpers/test-samples';
 // from the app through __REPULSE_APP__.demos() / tutorialChapters(), so this spec
 // needs no CLJS parser. Sample manifests are routed to a local fixture.
 
-const DEMOS = ['ambient', 'dnb', 'dub', 'experimental', 'house', 'minimal', 'modular', 'rock', 'techno'];
+// Phase DEMO1: the ten song demos join the nine sketches; :sunrise is a project
+// (its main buffer goes into the editor, the other buffers into tabs).
+const DEMOS = ['ambient', 'anthem', 'aurora', 'blues', 'bossa', 'canon', 'cinema', 'dnb', 'dub',
+  'experimental', 'house', 'lofi', 'minimal', 'modular', 'nocturne', 'odyssey', 'rock', 'sunrise',
+  'techno'];
+type Demo = { bpm: number; code?: string; buffers?: [string, string][] };
+const mainCode = (d: Demo) => d.code ?? d.buffers![0][1];
 const CHAPTERS = 8;
 
 declare global {
@@ -30,7 +36,7 @@ test.beforeAll(async ({ browser }) => {
     try { localStorage.clear(); } catch {}
   });
   await shared.setViewportSize({ width: 1280, height: 800 });
-  await routeTestSamples(shared);
+  await routeTestSamples(shared, ['amencutup', 'breaks125', 'hh']);
   await startCoverage(shared);
   await shared.goto('/');
   await shared.waitForFunction(() => !!window.__REPULSE_APP__ && !!window.__REPULSE_EDITOR__);
@@ -80,16 +86,16 @@ async function playEditor(page: Page, what: string, opts: { tracks: boolean }) {
 
 test('the demo and tutorial lists match the content', async () => {
   const page = await load();
-  const demos = await app<Record<string, { bpm: number; code: string }>>(page, 'demos');
+  const demos = await app<Record<string, Demo>>(page, 'demos');
   expect(Object.keys(demos).sort()).toEqual(DEMOS);
-  for (const d of Object.values(demos)) expect(d.code).toContain(`(bpm ${d.bpm})`);
+  for (const d of Object.values(demos)) expect(mainCode(d)).toContain(`(bpm ${d.bpm})`);
   expect((await app<string[]>(page, 'tutorialChapters')).length).toBe(CHAPTERS);
 });
 
 for (const name of DEMOS) {
   test(`demo :${name} loads from the command bar and plays`, async () => {
     const page = await load();
-    const { code } = (await app<Record<string, { code: string }>>(page, 'demos'))[name];
+    const code = mainCode((await app<Record<string, Demo>>(page, 'demos'))[name]);
     await command(page, `(demo :${name})`);
     await expect.poll(() => page.evaluate(() => window.__REPULSE_EDITOR__.state.doc.toString())).toBe(code);
     await playEditor(page, `demo :${name}`, { tracks: true });

@@ -25,6 +25,7 @@
     "test:all": "./scripts/test-all.sh",
     "gen:grammar": "lezer-generator app/src/repulse/lisp-lang/repulse-lisp.grammar -o app/src/repulse/lisp-lang/parser.js",
     "gen:ai-docs": "node scripts/gen_builtins.mjs && npm run gen:grammar",
+    "gen:demo-coverage": "node scripts/gen-demo-coverage.mjs",
     "check:ai-docs": "npm run gen:ai-docs && git diff --exit-code docs/ai/builtins.json app/src/repulse/lisp-lang/builtins.generated.js app/src/repulse/lisp-lang/repulse-lisp.grammar app/src/repulse/lisp-lang/parser.js app/src/repulse/lisp-lang/parser.terms.js",
     "typecheck": "tsc --noEmit"
   },

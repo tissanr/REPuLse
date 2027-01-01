@@ -8,7 +8,9 @@
             [repulse.samples :as samples]
             [repulse.song :as song]
             [repulse.song-transport :as song-transport]
+            [repulse.env.builtins.fx :as b-fx]
             [repulse.env.builtins.samples :as b-samples]
+            [repulse.content.demos :as demos]
             [repulse.env.builtins.song :as b-song]
             [repulse.env.builtins.viz :as b-viz]
             [repulse.tracks-model :as tracks-model]
@@ -189,11 +191,25 @@
 
 ;;; ── SONG1: song harness ───────────────────────────────────────────────
 
+(def ^:private demo-stubs
+  "DEMO1: what the song demos call besides patterns — per-track (fx …) annotates
+   the pattern as in the app; global (fx …) (inside (master …)), (use …) and the
+   sample-bank commands do nothing here; (bank prefix pat) is per-event."
+  (let [app-fx (get (b-fx/make-builtins {}) "fx")]
+    {"fx"           (fn [& args]
+                      (when (core/pattern? (leval/deep-unwrap (last args)))
+                        (apply app-fx args)))
+     "use"          (fn [& _] nil)
+     "samples!"     (fn [& _] nil)
+     "sample-banks" (fn [& _] "")
+     "bank"         (get (b-samples/make-builtins {}) "bank")}))
+
 (defn- song-env
   "Lisp env + harness `track` (collect only) + the app `song`/`play-from` builtins.
    bpm-fn — (bpm …) handler: a no-op for songEvents, audio/set-bpm! for captures."
   [bpm-fn]
   (merge (leval/make-env (fn [] nil) bpm-fn)
+         demo-stubs
          {"track" (fn [n p & flag-args]
                     (let [name' (leval/unwrap n) pat' (leval/unwrap p)
                           flags (tracks-model/parse-flags (mapv leval/unwrap flag-args))]
@@ -292,6 +308,8 @@
              :reset reset-test-state!
              :backend (fn [] "offline-js")
              :songEvents song-events
+             ;; DEMO1 (e2e/demos.spec.ts): the demo templates
+             :demos (fn [] (clj->js demos/demo-templates))
              :audioReady audio-ready
              :captureSong capture-song
              :registerTestSample register-test-sample!
