@@ -162,7 +162,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 18 | [SK1](docs/ROADMAP-ARCHIVE.md#phase-sk1--stem-export--full-song-midi-export--delivered) | ✅ | Stem export & full-song MIDI export | 🤖 | full | sonnet |
 | 19 | [SK2](docs/ROADMAP-ARCHIVE.md#phase-sk2--session-snapshots--eval-history--delivered) | ✅ | Session snapshots & eval history | 🤖 | full | sonnet |
 | 19a | SMP1 | 📋 | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
-| 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | outline | sonnet |
+| 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | full | sonnet |
 | 21 | SK4 | 📋 | MIDI capture 2: always-on capture | 🤖👂 | outline | sonnet |
 | 22 | SK5 | 📋 | MIDI capture 3: grid & feel detection | 🤖👂 | outline | opus |
 
