@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from './helpers/coverage';
 import { assertFinitePcm, goertzel, mixMono, parseWav16, rms } from './helpers/audio-analysis';
-import { loadApp } from './helpers/app-export';
+import { loadApp, mixdownMessage } from './helpers/app-export';
 
 // Phase SONG1 — song form at event level (TEST1 harness, pure) and the
 // real-time (export :song) capture against a real AudioContext + WASM worklet.
@@ -214,7 +214,7 @@ test.describe('SMP1 loop-region export', () => {
     expect(Math.abs(off.wav.frames - Math.round(4.5 * sr))).toBeLessThanOrEqual(128);
     expect(firstOnset(off.mono, sr)).toBeGreaterThan(0.115);
     expect(firstOnset(off.mono, sr)).toBeLessThan(0.14);
-    await expect(page.locator('#output')).toHaveText('exported song — bars 4–11 of 16, 4.5 s (offline)');
+    await expect(page.locator('#output')).toHaveText(mixdownMessage('exported song — bars 4–11 of 16, 4.5 s (offline)'));
 
     const live = await exportNamed(page, `${R}(export :song :from 4 :to 12 :tail 0.5 :realtime)`, 60_000);
     expect(live.name).toBe('repulse-song-bars4-12.wav');

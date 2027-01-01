@@ -1706,6 +1706,8 @@ header h1 {
 .sh-meta { display: flex; gap: 10px; font-size: 9px; color: #5a6a8a; }
 .sh-val { color: #abb2bf; }
 .sh-rec { color: #e06c75; font-weight: 700; }
+.sh-loud { font-size: 9px; color: #abb2bf; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.sh-loud.sh-over { color: #e5c07b; font-weight: 700; }
 
 .ol-row.ol-sel { background: #1f2d4e; color: #d7dce4; }
 .ol-row.ol-sel::before {

@@ -1,10 +1,12 @@
 (ns repulse.offline-render
   "Phase EXP1 — faster-than-real-time export that sounds like playback.
    Builds an OfflineAudioContext graph that mirrors the real-time graph
-   (master gain → global FX chain → destination; per-track FX → master gain),
+   (master gain → global FX chain → output stage → destination; per-track FX →
+   master gain),
    loads the WASM worklet into it, schedules the export's events through the
    shared audio/play-event dispatch and renders. No DOM, no WAV encoding."
   (:require [repulse.audio :as audio]
+            [repulse.audio.output :as output]
             [repulse.fx :as fx]
             [repulse.bus :as bus]
             [repulse.core :as core]
@@ -179,11 +181,12 @@
         (.connect ^js (:output (last instances)) to))))
 
 (defn- build-graph!
-  "Build master + global chain + per-track chains in offline.
-   master? false (SK1 stems, K5): unity master gain straight to the destination,
+  "Build master + global chain + per-track chains in offline, ending in out (the
+   input of the MST1 output stage, or the destination).
+   master? false (SK1 stems, K5): unity master gain straight to out,
    no global chain; the plan's entries are only used to look track-FX plugins up.
    → {:master node :instances [inst…] :track-dests {kw node}}."
-  [^js offline sr plan tracks master? cycle-dur]
+  [^js offline sr plan tracks master? cycle-dur out]
   (let [master   (.createGain offline)
         _        (set! (.. master -gain -value)
                        (if-let [^js mg (and master? @audio/master-gain)]
@@ -196,7 +199,7 @@
                             (replay-global-params! entry (:plugin inst))
                             inst)))
                    [])
-        _        (wire-chain! master global (.-destination offline))
+        _        (wire-chain! master global out)
         by-name  (into {} (map (juxt :name :plugin) (:build plan)))
         tracks'  (vec
                   (for [[kw pat] tracks
@@ -261,7 +264,7 @@
           :tail secs, :cycle-dur cd,
           :from-bar a :to-bar b (SMP1: only bars a … b−1 of the song),
           :stem kw (SK1: play only this track, build only its FX chain),
-          :master? false (SK1: no global chain, unity master gain)}
+          :master? false (SK1: no global chain, unity master gain, no output stage)}
    → Promise<{:left Float32Array :right Float32Array :sample-rate sr :frames n}>;
    rejects with (ex-info reason {:fallback true}) when the offline path can't run."
   [{:keys [tracks cycle-dur stem] :as job}]
@@ -276,11 +279,20 @@
       (let [sr      (.-sampleRate ^js (audio/get-ctx))
             pre     (audio/export-frames pre-roll-secs sr)
             frames  (job-frames job sr)
-            offline (js/OfflineAudioContext. 2 (+ pre frames) sr)]
+            ;; MST1: room for the output limiter's look-ahead, trimmed below, so a
+            ;; mixdown stays sample-aligned with its stems
+            stage-frames (if master? (output/limiter-latency-frames sr) 0)
+            offline (js/OfflineAudioContext. 2 (+ pre frames stage-frames) sr)
+            skip    (volatile! pre)]
         (if (nil? (.-audioWorklet offline))
           (js/Promise.reject (fallback-error "AudioWorklet unavailable offline"))
           (-> (js/Promise.resolve nil)
-              (.then (fn [_] (build-graph! offline sr plan plan-tracks master? cycle-dur)))
+              (.then (fn [_] (if master?
+                               (output/offline-stage! offline)
+                               {:input (.-destination offline) :latency 0})))
+              (.then (fn [{:keys [input latency]}]
+                       (vswap! skip + latency)
+                       (build-graph! offline sr plan plan-tracks master? cycle-dur input)))
               (.then
                (fn [{:keys [master instances track-dests]}]
                  (-> (audio/init-offline-worklet! offline master)
@@ -327,7 +339,7 @@
                        (.then (fn [_] (audio/sync-worklet! node)))))))
               (.then (fn [_] (.startRendering offline)))
               (.then (fn [^js buf]
-                       {:left        (.slice (.getChannelData buf 0) pre (+ pre frames))
-                        :right       (.slice (.getChannelData buf 1) pre (+ pre frames))
+                       {:left        (.slice (.getChannelData buf 0) @skip (+ @skip frames))
+                        :right       (.slice (.getChannelData buf 1) @skip (+ @skip frames))
                         :sample-rate sr
                         :frames      frames}))))))))

@@ -12,6 +12,8 @@
             [repulse.audio.play :as play]
             [repulse.audio.scheduler :as scheduler]
             [repulse.audio.meters :as meters]
+            [repulse.audio.output :as output]
+            [repulse.audio.loudness-meter :as loudness-meter]
             [repulse.audio.tempo-sync :as tempo-sync]))
 
 ;;; ── Re-exports (QA7 split) ─────────────────────────────────────────
@@ -186,9 +188,9 @@
 (declare on-recorder-message!)
 
 (defn- init-recorder!
-  "Load the pass-through recorder worklet and insert it between master-tap and
-   the analyser. On failure master-tap stays connected straight to the analyser
-   and recorder-node stays nil."
+  "Load the pass-through recorder worklet and insert it between the
+   output stage and the analyser. On failure the stage stays connected straight
+   to the analyser and recorder-node stays nil."
   [ac]
   (reset! recorder-ready-promise
           (if-let [worklet (.-audioWorklet ac)]
@@ -199,13 +201,10 @@
                                                                :numberOfOutputs    1
                                                                :outputChannelCount #js [2]
                                                                :channelCount       2
-                                                               :channelCountMode   "explicit"})
-                               tap  @master-tap]
-                           (.disconnect tap)
-                           (.connect tap node)
-                           (.connect node @analyser-node)
+                                                               :channelCountMode   "explicit"})]
                            (set! (.. node -port -onmessage) on-recorder-message!)
                            (reset! recorder-node node)
+                           (output/rewire!)
                            node)))
                 (.catch (fn [e]
                           (js/console.warn "[REPuLse] recorder worklet unavailable — (export :song) disabled" e)
@@ -218,6 +217,8 @@
       (let [c (make-audio-context)]
         (reset! ctx c)
         (build-master-chain! c)
+        (output/build! c)
+        (loudness-meter/attach!)
         (init-worklet! c)
         (init-recorder! c)
         c)))
@@ -252,7 +253,8 @@
             dur         (song/song-duration-secs (assoc s :total (- (:total s) start-bar))
                                                  (/ 240.0 cd))
             t1          (+ t0 dur tail)
-            start-frame (Math/round (* t0 sr))
+            ;; MST1: the recorder hears the mix after the limiter's look-ahead
+            start-frame (+ (Math/round (* t0 sr)) (output/latency-frames sr))
             frames      (export-frames (+ dur tail) sr)]
         ;; Decision 3 (EXP1): every tween starts at the captured song's bar 0.
         ;; No event of the song has been scheduled yet (pre-roll bars are empty).

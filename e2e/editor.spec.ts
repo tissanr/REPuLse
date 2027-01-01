@@ -58,7 +58,7 @@ test('E1: typing (slid and (mas offers slider and master with their detail text'
   const master = popup.locator('li', { has: page.locator('.cm-completionLabel', { hasText: /^master$/ }) });
   await expect(master).toHaveCount(1);
   await expect(master.locator('.cm-completionDetail')).toContainText(
-    '(master (fx …) …) — global effect chain block; only (fx …) forms inside, at most one per buffer',
+    '(master [:gain dB] [:limiter false] (fx …) …) — output gain + global effect chain; at most one per buffer',
   );
 });
 
@@ -77,7 +77,7 @@ test('E2: hovering master and slider shows the signature line', { tag: '@cross' 
     await page.mouse.move(x, y, { steps: 4 });
   };
   await hover('master');
-  await expect(page.locator('.cm-tooltip-hover .repulse-hover-sig')).toHaveText('(master (fx :name …) …)');
+  await expect(page.locator('.cm-tooltip-hover .repulse-hover-sig')).toHaveText('(master [:gain dB] [:limiter true|false] (fx :name …) …)');
   await hover('slider');
   await expect(page.locator('.cm-tooltip-hover .repulse-hover-sig')).toHaveText(
     '(slider value min max) or (slider value min max :log)',

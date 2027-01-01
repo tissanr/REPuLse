@@ -1,6 +1,7 @@
 (ns repulse.fx
   (:require [clojure.string :as str]
             [repulse.audio :as audio]
+            [repulse.audio.output :as output]
             [repulse.lisp.util :as util]
             [repulse.specs :as specs]))
 
@@ -35,8 +36,8 @@
 
 (defn- rewire!
   "Reconnect the chain: masterGain → effect1 → effect2 → ... → master-tap.
-   master-tap is the fixed end of the master FX chain (it feeds the recorder
-   and the analyser). Disconnects all existing outputs first, then rebuilds."
+   master-tap is the fixed end of the master FX chain (it feeds the output
+   stage, repulse.audio.output). Disconnects all existing outputs first, then rebuilds."
   []
   (let [gain    @audio/master-gain
         anl     @audio/master-tap
@@ -148,6 +149,14 @@
       (.resetParams ^js plugin)))
   (reset! param-log {})
   (swap! chain (fn [c] (mapv #(assoc % :active? false :bypassed? false) c))))
+
+(defn- reset-global-effects-for!
+  "reset-global-effects!, then the output options among ops (default when there
+   are none) in one step, so an unchanged (master :gain …) moves nothing."
+  [ops]
+  (reset-global-effects!)
+  (output/set-opts! (or (last (keep (fn [[kind o]] (when (= kind :output) o)) ops))
+                        output/default-opts)))
 
 (defn bypass! [effect-name enabled]
   (when-let [entry (some #(when (= effect-name (:name %)) %) @chain)]
@@ -282,15 +291,17 @@
 ;; being applied: a failed evaluation must not touch the master effects, and a
 ;; one-off command such as (tap!) must not reset them. nil = apply at once
 ;; (outside evaluate*: tests, plugin UI), else a vector of ops
-;; [:set name param v] | [:bypass name bool] | [:remove name].
+;; [:set name param v] | [:bypass name bool] | [:remove name] | [:output opts]
+;; (Phase MST1: the output options of (master …)).
 
 (defonce staging (atom nil))
 
-(defn- apply-op! [[kind effect-name a b]]
+(defn- apply-op! [[kind effect-name a b]]   ; :output carries its options there
   (case kind
     :set    (set-param! effect-name a b)
     :bypass (bypass! effect-name a)
-    :remove (remove-effect! effect-name)))
+    :remove (remove-effect! effect-name)
+    :output (output/set-opts! effect-name)))
 
 (defn global-op!
   "Apply a global effect op now, or record it while an evaluation is staging."
@@ -313,7 +324,7 @@
   (let [ops @staging]
     (reset! staging nil)
     (when (or (seq ops) whole?)
-      (reset-global-effects!)
+      (reset-global-effects-for! ops)
       (doseq [op ops] (apply-op! op)))))
 
 (defn discard-staging!

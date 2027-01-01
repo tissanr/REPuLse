@@ -14,6 +14,7 @@
             [repulse.lisp.eval :as leval]
             [repulse.core :as core]
             [repulse.audio :as audio]
+            [repulse.audio.loudness-meter :as loudness-meter]
             [repulse.samples :as samples]
             [repulse.sound-check :as sound-check]
             [repulse.voices :as voices]
@@ -403,7 +404,9 @@
    and clear stale diagnostics."
   [val project reconcile? bases order opts]
   (when-not (::nested? opts)
-    (fx/commit-staging! (boolean (or reconcile? @b-tracks/whole-buffer-upd))))
+    (fx/commit-staging! (boolean (or reconcile? @b-tracks/whole-buffer-upd)))
+    ;; MST1: the meter's integrated loudness counts from the last evaluation
+    (loudness-meter/reset-integrated!))
   (when project
     (reset! last-bases bases)
     (reset! last-order order))

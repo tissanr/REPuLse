@@ -1,6 +1,7 @@
 (ns repulse.fx-test
   (:require [cljs.test :refer [deftest is testing]]
             [repulse.audio :as audio]
+            [repulse.audio.output :as output]
             [repulse.core :as core]
             [repulse.env.builtins.fx :as b-fx]
             [repulse.fx :as fx]
@@ -9,6 +10,7 @@
             [repulse.midi :as midi]
             [repulse.theory :as theory]
             [repulse.plugins :as plugins]
+            [repulse.plugins.compressor :as compressor]
             [repulse.song-transport :as st]))
 
 (defn- node-stub []
@@ -311,6 +313,79 @@
          (is (nil? (b-fx/loose-fx-hint!)))
          (is (= [b-fx/LOOSE-FX-HINT] @msgs))
          (finally (set! js/console.info orig)))))))
+
+;;; ── Phase MST1 — output options of (master …) ────────────────────────
+
+(defn- opt [k v] {:key k :value v :arg nil})
+
+(deftest master-options-parse
+  (let [parse (fn [& os] (let [{:keys [opts warnings]} (b-fx/parse-master-options os)]
+                           [opts (mapv :message warnings)]))]
+    (is (= [{:gain-db 0 :limiter? true} []] (parse)))
+    (is (= [{:gain-db 3 :limiter? false} []] (parse (opt :gain 3) (opt :limiter false))))
+    (is (= [{:gain-db 0 :limiter? true} []] (parse (opt :limiter true))))
+    (is (= [{:gain-db 12 :limiter? true} ["master :gain 20 is outside -24…12 dB — using 12"]]
+           (parse (opt :gain 20))))
+    (is (= [{:gain-db 0 :limiter? true} ["master :gain expects a number of dB — got :loud"]]
+           (parse (opt :gain :loud))))
+    (is (= [{:gain-db 0 :limiter? true} ["master :limiter expects true or false — got 1"]]
+           (parse (opt :limiter 1))))
+    (is (= [{:gain-db 0 :limiter? true} ["master has no option :loud — options: :gain, :limiter"]]
+           (parse (opt :loud 3))))))
+
+(deftest master-options-text-and-staging
+  (master-fixture
+   (fn [_ eval! _ _]
+     (let [saved @output/opts
+           staged! (fn [src whole?]
+                     (fx/begin-staging!)
+                     (let [r (eval! src)]
+                       (fx/commit-staging! whole?)
+                       [(:result (:result r)) @output/opts]))]
+       (try
+         (is (= ["=> master: 1 fx · gain +3 dB" {:gain-db 3 :limiter? true}]
+                (staged! "(master :gain 3 (fx :reverb 0.2))" true)))
+         (is (= ["=> master: 0 fx · gain -6 dB · limiter off" {:gain-db -6 :limiter? false}]
+                (staged! "(master :gain -6 :limiter false)" true)))
+         (testing "a one-off command without fx or master leaves the stage alone"
+           (is (= {:gain-db -6 :limiter? false} (second (staged! "(+ 1 2)" false)))))
+         (testing "(master) alone, or a program without master, is back at the defaults"
+           (is (= ["=> master: 0 fx" output/default-opts] (staged! "(master)" false)))
+           (staged! "(master :gain 5)" true)
+           (is (= output/default-opts (second (staged! "(+ 1 2)" true)))))
+         (testing "a failed evaluation changes nothing"
+           (fx/begin-staging!)
+           (eval! "(master :gain 5)\n(nope)")
+           (fx/discard-staging!)
+           (is (= output/default-opts @output/opts)))
+         (finally (output/set-opts! saved)))))))
+
+(deftest volume-builtin
+  (let [vol   (get (b-fx/make-builtins nil) "volume")
+        saved (output/volume)]
+    (try
+      (is (= "volume: -12 dB" (vol -12)))
+      (is (= "volume: -12 dB" (vol)))
+      (is (= "volume: 0 dB" (vol 6)) "above the range: clamped")
+      (is (= "volume: -60 dB" (vol -200)))
+      (is (= "Error: volume expects a number of dB between -60 and 0" (vol :loud)))
+      (is (= "volume: -60 dB" (vol)) "an invalid value changes nothing")
+      (finally (output/set-volume! saved)))))
+
+(deftest compressor-reset-undoes-bypass
+  (let [param (fn [] #js {:value 0})
+        node  (fn [] #js {:connect (fn [_]) :disconnect (fn []) :gain (param)
+                          :threshold (param) :knee (param) :ratio (param)
+                          :attack (param) :release (param)})
+        ctx   #js {:createGain node :createDynamicsCompressor node}
+        ^js p (compressor/make)]
+    (.createNodes p ctx)
+    (let [before (js->clj (.getParams p))]
+      (.setParam p "ratio" 20)
+      (.bypass p true)
+      (is (= 0 (get (js->clj (.getParams p)) "wet")))
+      (.resetParams p)
+      (is (= before (js->clj (.getParams p)))))))
 
 ;;; ── Phase EXP1 — param log, plugin instantiation, getParams flag ──────
 

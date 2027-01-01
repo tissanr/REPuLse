@@ -74,6 +74,9 @@ and **when** — not **how** synthesis works internally.
   `(seq (sound :my-kit 0) (sound :my-kit 1))`; `(rec :vox 2)` records two cycles from the
   microphone, on the cycle grid, for `(loop-at 2 (seq :vox))`. Both stay in the browser
   (`(local-samples)`, `(forget-samples :vox)`)
+- **Loudness:** plays and exports at about −14 LUFS, never above −1 dBTP, with a LUFS and
+  true-peak meter; `(master :gain 3)` mixes hotter, `(master :limiter false)` gives the raw mix,
+  `(volume -12)` only turns down your speakers
 - **Performance:** named tracks you can mute, solo and replace live; MIDI in/out; WAV, stem
   and MIDI export
 - **Code is the source of truth:** Alt+Enter plays exactly the tracks the code declares

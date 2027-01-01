@@ -288,13 +288,33 @@
       (swap! macros assoc (str name-sym) macro-fn))
     nil))
 
+(defn- master-options
+  "Phase MST1: the leading :key value pairs of (master …), values evaluated.
+   → [[{:key kw :value v :arg raw-key} …] remaining-children]."
+  [tail msrc env]
+  (loop [xs tail opts []]
+    (let [k (unwrap (first xs))]
+      (if-not (and (seq xs) (keyword? k))
+        [opts xs]
+        (do
+          (when (or (nil? (next xs)) (fx-form? (second xs)))
+            (throw (ex-info (str "master " k " needs a value")
+                            (merge {:type :eval-error}
+                                   (select-keys (or (source-of (first xs)) msrc) [:from :to])))))
+          (recur (nnext xs)
+                 (conj opts {:key   k
+                             :value (deep-unwrap (eval-form (second xs) env))
+                             :arg   (first xs)})))))))
+
 (defn- eval-master
-  "(master (fx …) …): Phase WS2 global effect chain."
+  "(master [:key value …] (fx …) …): Phase WS2 global effect chain, with the
+   output options of Phase MST1 in front."
   [form tail env]
-  ;; (master (fx …) …) — Phase WS2. Only (fx …) children; they run in order.
-  ;; The app hook :*master-fn* (repulse.env.builtins.fx/run-master!) enforces one
-  ;; master per evaluation and returns the result string; without it → nil.
-  (let [msrc (source-of form)]
+  ;; Only (fx …) children; they run in order. The app hook :*master-fn*
+  ;; (repulse.env.builtins.fx/run-master!) enforces one master per evaluation,
+  ;; interprets the options and returns the result string; without it → nil.
+  (let [msrc (source-of form)
+        [opts tail] (master-options tail msrc env)]
     (doseq [child tail]
       (when-not (fx-form? child)
         (throw (ex-info (str "master only takes (fx …) forms — got " (form-str child))
@@ -310,7 +330,7 @@
                                       (merge {:type :eval-error}
                                              (select-keys (source-of child) [:from :to]))))))))]
       (if-let [mf (:*master-fn* env)]
-        (mf msrc (count tail) run)
+        (mf msrc (count tail) run opts)
         (do (run) nil)))))
 
 (defn- eval-defsynth

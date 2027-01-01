@@ -192,7 +192,7 @@ At startup, `get-ctx` first calls `build-master-chain!` to create a permanent ma
 signal chain:
 
 ```
-WorkletNode ──► masterGain ──► analyser ──► destination
+WorkletNode ──► masterGain ──► FX, output stage ──► analyser ──► destination
 ```
 
 - `masterGain` (GainNode, value 1.0) — master volume control point
@@ -363,10 +363,31 @@ between them.
 masterGain → effect1.input → effect1.output
            → effect2.input → effect2.output
            → …
-           → analyser → destination
+           → master-tap → output stage → [recorder] → analyser → monitor gain → destination
 ```
 
 All disconnections happen before reconnection to avoid duplicate signal paths.
+
+### Output stage and loudness (Phase MST1)
+
+`rewire!` ends at `master-tap`. Everything behind it belongs to `repulse.audio.output`:
+
+```
+master-tap → out-gain (make-up + :gain) → out-limiter → [recorder] → analyser → monitor-gain → destination
+                                                                        └→ loudness meter
+```
+
+- `out-limiter` is `worklets/output-limiter-processor.js`: look-ahead, stereo-linked, 4× oversampled
+  detector, −1 dBTP. Until it has loaded, and with `(master :limiter false)`, `output/rewire!` leaves
+  it out; `output/stage-gain-db` then drops the make-up gain too.
+- `(master …)` options are staged like global `(fx …)` calls (`[:output opts]`, applied by
+  `fx/commit-staging!`), so a failed evaluation changes nothing.
+- `offline_render` builds the same stage for mixdowns (`output/offline-stage!`) and trims the
+  limiter's delay; stems (`:master? false`) skip it. A real-time song capture starts later by the
+  same number of frames (`output/latency-frames`).
+- `repulse.loudness` holds the BS.1770 maths (K-weighting, gating, true peak) for the export message;
+  the meter worklet gets its filter coefficients from there and posts 100 ms energies to
+  `repulse.audio.loudness-meter`, which feeds the status head.
 
 ### `app.cljs` — Orchestrator (thin bootstrap layer)
 

@@ -68,7 +68,7 @@ Kept as a list so old links make sense.
 | Project snapshots, eval history timeline, snapshot diff | SK2, delivered |
 | Latency monitor | Audio latency in the status head (WS1); scheduling latency readout in LIVE2 |
 | OSC out/in, Ableton Link | LIVE1, planned |
-| Punchcard, piano roll, VU meters, scope | VIZ1, implemented 2026-11-24, watch-and-listen check open (`punchcard`, `pianoroll`, `scope`, `spectrum`, level mode) |
+| Punchcard, piano roll, VU meters, scope | VIZ1, delivered 2027-01-01 (`punchcard`, `pianoroll`, `scope`, `spectrum`, level mode) |
 | Wavetable, granular synthesis, multi-operator FM, wind waveguides, high-fidelity piano | Moved to `SYNTHESIS-COVERAGE.md` (💤) |
 | Strudel parity remainder | TL8, planned |
 | Own samples & audio input | SMP1, planned |

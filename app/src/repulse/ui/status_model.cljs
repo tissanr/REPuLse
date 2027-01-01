@@ -4,8 +4,10 @@
    cue bars.  No DOM, no atoms.
    Exports: song-bar, song-status-text, rec-status-text, inactive-section,
             bpm-of, BPM-MIN, BPM-MAX, parse-bpm, step-bpm, latency-text,
+            loudness-text, loudness-title,
             progress-segments, segment-cue-bar, section-cue-bar."
   (:require [clojure.string :as str]
+            [repulse.loudness :as loudness]
             [repulse.samples-local :as samples-local]
             [repulse.song :as song]))
 
@@ -82,6 +84,22 @@
   (if (nil? base)
     "—"
     (str (.toFixed (* 1000 (+ base (or output 0))) 1) " ms")))
+
+;;; Loudness (Phase MST1)
+
+(defn loudness-text
+  "\"−14.2 LUFS · TP −1.0\" of a meter readout {:short :tp}, or \"—\" when stopped."
+  [readout]
+  (if readout
+    (str (loudness/db-text (:short readout)) " LUFS · TP " (loudness/db-text (:tp readout)))
+    "—"))
+
+(defn loudness-title
+  "Tooltip of the readout; integrated — LUFS, nil when stopped."
+  [integrated]
+  (str "output loudness: short-term (3 s) and true peak (dBTP), before (volume …)"
+       (when integrated
+         (str "\nintegrated since the last evaluation: " (loudness/db-text integrated) " LUFS"))))
 
 ;;; Progress bar
 

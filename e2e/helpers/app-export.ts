@@ -50,3 +50,12 @@ export async function exportBuffer(page: Page, code: string, timeout = 30_000): 
 }
 
 export const monoOf = (w: Wav16) => mixMono(w.left, w.right);
+
+/**
+ * The final message of a mixdown export: `done` + " · −14.1 LUFS · TP −1.0 dBTP"
+ * (Phase MST1). Stem exports have no loudness part.
+ */
+export function mixdownMessage(done: string): RegExp {
+  const literal = done.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${literal} · −?\\d+\\.\\d LUFS · TP −?\\d+\\.\\d dBTP$`);
+}
