@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase WS5 — code is the source of truth: Alt+Enter reconciles the scheduled
 // tracks to the code, :mute / :solo live in the code, and the inspector, the

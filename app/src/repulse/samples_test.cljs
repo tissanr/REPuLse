@@ -1,7 +1,10 @@
 (ns repulse.samples-test
   (:require [cljs.test :refer [deftest is async testing]]
             [clojure.string :as str]
-            [repulse.samples :as samples]))
+            [repulse.samples :as samples]
+            [repulse.env.builtins.samples :as b-samples]
+            [repulse.lisp.core :as lisp]
+            [repulse.lisp.eval :as leval]))
 
 (defn- fake-response [status body]
   #js {:ok         (= 200 status)
@@ -182,3 +185,15 @@
     (is (str/includes? (samples/format-banks :TK) "2 sample banks"))
     (is (str/includes? (samples/format-banks "zzz") "No sample banks match"))
     (reset! samples/registry ro)))
+
+;; TEST4 (e2e/gen-examples.spec.ts found it): the documented (bank nil) failed with
+;; "Doesn't support name" because the source-wrapped nil argument is truthy.
+(deftest bank-nil-clears-the-prefix
+  (let [env  (merge (leval/make-env (fn [] nil) (fn [_] nil)) (b-samples/make-builtins {}))
+        prev @samples/active-bank-prefix
+        run  (fn [code] (:result (lisp/eval-string code env)))]
+    (is (= "bank: AkaiLinn" (run "(bank :AkaiLinn)")))
+    (is (= "AkaiLinn" @samples/active-bank-prefix))
+    (is (= "bank: cleared" (run "(bank nil)")))
+    (is (nil? @samples/active-bank-prefix))
+    (reset! samples/active-bank-prefix prev)))

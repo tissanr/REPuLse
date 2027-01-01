@@ -126,6 +126,17 @@
 
 (def ^:private panel-min-h 126)
 (def ^:private panel-min-row-h 32)
+;; The panel never takes more than this share of the window, so a song with
+;; many tracks cannot push the editor out of view; rows get shorter instead.
+(def ^:private panel-max-share 0.4)
+
+(defn panel-height
+  "CSS height of the track canvas for n tracks in a window window-h px high:
+   32 px per row, at least 126 px, at most 40 % of the window (when that is
+   above the minimum)."
+  [n window-h]
+  (max panel-min-h
+       (min (* n panel-min-row-h) (* panel-max-share window-h))))
 
 (defn- fit-canvas!
   "Size canvas's backing store to its CSS box × devicePixelRatio and set the
@@ -146,8 +157,9 @@
   (when-let [^js canvas (when-not (panels/closed? :tracks) (el "track-viz-canvas"))]
     (let [ctx     (.getContext canvas "2d")
           entries (track-entries state heard)
-          ;; grow the panel with the track count instead of clipping rows
-          css-h   (max panel-min-h (* (count entries) panel-min-row-h))
+          ;; grow the panel with the track count instead of clipping rows,
+          ;; up to 40 % of the window (rows get shorter beyond that)
+          css-h   (Math/round (panel-height (count entries) (.-innerHeight js/window)))
           _       (when (not= (str css-h "px") (.. canvas -style -height))
                     (set! (.. canvas -style -height) (str css-h "px")))
           [w h]   (fit-canvas! canvas ctx)

@@ -67,7 +67,7 @@ Map    { OpenBrace expr* CloseBrace }
     "flanger" | "vibrato" | "auto-pan" | "ring-mod" | "width" | "chebyshev" | "fold" |
     "bitcrush" | "load-plugin" | "unload-plugin" | "sound" | "bpm" | "stop" | "samples!" |
     "sample-banks" | "bank" | "track" | "mute!" | "unmute!" | "solo!" | "clear!" |
-    "tracks" | "upd" | "tap!" | "midi-sync!" | "midi-map" | "midi-out" |
+    "tracks" | "upd" | "volume" | "tap!" | "midi-sync!" | "midi-map" | "midi-out" |
     "midi-clock-out!" | "midi-export" | "freesound-key!" | "freesound!" | "share!" |
     "load-gist" | "export" | "snippet" | "demo" | "tutorial" | "reset!" | "help-export" |
     "snapshot!" | "snapshots" | "restore!" | "rename-snapshot!" | "delete-snapshot!" |
@@ -90,7 +90,9 @@ Map    { OpenBrace expr* CloseBrace }
     "lp-depth" | "pulse" | "supersaw" | "acid" | "reese" | "sub-bass" | "fm-bass" |
     "wobble" | "lead" | "sync-lead" | "pluck" | "theremin" | "reed" | "pad" | "strings" |
     "sweep-pad" | "brass-pad" | "trumpet-cup" | "pianoroll" | "punchcard" | "spiral" |
-    "scope" | "spectrum"
+    "scope" | "spectrum" | "silence" | "gap" | "pace" | "keep-if" | "keep" | "pow" |
+    "lt" | "gt" | "lte" | "gte" | "ne" | "and-pat" | "or-pat" | "round" | "floor" |
+    "ceil" | "log2" | "squeeze" | "reset" | "restart" | "apply-pat" | "note"
     // END GENERATED BuiltinName
   }
 

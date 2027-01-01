@@ -1,7 +1,10 @@
 {
   "name": "repulse",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "workspaces": [
     "packages/core",
     "packages/lisp",
@@ -12,10 +15,13 @@
     "build:wasm": "wasm-pack build packages/audio --target web --out-dir pkg && cp packages/audio/pkg/repulse_audio_bg.wasm app/public/repulse_audio_bg.wasm && cp packages/audio/pkg/repulse_audio.js app/public/repulse_audio.js",
     "dev": "npx shadow-cljs watch app",
     "dev:full": "npm run build:wasm && npx shadow-cljs watch app",
-    "test": "npx shadow-cljs compile test && node out/test.js",
+    "test": "npx shadow-cljs compile test && node out/test.js && node --test scripts/*.test.mjs",
     "test:cljs": "npx shadow-cljs compile test && node out/test.js",
+    "test:coverage": "npx shadow-cljs compile test && npx c8 node out/test.js",
     "test:rust": "cargo test --manifest-path packages/audio/Cargo.toml",
     "test:e2e": "playwright test",
+    "test:e2e:coverage": "rm -rf coverage/e2e && REPULSE_E2E_COVERAGE=1 playwright test --project=chromium && node scripts/e2e-coverage-report.mjs",
+    "test:e2e:browsers": "REPULSE_E2E_BROWSERS=all playwright test",
     "test:all": "./scripts/test-all.sh",
     "gen:grammar": "lezer-generator app/src/repulse/lisp-lang/repulse-lisp.grammar -o app/src/repulse/lisp-lang/parser.js",
     "gen:ai-docs": "node scripts/gen_builtins.mjs && npm run gen:grammar",
@@ -24,14 +30,15 @@
   },
   "devDependencies": {
     "@lezer/generator": "^1.8.1",
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
-    "@vercel/node": "^32.0.0",
-    "shadow-cljs": "^3.5.14"
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@vercel/node": "^34.0.0",
+    "c8": "^12.0.0",
+    "shadow-cljs": "^3.5.15"
   },
   "dependencies": {
     "@codemirror/lint": "^6.9.8",
-    "@vercel/speed-insights": "^2.1.0"
+    "@vercel/speed-insights": "^2.1.1"
   },
   "allowScripts": {
     "esbuild@0.27.0": true

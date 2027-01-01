@@ -23,9 +23,9 @@ Arguments: `$ARGUMENTS`. If it contains `--dry-run`, do steps 1–4 only, report
   `ROADMAP.md` **as it is on `origin/dev`**.
 - Labels: `auto-phase` (every pipeline implementation PR), `escalate-opus` (Sonnet failed;
   next attempt uses Opus), `needs-human` (pipeline is stopped until a human removes it),
-  `needs-review` (a finished 🤖👂 PR waiting for the human check and merge; does not stop
-  the pipeline). Story labels are listed in `.claude/commands/groom.md`. Labels already
-  exist; never create them.
+  `needs-review` (a finished 🤖👂 PR waiting for the human check and merge; never stops
+  the pipeline, which keeps it mergeable in step 3c). Story labels are listed in
+  `.claude/commands/groom.md`. Labels already exist; never create them.
 - **Approval.** A phase is approved when its spec is on `origin/dev`, i.e. its proposal PR
   was merged by a human. Phases still in an open `phase-proposal` PR are not eligible.
 - **Merge policy.** 🤖 phases auto-merge into `dev` once CI is green (CI is the end-to-end
@@ -65,12 +65,14 @@ gh pr list --repo tissanr/REPuLse --label auto-phase --state open \
 ```
 
 First do the cleanup at the end of this step, then step 3a (grooming), which runs whatever
-state the implementation PRs are in. If grooming had nothing to do, apply these rules:
+state the implementation PRs are in. If grooming had nothing to do, do the upkeep in
+step 3c, then apply these rules:
 
 - Any open PR labelled `needs-human` → exit with "waiting for human: <PR url>".
-- PRs labelled `needs-review` are waiting for the human and **don't block** the pipeline,
-  unless **two or more** are open: then exit with "waiting for human review: <urls>"
-  (notify, see **Notify**). Ignore them in the rules below.
+- PRs labelled `needs-review` are waiting for the human and **never block** new work,
+  however many are open. A phase that depends on one is not eligible anyway (step 4,
+  rule 3), so nothing is built on unchecked work. Ignore them in the rules below, unless
+  step 3c sends one to step 8.
 - An open **non-draft** `auto-phase` PR:
   - checks pending or auto-merge armed → exit with "waiting for CI/merge".
   - checks failing → **resume** that phase at step 8 (counts as a fix attempt).
@@ -99,7 +101,8 @@ CI or a human. Check the work queue of
 
 ## 3b. Test round
 
-Only when step 3 found no open `auto-phase` PR, i.e. the last phase has landed on `dev`.
+Only when step 3 found no open `auto-phase` PR other than `needs-review` ones, i.e. the
+last phase has landed on `dev` or waits for its human check.
 Follow `.claude/commands/test-protocol.md` with the arguments `--auto` (step 0 decides
 whether a round is due: a roadmap block completed, a 🤖👂/🧑 phase waiting for its human
 check, ≥ 3 loose behaviour PRs, or the hard cap of 8).
@@ -114,15 +117,40 @@ check, ≥ 3 loose behaviour PRs, or the hard cap of 8).
 The round may open or edit the `dev` → `main` PR and push a `v*` tag. It never merges
 that PR; merging into `main` stays with a human.
 
+## 3c. Keep waiting PRs mergeable
+
+A `needs-review` PR that is red, in conflict or behind `dev` can't be merged when the
+human gets to it, and nobody else looks after it. For each open `needs-review` PR
+(`gh pr view <n> --json mergeable,mergeStateStatus,statusCheckRollup`), work in its
+worktree `.claude/worktrees/auto-<id>` after `git pull --ff-only`:
+
+- **Behind or in conflict with `dev`** (`BEHIND`, `DIRTY` or `CONFLICTING`) →
+  `git merge origin/dev`. Resolve a conflict in `ROADMAP.md` by keeping the facts of both
+  sides: `dev`'s status box and table rows plus this phase's own lines. Resolve a conflict
+  in a generated file by running `npm run gen:grammar && npm run gen:ai-docs`. Then run
+  `npm install && npm run build:wasm` and step 8's commands, and push only if they pass. If a conflict in source or test code needs
+  a design decision, or the merged tree fails step 8: `git merge --abort`, comment on the
+  PR with what conflicts or fails, **notify**, and leave the PR as it was.
+- **Checks failing on its head** → if the failed workflow run has had one attempt, re-run
+  its failed jobs once (`gh run rerun <run-id> --failed`) and move on; the next run sees
+  the outcome. If it failed a second time, resume that phase at step 8 as a fix attempt:
+  that is this run's unit of work.
+- **Checks pending** → leave it.
+
+Merging `dev` in and re-running a job are upkeep, not the run's unit of work: continue
+with the rules in step 3 afterwards. Never force-push such a branch, and change nothing
+the human is asked to check beyond what the merge or the fix needs.
+
 ## 4. Select the next phase
 
 Read `ROADMAP.md` from `origin/dev` (`git show origin/dev:ROADMAP.md`). Walk the
 *Implementation order* table top to bottom and pick the **first** row where:
 
 1. the marker is **🤖** or **🤖👂** (skip 🧑),
-2. the phase's `## Phase … ` section is `📋 *planned*` (not delivered, not deferred),
-3. every **hard** dependency on the spec's `**Depends on:**` line is `✅ *delivered*` on
-   `origin/dev`. Dependencies phrased as "recommended", "helpful" or "optional" don't block.
+2. the row's *Status* is 📋 and the phase's `## Phase … ` section is `📋 *planned*`
+   (not delivered, not deferred),
+3. every **hard** dependency on the spec's `**Depends on:**` line has *Status* ✅ in the
+   table on `origin/dev` (delivered sections live in `docs/ROADMAP-ARCHIVE.md`). Dependencies phrased as "recommended", "helpful" or "optional" don't block.
 4. no open or merged PR already exists for it,
 5. its spec has no open question left for the owner (one marked as the user's decision or
    without a recommended answer). Skip such phases instead of stopping the pipeline on
@@ -238,7 +266,7 @@ sure the draft PR exists, add a PR comment saying where to resume, delete the lo
 ## Hard rules
 
 - One unit of work per run (grooming, a test round, or one phase). Never start a second
-  phase in the same run.
+  phase in the same run. The upkeep of waiting PRs in step 3c doesn't count.
 - Never merge a `phase-proposal` PR or a `needs-review` PR: those merges are the human's
   approval.
 - Never touch `main`, deferred (⏸) phases, or other phases' sections in `ROADMAP.md`.
@@ -252,4 +280,5 @@ sure the draft PR exists, add a PR comment saying where to resume, delete the lo
 ## Final report
 
 End every run with 3–6 lines: outcome (exit reason or PR url), phase, model(s) used,
-usage percentages at start and end, and what the next run will do.
+usage percentages at start and end, what the next run will do, and every open
+`needs-review` PR with the number of days it has waited.

@@ -1,0 +1,4 @@
+;; Phase TEST4 D1 — fuzz programs that still fail, one per line:
+;;   <program>  ;; <reason>
+;; e2e/fuzz.spec.ts skips them in the seeded batches and runs each as a test.fail,
+;; so a fix shows up as an "unexpected pass" and the line can be removed.

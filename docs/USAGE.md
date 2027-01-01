@@ -380,6 +380,31 @@ in real time.
 **Hover documentation:** hover the mouse over any built-in name to see its signature, a
 description, and an example.
 
+### Argument hints and rhythm names
+
+While the cursor is inside the argument list of a built-in (after the name and a space), a small
+hint above the cursor shows the signature with the argument you are about to type highlighted.
+`(euclidean 5 8 ` shows `(euclidean k n val)` with `val` highlighted; after `:bd ` it switches to
+`(euclidean k n val rot)` with `rot` highlighted. Built-ins with several forms show the one that
+fits the number of arguments typed so far (`(hpq 0.5 ` shows `(hpq q pat)`), `seq` and other
+variadic built-ins keep the repeating argument highlighted, and for keyword options such as
+`(export :song :tail ` the value (`secs`) is highlighted. In nested lists the hint belongs to the
+innermost built-in; after its closing `)` it is the outer one again. **Escape** hides the hint
+until the cursor enters a different list; it also disappears when the cursor leaves the list or
+text is selected. User `def`/`defn` functions get no hint.
+
+Hovering `euclidean` with integer literals adds a line naming the traditional rhythm, taken from
+Toussaint's paper on Euclidean rhythms: `(euclidean 3 8 :bd)` adds `3 in 8 — tresillo (Cuba, West
+Africa)`, `(euclidean 5 8 :bd)` names the cinquillo. A rotation argument gives `rotation 1 of 3 in
+8 — tresillo …`. Hovering `struct` whose first argument is a literal step string (`t`/`1` for a
+hit, `~`/`0`/`f` for a rest) names it when the steps are a Euclidean rhythm or a rotation of one:
+
+```lisp
+(struct "t ~ ~ t ~ ~ t ~" (pure :hh))   ; hover struct: 3 in 8 — tresillo (Cuba, West Africa)
+```
+
+Rhythms the paper does not name (such as `(euclidean 4 8 :bd)`) and non-literal arguments show no line.
+
 ### Command bar
 
 The single-line input below the editor is for **commands you run once** and don't want in your
@@ -490,6 +515,11 @@ The **status head** sits at the top of the outline column:
   its bars; the playing section is bright cyan and fills up bar by bar. Hover it for
   `▶ chorus · bar 13/20`. **Click a segment to cue that section**: while the song plays it starts
   at the next bar; while stopped, the last evaluated song starts there.
+- **Loudness** — `−14.2 LUFS · TP −1.0` while playing: short-term loudness and true peak of the
+  last 3 seconds, after the output stage and before `(volume …)`. It turns yellow for a second
+  when the true peak goes above −1.0 dBTP, and shows `—` when stopped. Hover it for the
+  integrated loudness since the last evaluation. See
+  [Loudness & monitoring](#loudness--monitoring).
 - **Latency** — `latency 5.3 ms` (the audio output latency) once audio has started. During a
   real-time `(export :song :realtime)` capture it shows `● REC 12.0 / 50.0 s` instead.
 
@@ -709,6 +739,10 @@ Commas are treated as whitespace — `{:a 1, :b 2}` is the same as `{:a 1 :b 2}`
 (>= 4 4)       ; => true
 (not true)     ; => false
 ```
+
+These work on single values. To compare every value of a *pattern* use the pattern
+versions `lt` `gt` `lte` `gte` `eq` `ne` (see
+[Comparisons, rounding and math](#comparisons-rounding-and-math-on-patterns)).
 
 ### Map literals and operations
 
@@ -1205,12 +1239,15 @@ Tidal `|+` / `+|` / `|+|` family, Strudel `.add.in` / `.out` / `.mix` / `.squeez
 | `:out` | the amount | `+\|` |
 | `:mix` | both — event boundaries of either side | `\|+\|` |
 | `:squeeze` | the pattern; a whole cycle of the amount is squeezed into each event | `\|\|+` |
+| `:reset` | the pattern restarts (its current cycle) on every event of the amount | Strudel `.reset` |
+| `:restart` | the pattern restarts from cycle 0 on every event of the amount | Strudel `.restart` |
 
 ```lisp
 (add :in  (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 1 2 3)   → 11 12 23
 (add :out (seq 10 20) (seq 1 2 3))   ; rhythm of (seq 10 20)   → 11 22
 (add :mix (seq 10 20) (seq 1 2 3))   ; both rhythms intersect  → 11 12 22 23
 (add :squeeze (seq 0 7) (seq :c3 :g3)) ; each note becomes a two-note figure
+(add :reset (seq 0 12) (seq :c4 :e4 :g4 :b4)) ; the arpeggio restarts on each amount event: c4 e4 | c5 e5
 ```
 
 Every form has a curried version for `->>`: `(add 7)` and `(add :out "<0 12>")` return
@@ -1219,6 +1256,90 @@ transformers.
 Only the *start* of an event triggers a sound. When a value changes in the middle of an
 event (the `12 → 22` change of the second step under `:in` above), the later fragment
 updates nothing audible — exactly like Tidal.
+
+### Comparisons, rounding and math on patterns
+
+`lt` `gt` `lte` `gte` `eq` `ne` compare every value of a pattern and return `true` /
+`false` values — the booleans `struct`, `mask` and `keep-if` read. The argument order
+follows Strudel's method chaining: `(gt 3 pat)` is `pat.gt(3)`, "true where the value is
+greater than 3". All take the optional mode keyword of `add`.
+
+| Built-in | Result |
+|---|---|
+| `(lt [mode] n pat)` `(gt …)` `(lte …)` `(gte …)` | `true` where value `<` / `>` / `<=` / `>=` n |
+| `(eq [mode] x pat)` `(ne …)` | `true` where value `=` / `not=` x; notes and numbers compare numerically (note keywords by MIDI number), anything else by equality |
+| `(and-pat [mode] b pat)` `(or-pat …)` | boolean and / or of two boolean patterns (the special forms `and` / `or` stay single-value only) |
+| `(keep-if bools pat)` | the events of `pat` where `bools` is true; rhythm from `pat` |
+| `(keep [mode] amt pat)` | keep the value of `pat`; with `:out` the rhythm comes from `amt` |
+| `(round pat)` `(floor pat)` `(ceil pat)` `(log2 pat)` `(abs pat)` | per value; `round` rounds half up (`1.5` → 2, `-1.5` → -1) |
+| `(mod pat n)` `(pow pat n)` | per value; `(mod 3 pat)` reads the same — the pattern is the value |
+
+`round floor ceil log2 abs mod pow` are **dual**: with plain numbers they return a number as
+always (`(floor 2.7)` → `2`, `(mod 7 3)` → `1`, `(pow 2 10)` → `1024`), with a pattern or a
+mini-notation string they return a pattern. Rests and non-numeric values pass through.
+
+```lisp
+(lt 2 (seq 1 2 3))                           ; true false false
+(eq :c3 (seq :c3 :d3))                       ; true false
+(gt :out (seq 0 5) (pure 3))                 ; 2 events (rhythm of the amount): true false
+(struct (gt 3 (irand 8)) (pure :hh))         ; a hat only in cycles where the random value is > 3
+(keep-if (seq true false true false) (seq :a :b :c :d))   ; :a :c
+(->> (range 0 7 sine) (segment 8) round)     ; 8 whole numbers per cycle
+(round (seq 1.4 1.5 -1.5))                   ; 1 2 -1
+(mod (seq 5 7) 3)                            ; 2 1
+(pow 2 (seq 1 2 3))                          ; 1 4 9
+(and-pat (seq true true false false) (seq true false true false))   ; true false false false
+```
+
+Rests stay rests, so `(gt 1 (seq 2 :_))` gives `true :_`.
+
+### `reset` `restart` — retrigger a pattern
+
+`(reset trig pat)` restarts the *current cycle* of `pat` on every true event of `trig`
+(false values and rests are ignored). `(restart trig pat)` starts `pat` from its *first*
+cycle instead. Both also work in `->>` chains.
+
+```lisp
+(reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4))        ; :c4 at step 1, and again at step 4
+(reset (seq 1 :_) (fast 2 (seq :c4 :e4 :g4 :b4)))     ; every cycle starts over at the first half
+(restart (seq 1 :_ :_ 1) (cat (seq :a :b) (seq :c :d))) ; always from the first cycle (:a :b)
+```
+
+### `silence` `gap` `pace` — rests and steps
+
+`silence` is the empty pattern (a value, not a function): `(stack silence (pure :bd))` plays
+only `:bd`. `(gap n)` is silence that counts as `n` steps.
+
+`(pace n pat)` speeds `pat` up or down so that it has `n` steps per cycle. The step count
+comes from how the pattern was built: `seq`, mini-notation sequences (`@` weights summed),
+`pure`, `silence`, `gap` and `polymeter` set it; `fast` and `slow` keep it; every other
+transform drops it. Pacing a pattern without a count is an error.
+
+```lisp
+(pace 4 (seq :a :b :c))             ; 4 steps per cycle: a b c a
+(pace 8 (~ "bd sd hh"))             ; each step lasts 1/8 cycle
+(pace 4 (rev (seq :a :b)))          ; Error: pace: pattern has no step count — build it with seq or mini-notation
+```
+
+### `apply-pat` — apply a function, or a pattern of functions
+
+`(apply-pat f pat)` applies `f` to `pat`. If `f` is a *pattern of functions*, each function
+event is applied to `pat` and plays during that event: `(apply-pat (seq rev identity) (seq :a :b))`.
+(`apply` stays the Lisp call-with-argument-list.)
+
+### `squeeze` and `note`
+
+`(squeeze lookup index-pattern)` is Strudel's `squeeze` — an alias of
+[`inhabit`](#pick--pick-pick-out-pick-restart-pick-reset-inhabit-pick-f).
+
+`(note pat)` is Strudel's `note(…)`: every value becomes a `{:note …}` event, so notes
+combine with `synth` and the parameter functions. Note names stay, numbers are MIDI note
+numbers, mini-notation strings are parsed:
+
+```lisp
+(note "c3 e3 g3")                          ; = (seq :c3 :e3 :g3), as {:note …} events
+(->> (note (seq 48 52 55)) (synth :saw))   ; MIDI 48 52 55 → :c3 :e3 :g3
+```
 
 ---
 
@@ -1642,6 +1763,9 @@ Lisp is the host language and `~` is just another function returning a Pattern.
 (~ "{a b c}%4")      ; polymeter — 4 steps per cycle through a b c: a b c a | b c a b
 (~ "{a b c, d e}")   ; layers with different lengths on the first layer's grid
 (~ "bd(3,8)")        ; euclid — 3 hits in 8 steps; bd(3,8,2) rotates; bd(<3 5>,8) is patterned
+(~ "bd hh/2")        ; slow — :hh lasts two cycles, so it plays every other cycle
+(~ "[bd sd]/2")      ; a whole group slowed: bd in cycle 0, sd in cycle 1
+(~ "<a b>/2")        ; alternation advancing every two cycles
 (~ "hh*8?0.3")       ; ?amount — drop 30% of the hats (the number must touch the ?)
 (~ "[bd | sd sd | hh*3]") ; "|" — one random alternative per cycle
 ```
@@ -1674,6 +1798,12 @@ Mini-notation strings are also accepted directly wherever an argument is pattern
 (~ "bd*3/2")         ; same, exact rational
 (~ "bd@1.5 sd")      ; bd takes 0.6 of the cycle, sd 0.4
 ```
+
+`/` slows an element like `*` speeds it up, and takes decimals too: `"bd/1.5"`. The one
+ambiguity: `"3/2"` is the exact rational 3/2 (the number 1.5), not "3 slowed by 2" — write
+`"[3]/2"` for that. A `/` that is not followed by a number stays part of its word, so slash
+chord names such as `"C/E"` keep working. Strings passed to `seq` are plain values, not
+mini-notation: use `(~ "bd hh/2")`, or a string in a patternable argument.
 
 A token is a number only if the **whole token** is one: `1`, `-2`, `0.5`, `.5` or `3/8`.
 Anything else is a sound name — `"808bd"` is `:808bd` and `"1e3"` is `:1e3`. A
@@ -1746,7 +1876,12 @@ per-track `(fx …)` chains and the global / `(master …)` chain all sound exac
 
 - **When it runs.** The export starts after the whole buffer has evaluated, so `(fx …)` and
   `(master …)` forms below `(export 4)` are included. The output shows
-  `rendering all tracks — 4 cycles offline…`, then `exported all tracks — 4 cycles (offline)`.
+  `rendering all tracks — 4 cycles offline…`, then
+  `exported all tracks — 4 cycles (offline) · −14.7 LUFS · TP −1.0 dBTP` — the integrated
+  loudness and true peak of the file.
+- **Mixdowns are mastered** like playback: make-up gain and the −1 dBTP limiter
+  ([Loudness & monitoring](#loudness--monitoring)). `(master :limiter false)` gives the raw mix;
+  stems are never mastered; `(volume …)` never matters.
 - **Sample rate** = the sample rate of your audio device (e.g. 44.1 or 48 kHz); `n` cycles are
   exactly `round(n × seconds-per-cycle × rate)` frames.
 - **Tweens start at bar 0 of the export**, in both paths: `(amp (tween :linear 0 1 4))` ramps
@@ -1796,7 +1931,8 @@ up.
   above the song but used in no section would be silence and is left out). Without a song, every
   active track. Mute is ignored. Characters outside `A–Z a–z 0–9 . _ -` in a track name become
   `_`, and names that collide get `-2`, `-3`, … appended.
-- **Per-track FX are in, master FX are out.** A stem is "the track before the master": its own
+- **Per-track FX are in, master FX are out** (and so is the
+  [output stage](#loudness--monitoring): no make-up gain, no limiter). A stem is "the track before the master": its own
   `(fx …)` chain is rendered into it, but the global / `(master …)` chain and the master gain are
   *not* — so the stems sum to the dry mix, not to `(export :song)`, which always runs through the
   global chain (the always-on compressor, the default reverb entry, your `(master (fx …))`). Add
@@ -2178,6 +2314,20 @@ The prefix is a session setting, like `bpm`: it persists across evaluations and 
 reloads until you change it or call `(bank nil)`. Removing a `(bank …)` line from the
 buffer does not clear it.
 
+**Per-event bank.** With a second argument, `(bank prefix pat)` sets the kit on each event
+of one pattern instead of globally, and `prefix` is patternable. The event's bank wins over
+the global prefix:
+
+```lisp
+(bank :tr909 (seq :bd :sd :bd :sd))        ; this pattern on the tr909 kit
+(bank "<tr909 tr808>" (seq :bd :bd))       ; tr909 in cycle 0, tr808 in cycle 1
+(stack (bank :tr909 (seq :bd :_ :bd :_))
+       (bank :tr808 (seq :_ :sd :_ :sd)))  ; two kits at once
+```
+
+Events become maps like `{:note :bd :bank-prefix "tr909"}` (the key is `:bank-prefix`
+because `:bank` already names the sample in `(sound :bd 2)` events).
+
 ### Synth drum kit
 
 REPuLse has a full synthesized drum kit, so a song needs no samples. Eighteen voices,
@@ -2310,6 +2460,21 @@ sample :qa failed to load (HTTP 404 Not Found) — it stays silent until reload
 
 Decoded samples are kept in memory up to about 200 MB; beyond that the least recently played
 ones are dropped and fetched again when they next play.
+
+### Voice limit
+
+The synthesis engine plays at most **256 voices at once**. A note that starts while 256
+voices sound **steals** one: a voice that has already gone silent, else the oldest voice
+that is past its attack (only fading), else the quietest one. The stolen voice fades out
+over 5 ms, so stealing does not click, and every new note sounds. Only a burst of more
+than 64 steals within 5 ms drops a note. Very quiet tails are cut to exact silence
+internally (no slowdown from denormal numbers).
+
+```lisp
+(bpm 120)
+;; 300 notes per cycle, each 4 s long: the oldest notes fade out as new ones start
+(->> (fast 75 (seq :c4 :e4 :g4 :b4)) (synth :sine) (amp 0.02) (decay 4))
+```
 
 ---
 
@@ -2513,7 +2678,7 @@ tuning needed — just name the instrument:
      (amp 0.7))
 
 ;; Rhodes electric piano chord
-(->> (chord :maj7 :c4 (slow 2 (seq 0 4 7 11)))
+(->> (chord :major7 :c4)
      (synth :epiano)
      (amp 0.5))
 
@@ -3134,10 +3299,14 @@ Synchronise playback to an incoming MIDI clock signal (24 ppqn):
 
 ```lisp
 (midi-sync! true)    ; lock to MIDI clock from connected device
-(midi-sync! false)   ; return to internal BPM
+(midi-sync! false)   ; stop following; the tempo stays at the last synced value
 ```
 
-MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs.
+MIDI sync overrides `(bpm ...)` while active. REPuLse listens on all available MIDI inputs
+and follows the first one that sends clock pulses. The tempo is the average over one beat
+(24 pulses, using the pulses' own timestamps) and is updated at most once per beat, at the
+next bar like `(bpm …)`. `(midi-sync! false)` stops following immediately; the tempo stays
+where it is. CC mappings (`midi-map`) keep working while synced.
 
 ---
 
@@ -3529,13 +3698,13 @@ inspector and are drawn like muted tracks in the timeline.
 `(export :song)` renders one pass of the song from bar 0 **offline**, faster than real time,
 with WASM voices, per-track and global FX — the WAV sounds exactly like playback. Playback is
 not interrupted. The output shows `rendering song — 24 bars, 50.0 s offline…`, then
-`exported song — 24 bars, 50.0 s (offline)`, and `repulse-song-24bars.wav` downloads (sample rate
-of your audio device). A `:loop` song is exported as one pass.
+`exported song — 24 bars, 50.0 s (offline) · −14.3 LUFS · TP −1.0 dBTP` (the loudness of the
+file), and `repulse-song-24bars.wav` downloads (sample rate of your audio device). A `:loop` song is exported as one pass.
 
 `(export :song :realtime)` restarts the song from bar 0 and records the master output — after
 every global effect — in real time, so it takes as long as the song; the status head shows
 `● REC 12.0 / 50.0 s`. `(stop)` cancels (`export cancelled`); when it finishes the output shows
-`exported song — 24 bars, 50.0 s`. The offline render falls back to this path (and says so) when
+`exported song — 24 bars, 50.0 s · −14.3 LUFS · TP −1.0 dBTP`. The offline render falls back to this path (and says so) when
 it can't start — see "`export` — render to WAV".
 
 Inside `export`, `:song`, `:stems` and `:realtime` are reserved: tracks with these names can't be
@@ -3748,19 +3917,21 @@ Effect names themselves are not checked (effects load asynchronously at startup)
 `master` groups the global `(fx …)` forms of a buffer. Each `(fx …)` inside runs exactly like
 the same form at top level, in source order. Rules:
 
-- Only `(fx …)` forms may appear inside. Anything else is an error:
+- After the options `:gain` and `:limiter` (see [Loudness & monitoring](#loudness--monitoring)),
+  only `(fx …)` forms may appear inside. Anything else is an error:
   `master only takes (fx …) forms — got (seq :bd)`. A per-track `(fx … pat)` is rejected too
-  (put it in the track's `->>` chain instead). `(master)` is allowed and does nothing.
+  (put it in the track's `->>` chain instead). `(master)` is allowed and means "all defaults".
 - One `master` per buffer — and per project: a second one is an error
   (`Only one (master …) per buffer …`, or `… per project — already defined in buffer :name`).
   None of the second block's effects are applied.
 - Top-level `(fx …)` keeps working. A buffer with both runs everything in source order and logs a
   one-time console hint suggesting you move them into `master`.
-- `master` takes no options and does not change the signal order, which stays the built-in
+- `master` does not change the signal order, which stays the built-in
   [Effect chain order](#effect-chain-order).
 - The outline shows the block as a `master fx N` group; selecting it opens its effects in the
   inspector, and the sliders rewrite the literal inside that `(fx …)`.
-- `(master …)` evaluates to `master: <n> fx` in the output. After a `(song …)` the song summary
+- `(master …)` evaluates to `master: <n> fx` in the output, plus the options that differ from
+  the default (`master: 1 fx · gain +3 dB`, `master: 0 fx · limiter off`). After a `(song …)` the song summary
   is shown as usual.
 
 ### Per-track effects
@@ -3818,15 +3989,63 @@ EQ the tracks that clash, then EQ and limit the sum on the master:
   (fx :limiter -1))
 ```
 
-The `limiter` is off until you name it. Put it on the master, where it is always last in the
+The `(fx :limiter …)` effect is off until you name it. Put it on the master, where it is always last in the
 chain: no output sample then exceeds its ceiling, however loud the tracks get. It delays the
 signal by 5 ms; on the master that is inaudible, on a single track it moves that track 5 ms late
 against the others.
 
 Since FX1 the synthesis engine no longer clips its output at ±1 (it keeps a ±8 safety bound),
-so a hot synth mix reaches the master chain unclipped and a limiter can catch it. Without a
-limiter the overs are clipped by the audio output, and `(export …)` still clips at ±1 when it
-writes the WAV.
+so a hot synth mix reaches the master chain unclipped. The output stage behind the master chain
+catches what is too loud, in playback and in mixdown exports. Only with `(master :limiter false)`
+are overs clipped, by the audio output and at ±1 in the WAV. Stems are not limited either.
+
+### Loudness & monitoring
+
+Every mix ends in a fixed **output stage**:
+
+```
+tracks → (master (fx …) …) → make-up gain → true-peak limiter → recorder, meter → volume → speakers
+                              +9 dB, :gain    −1 dBTP            exports read here  (volume …)
+```
+
+- **Make-up gain** (+9 dB) brings a typical patch to about −14 LUFS, the level YouTube and Spotify
+  normalise to, so REPuLse is as loud as what you heard before you opened it. *LUFS* is loudness as
+  the ear judges it, averaged over time; −14 is louder than −20. The gain is fixed: it never moves
+  with the music.
+- **The limiter** is always on and keeps the *true peak* (the level between the samples, as a
+  converter rebuilds it) at or below −1 dBTP. A mix that stays below that passes unchanged. The
+  stage delays the output by about 5 ms; exports are trimmed, so they line up with their stems.
+- Until the limiter has loaded, and if it can't be loaded, there is no make-up gain either.
+
+| Form | What it does | Range, default |
+|---|---|---|
+| `(master :gain dB …)` | Level into the limiter, on top of the make-up gain: more is louder and denser, less keeps more dynamics | −24…12, `0` |
+| `(master :limiter false …)` | Raw output: no make-up gain, no limiter, overs clip. `:gain` is then relative to unity | `true` |
+| `(volume dB)` | How loud *this browser* plays | −60…0, `0` |
+| `(volume)` | Returns the current volume, `volume: -12 dB` | |
+
+```lisp
+(master :gain 3 (fx :reverb 0.2))   ; mix 3 dB hotter into the same ceiling
+(master :gain -6)                   ; quieter, more dynamics
+(master :gain (slider 0 -12 6))     ; set it by ear
+(master :limiter false)             ; raw mix, e.g. for mastering in a DAW
+(volume -12)                        ; listen quieter; exports and the meter do not change
+```
+
+- `:gain` and `:limiter` come before the `(fx …)` forms. They belong to the code: an evaluation
+  without them is back at the defaults. A value outside the range is clamped with a warning; an
+  unknown option warns `master has no option :loud — options: :gain, :limiter`.
+- `:gain` moves the level *into* the limiter. When drums already push it, 6 dB less gain lowers the
+  loudness by less than 6 LU.
+- `(volume …)` belongs to your room, not to the piece: it is stored per browser, survives a reload
+  and is not part of the project, a share link or an export.
+- **The meter** in the status head shows short-term loudness and true peak
+  (`−14.2 LUFS · TP −1.0`); the message of a mixdown export ends with the integrated loudness and
+  true peak of the file. With `(master :limiter false)` a true peak above 0 tells you by how much
+  the WAV clips.
+- `(export :stems)` is **unmastered**: no master effects, no make-up gain, no limiter.
+- The `(fx :limiter …)` effect is something else: a creative limiter you place yourself, before
+  this stage.
 
 ### Built-in effects
 
@@ -4773,7 +4992,8 @@ Route pattern events as MIDI Note On/Off to external synths or DAWs:
 (->> (seq :c4 :e4 :g4) (midi-out 1) (amp 0.7))
 ```
 
-Note timing aligns with audio playback. Note Off is sent at event end.
+Note timing aligns with audio playback. Note Off is sent at event end. `midi-out` requests
+MIDI access itself the first time it runs (no other MIDI call needed first).
 
 ### MIDI clock output
 
@@ -4781,9 +5001,14 @@ Broadcast 24ppqn MIDI clock so external hardware/DAWs lock to REPuLse tempo:
 
 ```lisp
 (midi-clock-out! true)   ; sends Start (0xFA) + 24ppqn clock pulses
-(bpm 140)                ; clock rate updates automatically
+(bpm 140)                ; clock rate changes at the next bar, with the audio
 (midi-clock-out! false)  ; sends Stop (0xFC) and halts clock
 ```
+
+The pulses are timestamped on the audio clock and sent ahead (exactly 24 per beat,
+aligned with the sound and with `midi-out` notes), so they keep time in a busy or
+background tab. A `(bpm …)` change moves the pulse spacing at the bar where the audio
+changes tempo. The clock runs whether or not a pattern is playing.
 
 ### MIDI file export
 
@@ -4859,8 +5084,11 @@ Lock REPuLse tempo to an external MIDI clock source:
 
 ```lisp
 (midi-sync! true)    ; listen for 24ppqn clock from external device
-(midi-sync! false)   ; stop syncing, return to manual BPM
+(midi-sync! false)   ; stop syncing; the tempo stays at the last synced value
 ```
+
+The tempo is averaged over one beat and updated at most once per beat; see
+[`midi-sync!`](#midi-sync--midi-clock-input) under Tempo control.
 
 ### Freesound
 
@@ -5466,7 +5694,20 @@ Error: seq is not a function  (when called wrong)
 Typo detection uses Levenshtein distance, and the allowed distance grows with the length of
 the name you typed: 1 edit for names of up to 4 letters, 2 for up to 8, 3 for longer ones.
 `(palindrom …)` suggests `palindrome` and `(stakc …)` suggests `stack`, while `(sqe …)` (two
-edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion.
+edits from `seq`, three letters) reports `Undefined symbol: sqe` with no suggestion. When
+two names are equally close, the one sharing the longer prefix with what you typed wins, then
+the alphabetically first: `(sek …)` suggests `seq` (not `set`).
+
+A built-in called with arguments it cannot use names itself and counts the arguments,
+and the underline sits on the name:
+
+```
+Error: off: invalid arguments (1 argument given)
+Error: chord: invalid arguments (3 arguments given)
+Error: signal expects a function of time, e.g. (signal (fn [t] (* t 2)))
+```
+
+Check the built-in's signature in its hover doc (or `docs/ai/builtins.json`).
 
 Unknown sound names are reported as warnings rather than errors — the code still plays:
 

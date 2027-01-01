@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { assertFinitePcm, mixMono, rms } from './helpers/audio-analysis';
 
 // Phase TL6 — sample slicing & playback control, checked on the offline-js

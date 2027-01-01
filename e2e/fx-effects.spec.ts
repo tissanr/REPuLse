@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import {
   bandEnergyDb,
   goertzel,
@@ -11,7 +11,7 @@ import {
   schroederRt60,
   toDb,
 } from './helpers/audio-analysis';
-import { exportBuffer, loadApp, monoOf } from './helpers/app-export';
+import { exportBuffer, loadApp, mixdownMessage, monoOf } from './helpers/app-export';
 import { type BenchInput, type BenchOptions, renderDry, renderFx } from './helpers/fx-bench';
 
 // Phase FX1 — reference tests for the mixing, space and modulation effects.
@@ -679,7 +679,7 @@ test.describe('App — fx built-in, export, per track', () => {
     for (const form of X2_FORMS) {
       const wav = await exportBuffer(page, `(bpm 120)\n(track :t (seq :a4))\n(master ${form})\n(export 1)`);
       expect(rms(monoOf(wav)), form).toBeGreaterThan(1e-4);
-      await expect(output(page), form).toHaveText('exported all tracks — 1 cycles (offline)');
+      await expect(output(page), form).toHaveText(mixdownMessage('exported all tracks — 1 cycles (offline)'));
     }
   });
 
@@ -732,11 +732,12 @@ test.describe('App — fx built-in, export, per track', () => {
     const mix = Array.from({ length: 16 }, (_, i) => `:s${i}`)
       .map((t) => `(track ${t} (->> (seq :c3 :c3) (synth :sine) (amp 1)))`)
       .join('\n');
-    // the default master compressor would squash the sum: turn it off
-    const plain = await exportBuffer(page, `(bpm 120)\n${mix}\n(master (fx :off :compressor))\n(export 1)`);
+    // the default master compressor and the MST1 output stage would squash the
+    // sum: turn both off, so only the limiter plugin is measured
+    const plain = await exportBuffer(page, `(bpm 120)\n${mix}\n(master :limiter false (fx :off :compressor))\n(export 1)`);
     const limited = await exportBuffer(
       page,
-      `(bpm 120)\n${mix}\n(master (fx :off :compressor) (fx :limiter -1))\n(export 1)`,
+      `(bpm 120)\n${mix}\n(master :limiter false (fx :off :compressor) (fx :limiter -1))\n(export 1)`,
     );
     const pPlain = Math.max(peakDb(plain.left), peakDb(plain.right));
     const pLim = Math.max(peakDb(limited.left), peakDb(limited.right));

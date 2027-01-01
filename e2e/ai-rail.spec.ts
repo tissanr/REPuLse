@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { cspViolations, trackCsp } from './helpers/csp';
 
 // Phase WS4 — AI assistant rail, ⌘I shortcut, working state and context chip,

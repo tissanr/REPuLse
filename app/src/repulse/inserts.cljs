@@ -2,7 +2,7 @@
   "Phase TL7a — the shared per-event insert spec. Both voice paths read it: the
    Web Audio node chain in repulse.audio and the trigger_v3 slots sent to the
    WASM worklet. Clamps, defaults and the shape/crush formulas live here only
-   (lib.rs `Inserts` mirrors the formulas). Phase TL7c adds filter envelopes,
+   (packages/audio/src/inserts.rs `Inserts` mirrors the formulas). Phase TL7c adds filter envelopes,
    pitch modulation, vowel, coarse, djf and postgain.
 
      shape:  a = min(amount, 0.99);  k = 2a / (1 − a)
@@ -58,7 +58,7 @@
 (def vowel-table
   "Formants (Csound bass table; i from the tenor table, whose F2 at −15 dB
    makes it read as \"ee\" — the bass i's F2 at −30 dB sounds like \"u\"):
-   per vowel [freqs-hz gains-db bandwidths-hz]. lib.rs VOWELS mirrors it."
+   per vowel [freqs-hz gains-db bandwidths-hz]. inserts.rs VOWELS mirrors it."
   {:a [[600 1040 2250 2450 2750] [0 -7 -9 -9 -20]   [60 70 110 120 130]]
    :e [[400 1620 2400 2800 3100] [0 -12 -9 -12 -18] [40 80 100 120 120]]
    :i [[290 1870 2800 3250 3540] [0 -15 -18 -20 -30] [40 90 100 120 120]] ; tenor
@@ -150,7 +150,7 @@
 
 ;;; ── Envelopes (TL7c) ─────────────────────────────────────────────────
 ;; e(t), linear in the log domain: the cutoff moves in octaves, the pitch in
-;; semitones. lib.rs EnvSpec::value implements the same formula.
+;; semitones. inserts.rs EnvSpec::value implements the same formula.
 
 (defn- peak-value
   "The envelope without release at t ≥ 0."
@@ -236,7 +236,7 @@
 
 (defn crush-curve
   "WaveShaperNode staircase curve (n points) for a bits-deep quantiser.
-   Math.round rounds halves up; lib.rs uses floor(x + 0.5) to match."
+   Math.round rounds halves up; inserts.rs uses floor(x + 0.5) to match."
   [bits n]
   (if-let [levels (crush-levels bits)]
     (curve (fn [x] (/ (Math/round (* x levels)) levels)) n)

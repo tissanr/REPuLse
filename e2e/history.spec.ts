@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase SK2 — eval history, snapshots and the history panel against the real app page.
 

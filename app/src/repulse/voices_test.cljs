@@ -150,7 +150,9 @@
     (mapv second (re-seq #"\"([^\"]+)\"" (second m)))))
 
 (deftest rust-voice-lists-match
-  (let [src (slurp' "packages/audio/src/lib.rs")]
+  (let [src (apply str (map slurp' ["packages/audio/src/voices/fm.rs"
+                                    "packages/audio/src/voices/ks.rs"
+                                    "packages/audio/src/voices/drum.rs"]))]
     (is (= (set (map name voices/fm-presets)) (set (rust-list src "FM_PRESETS"))))
     (is (= (set (map name voices/string-presets)) (set (rust-list src "KS_PRESETS"))))
     (is (= voices/drum-voices (rust-list src "DRUM_VOICES")))))

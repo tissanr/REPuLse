@@ -9,6 +9,7 @@
 ;;   :open-angle     <
 ;;   :close-angle    >
 ;;   :star           *
+;;   :slash          /   (slow; not inside a numeric literal such as 3/2)
 ;;   :question       ?   (with :str-from — the ?amount adjacency check)
 ;;   :pipe           |
 ;;   :colon          :
@@ -20,6 +21,17 @@
 
 (defn- special? [ch]
   (contains? #{\[ \] \< \> \* \? \: \@ \, \! \% \( \) \{ \} \|} ch))
+
+(defn- digit? [ch] (boolean (and ch (re-matches #"\d" (str ch)))))
+
+(defn- slash-at?
+  "True when s[i] is a \"/\" that starts a slow factor: it must be followed by a
+   number (\"hh/2\", \"[a b]/1.5\"). Any other \"/\" stays part of its word, so
+   slash-chord names such as \"C/E\" keep working."
+  [s i]
+  (and (= \/ (nth s i nil))
+       (or (digit? (nth s (inc i) nil))
+           (and (= \. (nth s (inc i) nil)) (digit? (nth s (+ i 2) nil))))))
 
 (def ^:private single-char-tokens
   {\[ :open-bracket  \] :close-bracket \< :open-angle \> :close-angle
@@ -39,6 +51,9 @@
           (whitespace? ch)
           (recur (inc i) tokens)
 
+          (slash-at? s i)
+          (recur (inc i) (conj tokens {:type :slash :text "/" :str-from i :str-to (inc i)}))
+
           (contains? single-char-tokens ch)
           (recur (inc i) (conj tokens {:type (single-char-tokens ch) :text (str ch)
                                        :str-from i :str-to (inc i)}))
@@ -48,9 +63,28 @@
           (let [end (loop [j i]
                       (if (or (>= j (count s))
                               (whitespace? (nth s j))
-                              (special? (nth s j)))
+                              (special? (nth s j))
+                              (slash-at? s j))
                         j
                         (recur (inc j))))
+                ;; A numeric literal "3/2" stays one exact-rational atom (TL1);
+                ;; any other "/" is the slow suffix. After a "/" (hh/3/2) the
+                ;; second number is a plain factor, never half of a rational.
+                rat-end (when (and (< end (count s))
+                                   (slash-at? s end)
+                                   (re-matches #"-?\d+" (subs s i end))
+                                   (not= :slash (:type (peek tokens))))
+                          (let [j (loop [j (inc end)]
+                                    (if (and (< j (count s)) (re-matches #"\d" (str (nth s j))))
+                                      (recur (inc j))
+                                      j))]
+                            (when (and (> j (inc end))
+                                       (or (>= j (count s))
+                                           (whitespace? (nth s j))
+                                           (special? (nth s j))
+                                           (slash-at? s j)))
+                              j)))
+                end  (or rat-end end)
                 word (subs s i end)]
             (recur end (conj tokens {:type (if (= word ".") :dot :atom) :text word
                                      :str-from i :str-to end}))))))))
@@ -65,7 +99,7 @@
 ;;   sequence = step+, split into groups by "." tokens
 ;;   step     = element suffix* | "!" (repeat the previous step)
 ;;   element  = "[" layers "]" | "<" layers ">" | "{" layers "}" ("%" n)? | atom
-;;   suffix   = "*" n | "?" | ":" n (atoms) | "@" n | "(" seq "," seq ["," seq] ")"
+;;   suffix   = "*" n | "/" n | "?" | ":" n (atoms) | "@" n | "(" seq "," seq ["," seq] ")"
 ;;
 ;; Precedence: "," (lowest) splits layers, "." splits groups, spaces split steps.
 
@@ -160,6 +194,13 @@
                   :weight (:weight node 1)}
                  (+ p 2))
           (recur {:type :repeat :child node :times 2 :weight (:weight node 1)} (inc p)))
+
+        :slash
+        (if (= (:type nxt) :atom)
+          (recur {:type :slow :child node :times (suffix-number nxt "/")
+                  :weight (:weight node 1)}
+                 (+ p 2))
+          (throw (parse-error "Expected a number after /" (error-at tokens (inc p)))))
 
         :question
         (let [amt (when (and nxt (= :atom (:type nxt))
@@ -398,6 +439,9 @@
     (let [child-pat (compile-ast (:child node) base-offset)
           times     (:times node)]
       (core/fast times child-pat))
+
+    :slow
+    (core/slow (:times node) (compile-ast (:child node) base-offset))
 
     :degrade
     (core/degrade-by-with (seed-rand (:seed node))

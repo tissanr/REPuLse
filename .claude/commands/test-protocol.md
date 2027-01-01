@@ -61,7 +61,7 @@ into dev`) don't count.
 rows whose `#` share the same integer part form a block (`8`, `8b`, `8c` = TL7a–c;
 `9`, `9a`, `9b` = KIT1, SYN6, FX1; `13`–`13d` = SONG4 + WS1–WS4). A single-number row is
 a block of its own. A block is *complete* when every phase in it that is not ⏸ deferred
-has a `✅ *delivered*` section.
+has *Status* ✅ in the table (delivered sections live in `docs/ROADMAP-ARCHIVE.md`).
 
 A round is **due** when at least one of these holds (report which):
 
@@ -127,8 +127,8 @@ v0.1.2"). Do this before verifying, so the protocol tests exactly the tagged com
 1. **Next version.** Take the higher of `package.json` on `origin/dev` and the newest
    `v*` tag (`git tag --list 'v*' --sort=-v:refname | head -1`), ignoring a suffix such as
    `-alpha`. The step comes from the roadmap (milestones M1–M4 in the *Implementation
-   order* table; a milestone is complete when all its non-deferred phases are
-   `✅ *delivered*`), comparing `ROADMAP.md` at the newest tag with `origin/dev`:
+   order* table; a milestone is complete when all its non-deferred phases have *Status*
+   ✅), comparing `ROADMAP.md` at the newest tag with `origin/dev`:
    - all four milestones complete now, not at the tag → **major** (`0.4.2` → `1.0.0`);
    - one or more milestones newly complete → **minor** (`0.1.3` → `0.2.0`), and tell
      the user this is a good moment for `/create-release`;

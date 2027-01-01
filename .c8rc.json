@@ -1,0 +1,6 @@
+{
+  "include": ["**/cljs-runtime/repulse.*.js"],
+  "exclude": ["**/*_test.js", "**/repulse.test_runner.js"],
+  "reporter": ["text-summary"],
+  "report-dir": "coverage"
+}

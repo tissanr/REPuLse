@@ -1,8 +1,13 @@
 (ns repulse.env.builtins.fx
-  "FX builtin — context-aware: per-track transformer when called from ->>, global otherwise."
-  (:require [repulse.core :as core]
+  "FX builtin — context-aware: per-track transformer when called from ->>, global
+   otherwise — plus the (master …) hook and the monitor (volume …) of the output
+   stage (Phase MST1)."
+  (:require [clojure.string :as str]
+            [repulse.audio.output :as output]
+            [repulse.core :as core]
             [repulse.fx :as fx]
             [repulse.lisp.eval :as leval]
+            [repulse.lisp.util :as util]
             [repulse.song-transport :as st]))
 
 (defn- effect-name
@@ -21,23 +26,68 @@
 
 (defn reset-master-run! [] (reset! master-run {:src nil :in? false :loose 0 :ret nil}))
 
+(defn- parse-master-option
+  "Pure. acc {:opts :warnings} + one (master …) option {:key :value :arg}."
+  [acc {:keys [key value arg]}]
+  (let [warn (fn [acc msg] (update acc :warnings conj {:message msg :arg arg}))]
+    (case key
+      :gain
+      (let [n (util/->num value)]
+        (if-not (and (number? n) (js/isFinite n))
+          (warn acc (str "master :gain expects a number of dB — got " (pr-str value)))
+          (let [c (output/clamp output/GAIN-MIN output/GAIN-MAX n)]
+            (cond-> (assoc-in acc [:opts :gain-db] c)
+              (not= c n) (warn (str "master :gain " (output/db-label n) " is outside "
+                                    output/GAIN-MIN "…" output/GAIN-MAX " dB — using "
+                                    (output/db-label c)))))))
+
+      :limiter
+      (if (boolean? value)
+        (assoc-in acc [:opts :limiter?] value)
+        (warn acc (str "master :limiter expects true or false — got " (pr-str value))))
+
+      (warn acc (str "master has no option " key " — options: :gain, :limiter")))))
+
+(defn parse-master-options
+  "Pure. Options of (master …) → {:opts {:gain-db n :limiter? bool}
+   :warnings [{:message :arg} …]}. What is not named keeps its default."
+  [options]
+  (reduce parse-master-option {:opts output/default-opts :warnings []} options))
+
+(defn master-text
+  "Pure. \"=> master: 1 fx · gain +3 dB · limiter off\"."
+  [n {:keys [gain-db limiter?]}]
+  (let [gain (output/db-label gain-db)]
+    (str/join " · "
+              (cond-> [(str "=> master: " n " fx")]
+                (not= "0" gain) (conj (str "gain " (when (pos? gain-db) "+") gain " dB"))
+                (not limiter?)  (conj "limiter off")))))
+
+(declare report-warnings!)
+
 (defn run-master!
   "The :*master-fn* hook: reject a second master of this evaluation, then run
-   the children with :in? set. → \"=> master: <n> fx\"."
-  [src n run]
-  (when-let [prev (:src @master-run)]
-    (let [f (or @st/buffer-of (constantly nil))
-          a (f prev)
-          b (f src)]
-      (throw (ex-info (if (and a b (not= a b))
-                        (str "Only one (master …) per project — already defined in buffer :" a)
-                        "Only one (master …) per buffer — move these (fx …) forms into the first (master …)")
-                      (merge {:type :eval-error} (select-keys src [:from :to]))))))
-  (swap! master-run assoc :src src :in? true)
-  (try (run) (finally (swap! master-run assoc :in? false)))
-  (let [ret (str "=> master: " n " fx")]
-    (swap! master-run assoc :ret ret)
-    ret))
+   the children with :in? set and stage the output options (Phase MST1).
+   warn! — records an eval warning (nil: warnings are dropped).
+   → \"=> master: <n> fx\" plus what differs from the default output stage."
+  ([src n run options] (run-master! nil src n run options))
+  ([warn! src n run options]
+   (when-let [prev (:src @master-run)]
+     (let [f (or @st/buffer-of (constantly nil))
+           a (f prev)
+           b (f src)]
+       (throw (ex-info (if (and a b (not= a b))
+                         (str "Only one (master …) per project — already defined in buffer :" a)
+                         "Only one (master …) per buffer — move these (fx …) forms into the first (master …)")
+                       (merge {:type :eval-error} (select-keys src [:from :to]))))))
+   (swap! master-run assoc :src src :in? true)
+   (try (run) (finally (swap! master-run assoc :in? false)))
+   (let [{:keys [opts warnings]} (parse-master-options options)
+         ret (master-text n opts)]
+     (report-warnings! warn! warnings nil)
+     (fx/global-op! [:output opts])
+     (swap! master-run assoc :ret ret)
+     ret)))
 
 (defn master-result? [v]
   (and (some? (:src @master-run)) (string? v) (= v (:ret @master-run))))
@@ -58,15 +108,28 @@
   [warn! warnings effect-arg]
   (when warn!
     (doseq [{:keys [message arg]} warnings]
-      (let [src (or (some-> arg leval/source-of) (leval/source-of effect-arg))]
+      (let [src (or (some-> arg leval/source-of) (some-> effect-arg leval/source-of))]
         (warn! (merge {:message message} (select-keys src [:from :to])))))))
+
+(defn- volume-text []
+  (str "volume: " (output/db-label (output/volume)) " dB"))
 
 (defn make-builtins
   "ctx — {:warn! f} (optional): records eval warnings for unknown fx parameters
    and values (Phase FX1, D4). Other state is accessed via the fx/audio modules."
   [ctx]
   (let [warn! (:warn! ctx)]
-    {"fx"
+    {"volume"
+     (fn
+       ([] (volume-text))
+       ([db]
+        (let [n (util/->num (leval/deep-unwrap db))]
+          (if (and (number? n) (js/isFinite n))
+            (do (output/set-volume! n) (volume-text))
+            (str "Error: volume expects a number of dB between " output/VOLUME-MIN
+                 " and " output/VOLUME-MAX)))))
+
+     "fx"
      (fn [& raw-args]
        (let [args'      (mapv leval/deep-unwrap raw-args)
              last-arg   (last args')

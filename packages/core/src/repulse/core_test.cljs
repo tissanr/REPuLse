@@ -1579,3 +1579,109 @@
     (let [sh (c/shift-event {:value 1 :whole nil :part (c/span [0 1] [1 2])} [1 1])]
       (is (nil? (:whole sh)))
       (is (= (c/span [1 1] [3 2]) (:part sh))))))
+
+;;; ── Phase TL8: steps, pace, gap, keep-if, apply-pat, fmap-num, reset/restart ──
+
+(defn- tl8-cycle [pat n] (c/query pat (c/cycle-span n)))
+(defn- tl8-ons
+  "Onsets of cycle n as [value start end] sorted by start."
+  [pat n]
+  (->> (tl8-cycle pat n)
+       (filter c/onset?)
+       (sort-by #(c/rat->float (:start (:whole %))))
+       (mapv (fn [e] [(:value e) (:start (:whole e)) (:end (:whole e))]))))
+
+(deftest tl8-steps-metadata
+  (testing "constructors set a step count"
+    (is (= [1 1] (c/steps-of (c/pure :a))))
+    (is (= [1 1] (c/steps-of c/silence)))
+    (is (= [3 1] (c/steps-of (c/seq* [:a :b :c]))))
+    (is (= [4 1] (c/steps-of (c/timecat [[2 :a] [1 :b] [1 :c]]))))
+    (is (= [3 2] (c/steps-of (c/timecat [[1 :a] [[1 2] :b]]))))
+    (is (= [4 1] (c/steps-of (c/polymeter nil [[:a :b :c :d] [:x :y]]))))
+    (is (= [6 1] (c/steps-of (c/polymeter 6 [[:a :b :c :d]])))))
+  (testing "fast and slow keep it, other transforms drop it"
+    (is (= [2 1] (c/steps-of (c/fast 2 (c/seq* [:a :b])))))
+    (is (= [2 1] (c/steps-of (c/slow 3 (c/seq* [:a :b])))))
+    (is (nil? (c/steps-of (c/rev (c/seq* [:a :b])))))
+    (is (nil? (c/steps-of (c/fmap identity (c/seq* [:a :b])))))
+    (is (nil? (c/steps-of (c/stack* [(c/seq* [:a :b])]))))))
+
+(deftest tl8-pace
+  (testing "(pace 4 (seq :a :b :c)) plays 4 steps per cycle — 4/3 of the speed"
+    (let [p (c/pace 4 (c/seq* [:a :b :c]))]
+      (is (= [4 1] (c/steps-of p)))
+      (is (= [[:a [0 1] [1 4]] [:b [1 4] [1 2]] [:c [1 2] [3 4]] [:a [3 4] [1 1]]]
+             (tl8-ons p 0)))))
+  (testing "pace slows a pattern down when n is smaller than its steps"
+    (let [p (c/pace 1 (c/seq* [:a :b]))]
+      (is (= [[:a [0 1] [1 1]]] (tl8-ons p 0)))
+      (is (= [[:b [1 1] [2 1]]] (tl8-ons p 1)))))
+  (testing "fast keeps the count (2 steps), so pace 4 doubles the speed of the fast pattern"
+    (let [p (c/pace 4 (c/fast 2 (c/seq* [:a :b])))]
+      (is (= [4 1] (c/steps-of p)))
+      (is (= [:a :b :a :b :a :b :a :b] (mapv first (tl8-ons p 0))))))
+  (testing "a patterned n works"
+    (is (= 4 (count (tl8-ons (c/pace (c/pure 4) (c/seq* [:a :b :c])) 0)))))
+  (testing "no step count raises the exact error"
+    (let [e (try (c/pace 4 (c/rev (c/seq* [:a :b]))) nil
+                 (catch :default e e))]
+      (is (= "pace: pattern has no step count — build it with seq or mini-notation"
+             (ex-message e)))
+      (is (= :eval-error (:type (ex-data e)))))))
+
+(deftest tl8-gap
+  (testing "gap is silence with n steps"
+    (is (= [] (tl8-cycle (c/gap 3) 0)))
+    (is (= [3 1] (c/steps-of (c/gap 3))))
+    (is (= [] (tl8-cycle (c/gap 0) 0))))
+  (testing "silence plays nothing and does not disturb a stack"
+    (is (= [:bd] (mapv :value (tl8-cycle (c/stack* [c/silence (c/pure :bd)]) 0))))))
+
+(deftest tl8-keep-if
+  (testing "keeps the events paired with a true boolean"
+    (is (= [[:a [0 1] [1 4]] [:c [1 2] [3 4]]]
+           (tl8-ons (c/keep-if (c/seq* [true false true false])
+                               (c/seq* [:a :b :c :d])) 0))))
+  (testing "1/0 count as booleans, rests as false"
+    (is (= [:a :c] (mapv first (tl8-ons (c/keep-if (c/seq* [1 :_ 1 0])
+                                                  (c/seq* [:a :b :c :d])) 0)))))
+  (testing "structure comes from the value pattern"
+    (is (= [[:a [0 1] [1 2]]]
+           (tl8-ons (c/keep-if (c/seq* [true false]) (c/seq* [:a :b])) 0)))
+    (is (= [:a :a] (mapv first (tl8-ons (c/keep-if (c/pure true) (c/seq* [:a :a])) 0))))))
+
+(deftest tl8-apply-pat
+  (testing "a plain function is applied directly"
+    (is (= [:b :a] (mapv first (tl8-ons (c/apply-pat c/rev (c/seq* [:a :b])) 0)))))
+  (testing "a pattern of functions: each applies to pat during its event"
+    (let [p (c/apply-pat (c/seq* [c/rev identity]) (c/seq* [:a :b :c :d]))]
+      ;; first half: rev → :d :c ; second half: unchanged → :c :d
+      (is (= [:d :c :c :d] (mapv first (tl8-ons p 0)))))))
+
+(deftest tl8-fmap-num
+  (testing "numbers and rationals go through f"
+    (is (= [2 3] (mapv :value (tl8-cycle (c/fmap-num inc (c/seq* [1 2])) 0))))
+    (is (= [1.5] (mapv :value (tl8-cycle (c/fmap-num inc (c/pure [1 2])) 0)))))
+  (testing "rests, keywords and non-numeric values pass through"
+    (is (= [:_ :bd 2] (mapv :value (tl8-cycle (c/fmap-num inc (c/seq* [:_ :bd 1])) 0)))))
+  (testing "maps map their numeric :note"
+    (is (= [{:note 2 :amp 0.5}]
+           (mapv :value (tl8-cycle (c/fmap-num inc (c/pure {:note 1 :amp 0.5})) 0))))))
+
+(deftest tl8-reset-restart
+  (let [arp (c/seq* [:c4 :e4 :g4 :b4])
+        trig (c/seq* [1 :_ :_ 1])]
+    (testing "reset: the current cycle of pat restarts at every true trigger (Strudel resetJoin)"
+      ;; step 1 → c4 at [0, 1/4); step 4 restarts the cycle at 3/4 → c4 at [3/4, 1)
+      (is (= [[:c4 [0 1] [1 4]] [:c4 [3 4] [1 1]]]
+             (tl8-ons (c/reset-on trig arp) 0))))
+    (testing "a trigger mid-cycle starts the cycle there"
+      (is (= [[:c4 [1 4] [1 2]]]
+             (tl8-ons (c/reset-on (c/seq* [:_ 1 :_ :_]) arp) 0))))
+    (testing "false and rest triggers are ignored"
+      (is (= [] (tl8-ons (c/reset-on (c/seq* [false 0 :_ false]) arp) 0))))
+    (testing "restart plays pat from cycle 0 at every trigger, even in later cycles"
+      (let [two (c/cat* [(c/seq* [:a :b]) (c/seq* [:c :d])])]
+        (is (= [[:a [2 1] [5 2]]] (tl8-ons (c/restart-on (c/seq* [1 :_]) two) 2)))
+        (is (= [[:c [3 1] [7 2]]] (tl8-ons (c/reset-on (c/seq* [1 :_]) two) 3)))))))

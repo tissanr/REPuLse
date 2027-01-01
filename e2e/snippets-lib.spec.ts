@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase TEST3 — snippet library panel against a mocked library (no backend, no
 // login). Covers search/tag rendering as text (XSS regression of PR #176), the

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/coverage';
 import { readFileSync } from 'node:fs';
 
 // Phase QA4 — the full app env (every builtin bound by repulse.env.builtins plus the

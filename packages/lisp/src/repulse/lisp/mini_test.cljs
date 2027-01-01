@@ -321,3 +321,37 @@
   (is (= "! count = 100000000 exceeds the limit of 1024 in mini-notation at position 2"
          (:message (qa1-err "bd!100000000" nil))))
   (is (= 1024 (count (values (mini/parse "bd!1024"))))))
+
+;;; ── Phase TL8: "/" slow ─────────────────────────────────────────────
+
+(defn- tl8-q [s from to]
+  (->> (core/query (mini/parse s) (core/span (core/rat from 1) (core/rat to 1)))
+       (filter core/onset?)
+       (sort-by #(core/rat->float (:start (:whole %))))
+       (mapv (fn [e] [(:value e) (:start (:whole e)) (:end (:whole e))]))))
+
+(deftest slash-slows-an-element
+  (testing "\"hh/2\" lasts two cycles: step 2 of \"bd hh/2\" plays :hh every other cycle"
+    (is (= [[:bd [0 1] [1 2]] [:hh [1 2] [3 2]]] (tl8-q "bd hh/2" 0 1)))
+    (is (= [[:bd [1 1] [3 2]]] (tl8-q "bd hh/2" 1 2))))
+  (testing "a slowed group"
+    (is (= [[:bd [0 1] [1 1]]] (tl8-q "[bd sd]/2" 0 1)))
+    (is (= [[:sd [1 1] [2 1]]] (tl8-q "[bd sd]/2" 1 2))))
+  (testing "a slowed alternation"
+    (is (= [[:a [0 1] [2 1]]] (tl8-q "<a b>/2" 0 2)))
+    (is (= [[:b [2 1] [4 1]]] (tl8-q "<a b>/2" 2 4))))
+  (testing "* and / combine; / takes decimals"
+    (is (= [[:bd [0 1] [1 1]]] (tl8-q "bd*2/2" 0 1)))
+    (is (= [[:bd [0 1] [3 2]]] (tl8-q "bd/1.5" 0 1))))
+  (testing "a slowed step keeps its slot: \"a/2 b\" is still two steps"
+    (is (= [[:a [0 1] [1 1]] [:b [1 2] [1 1]]] (tl8-q "a/2 b" 0 1)))))
+
+(deftest slash-in-numbers-and-chord-names
+  (testing "\"3/2\" and \"1/8\" stay exact rationals"
+    (is (= [[3 2]] (values (mini/parse "3/2"))))
+    (is (= [[1 8]] (values (mini/parse "1/8"))))
+    (is (= [[1 8] [3 4]] (values (mini/parse "1/8 3/4")))))
+  (testing "[3]/2 is 3 slowed by 2"
+    (is (= [[3 [0 1] [2 1]]] (tl8-q "[3]/2" 0 2))))
+  (testing "a slash that is not followed by a number stays in the word (slash chords)"
+    (is (= [:C/E] (values (mini/parse "C/E"))))))

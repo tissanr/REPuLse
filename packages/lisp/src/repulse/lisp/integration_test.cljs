@@ -1664,3 +1664,184 @@
          (err-msg "(stakc :bd)")))
   (testing "a short typo is not matched to a name two edits away"
     (is (= "Undefined symbol: sqe" (err-msg "(sqe :bd)")))))
+
+;;; ── Phase TEST4: host errors from wrong arguments are typed messages ───
+;;; e2e/fuzz.spec.ts found these; before, the output was the host TypeError text
+;;; "Cannot read properties of undefined (reading 'cljs$core$IFn$_invoke$arity$1')".
+
+(deftest test4-host-errors-are-typed
+  (is (= "off: invalid arguments (1 argument given)" (err-msg "(off 11)")))
+  (is (= "jux: invalid arguments (0 arguments given)" (err-msg "(jux)")))
+  (is (= "apply: invalid arguments (0 arguments given)" (err-msg "(apply)")))
+  (testing "the innermost call is named, not the enclosing one"
+    (is (= "jux: invalid arguments (0 arguments given)" (err-msg "(fast 2 (jux))"))))
+  (testing "a CLJS arity error is reported the same way"
+    (is (= "chord: invalid arguments (3 arguments given)" (err-msg "(chord :major :c4 (seq 0 2))"))))
+  (testing "typed errors pass through unchanged"
+    (is (= "Undefined symbol: zzqx" (err-msg "(zzqx 1)")))
+    (is (re-find #"^Expected a number" (err-msg "(fast :x (seq :bd))"))))
+  (testing "signal rejects a non-function at eval time, not at query time"
+    (is (= "signal expects a function of time, e.g. (signal (fn [t] (* t 2)))"
+           (err-msg "(signal 5)")))
+    (is (= "signal expects a function of time, e.g. (signal (fn [t] (* t 2)))"
+           (err-msg "(signal)")))))
+
+;;; ── Phase TL8: comparisons, rounding, reset, steps, note, … ─────────
+
+(defn- tl8-err [code]
+  (let [r (lisp/eval-string code (make-test-env))]
+    (is (lisp/eval-error? r) code)
+    (:message r)))
+
+(deftest tl8-comparisons
+  (testing "(gt n pat) reads pat > n; result values are booleans"
+    (is (= [true false false] (vals-of "(lt 2 (seq 1 2 3))")))
+    (is (= [false false true] (vals-of "(gt 2 (seq 1 2 3))")))
+    (is (= [true true false] (vals-of "(lte 2 (seq 1 2 3))")))
+    (is (= [false true true] (vals-of "(gte 2 (seq 1 2 3))"))))
+  (testing "eq / ne compare notes by MIDI number and anything else by equality"
+    (is (= [true false] (vals-of "(eq :c3 (seq :c3 :d3))")))
+    (is (= [false true] (vals-of "(ne :c3 (seq :c3 :d3))")))
+    (is (= [true false] (vals-of "(eq :bd (seq :bd :sd))")))
+    (is (= [true false] (vals-of "(gt :c3 (seq :d3 :b2))"))))
+  (testing "patterns and mini-notation strings as the amount"
+    (is (= [false true true false] (vals-of "(gt \"<2>\" (seq 1 3 4 2))")))
+    (is (= [true false] (vals-of "(lt (seq 2 0) (seq 1 1))")) "structure from pat, amount patterned"))
+  (testing "mode keywords pick the rhythm"
+    (is (= 2 (count (onsets (eval-pat "(gt :out (seq 0 5) (pure 3))") 0))))
+    (is (= [true false] (vals-of "(gt :out (seq 0 5) (pure 3))")))
+    (is (= 1 (count (onsets (eval-pat "(gt (seq 0 5) (pure 3))") 0)))))
+  (testing "rests stay rests"
+    (is (= [true :_] (vals-of "(gt 1 (seq 2 :_))"))))
+  (testing "boolean patterns drive struct, mask and keep-if"
+    (is (= [:hh :hh] (vals-of "(struct (gt 2 (seq 1 3 4 2)) (pure :hh))")))
+    (is (= [:b :c] (vals-of "(keep-if (gt 1 (seq 1 2 3)) (seq :a :b :c))")))
+    (is (= [:a] (vals-of "(mask (lt 2 (seq 1 2 3)) (seq :a :b :c))"))))
+  (testing "and-pat / or-pat"
+    (is (= [true false false false]
+           (vals-of "(and-pat (seq true true false false) (seq true false true false))")))
+    (is (= [true true true false]
+           (vals-of "(or-pat (seq true true false false) (seq true false true false))")))))
+
+(deftest tl8-struct-irand
+  (testing "(struct (gt 3 (irand 8)) (pure :hh)): events only where irand 8 > 3"
+    (let [irand (eval-pat "(irand 8)")
+          strct (eval-pat "(struct (gt 3 (irand 8)) (pure :hh))")]
+      (doseq [c (range 4)]
+        (let [v (:value (first (cycle-evs irand c)))]
+          (is (= (if (> v 3) 1 0) (count (cycle-evs strct c)))
+              (str "cycle " c " irand=" v)))))))
+
+(deftest tl8-rounding-and-math
+  (testing "round is half-up"
+    (is (= [1 2 -1] (vals-of "(round (seq 1.4 1.5 -1.5))")))
+    (is (= [1 2 -1] (vals-of "(->> (seq 1.4 1.5 -1.5) round)"))))
+  (testing "floor / ceil / log2 / abs / pow on patterns"
+    (is (= [1 2] (vals-of "(floor (seq 1.2 2.7))")))
+    (is (= [2 3] (vals-of "(ceil (seq 1.2 2.1))")))
+    (is (= [0 1 2 3] (vals-of "(log2 (seq 1 2 4 8))")))
+    (is (= [1 2 3] (vals-of "(abs (seq -1 2 -3))")))
+    (is (= [1 4 9] (vals-of "(pow 2 (seq 1 2 3))")))
+    (is (= [1 4 9] (vals-of "(pow (seq 1 2 3) 2)")))
+    (is (= [4 27] (vals-of "(pow (seq 2 3) (seq 2 3))"))))
+  (testing "mini-notation strings are patterns"
+    (is (= [1 2] (vals-of "(round \"1.4 1.5\")"))))
+  (testing "numbers stay numbers"
+    (is (= 2 (eval-result "(floor 2.7)")))
+    (is (= 3 (eval-result "(ceil 2.1)")))
+    (is (= 3 (eval-result "(round 2.5)")))
+    (is (= 3 (eval-result "(log2 8)")))
+    (is (= 5 (eval-result "(abs -5)")))
+    (is (= 1 (eval-result "(mod 7 3)")))
+    (is (= 1024 (eval-result "(pow 2 10)")))
+    (is (= [2 3 1 1024] (vals-of "(seq (floor 2.7) (ceil 2.1) (mod 7 3) (pow 2 10))"))))
+  (testing "mod on patterns: the pattern is the value"
+    (is (= [2 1] (vals-of "(mod (seq 5 7) 3)")))
+    (is (= [2 1] (vals-of "(mod 3 (seq 5 7))")))
+    (is (= [2 1] (vals-of "(mod (seq 5 7) (seq 3 3))"))))
+  (testing "rests and note names pass through"
+    (is (= [:_ :bd 1] (vals-of "(floor (seq :_ :bd 1.5))")))))
+
+(deftest tl8-arith-reset-restart-modes
+  (testing ":reset restarts pat on each amount event"
+    ;; amounts at 0 and 1/2; pat = 4 steps; second half replays the first half
+    (is (= [[:c4 [0 1] [1 4]] [:e4 [1 4] [1 2]] [:c4 [1 2] [3 4]] [:e4 [3 4] [1 1]]]
+           (mapv (fn [[v s e]] [v s e])
+                 (rows "(add :reset (seq 0 0) (seq :c4 :e4 :g4 :b4))")))
+        "the second amount event restarts the first half of pat; without :reset it would play c4 e4 g4 b4"))
+    (is (= [:c4 :e4 :g4 :b4] (vals-of "(add (seq 0 0) (seq :c4 :e4 :g4 :b4))"))))
+
+(deftest tl8-reset-restart-silence
+  (testing "reset restarts on steps 1 and 4"
+    (is (= [[:c4 [0 1] [1 4]] [:c4 [3 4] [1 1]]]
+           (rows "(reset (seq 1 :_ :_ 1) (seq :c4 :e4 :g4 :b4))"))))
+  (testing "reset accepts mini-notation triggers and has a curried form"
+    (is (= [:c4 :c4] (vals-of "(reset \"1 ~ ~ 1\" (seq :c4 :e4 :g4 :b4))")))
+    (is (= [:c4 :c4] (vals-of "(->> (seq :c4 :e4 :g4 :b4) (reset (seq 1 :_ :_ 1)))"))))
+  (testing "restart starts from cycle 0"
+    (is (= [:a] (vals-of "(restart (seq 1 :_) (cat (seq :a :b) (seq :c :d)))" 3))))
+  (testing "silence is an empty pattern value"
+    (is (= [] (vals-of "silence")))
+    (is (= [:bd] (vals-of "(stack silence (pure :bd))"))))
+  (testing "the 'Unknown function' paths are gone"
+    (is (core/pattern? (eval-pat "silence")))))
+
+(deftest tl8-pace-gap
+  (testing "(pace 4 (seq :a :b :c)) plays 4 steps per cycle"
+    (is (= [:a :b :c :a] (vals-of "(pace 4 (seq :a :b :c))")))
+    (is (= [:a :b :c :a] (vals-of "(pace 4 \"a b c\")"))))
+  (testing "fast keeps the step count"
+    (is (= 8 (count (vals-of "(pace 4 (fast 2 (seq :a :b)))")))))
+  (testing "a transform that drops the count raises the error"
+    (is (= "pace: pattern has no step count — build it with seq or mini-notation"
+           (tl8-err "(pace 4 (rev (seq :a :b)))"))))
+  (testing "gap is n steps of silence"
+    (is (= [] (vals-of "(gap 2)")))
+    (is (= [:hh] (vals-of "(stack (gap 3) (pure :hh))")))))
+
+(deftest tl8-mini-slash
+  (testing "(~ \"bd hh/2\"): :hh in step 2 every other cycle (seq keeps strings as plain values)"
+    (is (= [:bd :hh] (vals-of "(~ \"bd hh/2\")" 0)))
+    (is (= [:bd] (vals-of "(~ \"bd hh/2\")" 1)))
+    (is (= [:bd :hh] (vals-of "(~ \"bd hh/2\")" 2))))
+  (testing "groups and alternations"
+    (is (= [:bd] (vals-of "(~ \"[bd sd]/2\")" 0)))
+    (is (= [:sd] (vals-of "(~ \"[bd sd]/2\")" 1)))
+    (is (= [:a] (vals-of "(~ \"<a b>/2\")" 0))))
+  (testing "\"3/2\" is still the rational 3/2"
+    (is (= [[3 2]] (vals-of "(~ \"3/2\")")))))
+
+(deftest tl8-note
+  (testing "(note \"c3 e3 g3\") makes {:note …} events"
+    (is (= [{:note :c3} {:note :e3} {:note :g3}] (vals-of "(note \"c3 e3 g3\")")))
+    (is (= [{:note :c3} {:note :e3}] (vals-of "(note (seq :c3 :e3))"))))
+  (testing "numbers are MIDI note numbers; rests stay rests; maps pass through"
+    (is (= [{:note :c4} {:note :cs4}] (vals-of "(note (seq 60 61))")))
+    (is (= [{:note :c3} :_] (vals-of "(note (seq :c3 :_))")))
+    (is (= [{:note :c3 :amp 0.5}] (vals-of "(note (amp 0.5 (seq :c3)))"))))
+  (testing "composes with the other transformers"
+    (is (= [{:note :e3 :synth :saw}]
+           (mapv #(select-keys % [:note :synth])
+                 (vals-of "(->> (note (seq :c3)) (add 4) (synth :saw))"))))))
+
+(deftest tl8-squeeze-alias
+  (is (= (rows "(inhabit [(seq :a :b) (seq :c :d)] (seq 0 1))")
+         (rows "(squeeze [(seq :a :b) (seq :c :d)] (seq 0 1))")))
+  (is (= [:a :b :c :d] (vals-of "(squeeze [(seq :a :b) (seq :c :d)] (seq 0 1))"))))
+
+(deftest tl8-apply-pat-lisp
+  (is (= [:b :a] (vals-of "(apply-pat rev (seq :a :b))")))
+  (is (= [:a :b :a :b] (vals-of "(apply-pat (fast 2) (seq :a :b))" 0)))
+  ;; first half: rev → :b ; second half: unchanged → :b
+  (is (= [:b :b] (vals-of "(apply-pat (seq rev identity) (seq :a :b))"))))
+
+(deftest tl8-keep
+  (is (= [:a :b] (vals-of "(keep 5 (seq :a :b))")))
+  (is (= [:a :a :b :b] (vals-of "(keep :out (seq 1 1 1 1) (seq :a :b))"))))
+
+(deftest tl8-error-messages
+  (is (= "mod expects ([mode] a b), got 1 argument(s)" (tl8-err "(mod 5)")))
+  (is (= "pow expects ([mode] a b), got 3 argument(s)" (tl8-err "(pow 1 2 3)")))
+  (is (= "gt expects ([mode] amount pattern), got 3 argument(s)" (tl8-err "(gt 1 2 3)")))
+  (is (= "pace: pattern has no step count — build it with seq or mini-notation"
+         (tl8-err "(pace 2 (rev (seq :a :b)))"))))

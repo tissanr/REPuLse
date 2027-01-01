@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase VIZ1 — honest track visuals & in-code visualizers, on the real app page
 // through the __REPULSE_APP__ test handles (vizSummary, trackAudio, heardCycle)

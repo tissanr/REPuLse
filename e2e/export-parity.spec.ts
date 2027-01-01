@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { readFileSync } from 'node:fs';
 import {
   assertFinitePcm,
@@ -10,6 +10,7 @@ import {
   toDb,
   type Wav16,
 } from './helpers/audio-analysis';
+import { mixdownMessage } from './helpers/app-export';
 
 // Phase EXP1 — offline export parity. These tests drive the production app
 // (`/`, decision E16): the real (export …) built-in, the real FX plugins and
@@ -114,13 +115,13 @@ test('(export 4) length uses the device sample rate', async ({ page }) => {
   expect(wav.sampleRate).toBe(rate);
   expect(wav.frames).toBe(Math.round(4 * 1.0 * rate));
   expect(rms(mono(wav))).toBeGreaterThan(1e-3);
-  await expect(output(page)).toHaveText('exported all tracks — 4 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 4 cycles (offline)'));
 });
 
 test('FM e-piano exports with its sidebands (not a sine)', async ({ page }) => {
   await load(page);
   const { wav } = await exportBuffer(page, '(bpm 240)\n(track :keys (->> (seq :c4) (synth :epiano)))\n(export 4)');
-  await expect(output(page)).toHaveText('exported all tracks — 4 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 4 cycles (offline)'));
   const r = wav.sampleRate;
   const x = seg(mono(wav), r, 0, 0.4);
   const carrier = goertzel(x, r, 261.63);
@@ -224,9 +225,9 @@ test('offline (export :song) matches the real-time capture', async ({ page }) =>
   test.setTimeout(60_000);
   await load(page);
   const off = await exportBuffer(page, `${SONG_P}\n(export :song :tail 1)`);
-  await expect(output(page)).toHaveText('exported song — 4 bars, 5.0 s (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported song — 4 bars, 5.0 s (offline)'));
   const rt = await exportBuffer(page, `${SONG_P}\n(export :song :tail 1 :realtime)`, 30_000);
-  await expect(output(page)).toHaveText('exported song — 4 bars, 5.0 s');
+  await expect(output(page)).toHaveText(mixdownMessage('exported song — 4 bars, 5.0 s'));
   const r = off.wav.sampleRate;
   expect(rt.wav.sampleRate).toBe(r);
   expect(off.filename).toBe('repulse-song-4bars.wav');
@@ -248,7 +249,7 @@ test('plugin worklets render offline (bitcrusher bits, dattorro reverb)', async 
   await load(page);
   const crush = (m: string) => `(bpm 240)\n(track :t (seq :a4))${m}\n(export 1)`;
   const c1 = await exportBuffer(page, crush('\n(master (fx :bitcrusher :wet 1 :bits 3))'));
-  await expect(output(page)).toHaveText('exported all tracks — 1 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 1 cycles (offline)'));
   const r = c1.wav.sampleRate;
   const h = (w: Wav16) => {
     const x = seg(mono(w), r, 0, 0.3);
@@ -264,7 +265,7 @@ test('plugin worklets render offline (bitcrusher bits, dattorro reverb)', async 
   // sat just below the 1e-3 bound. The snare also dies out before 0.3 s.
   const plate = (m: string) => `(bpm 240)\n(track :t (seq :sd :_ :_ :_))${m}\n(export 2)`;
   const d1 = await exportBuffer(page, plate('\n(master (fx :dattorro-reverb 0.5))'));
-  await expect(output(page)).toHaveText('exported all tracks — 2 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 2 cycles (offline)'));
   const d0 = await exportBuffer(page, plate(''));
   // The spec's window was [0.3 s, 1.5 s], but at 240 BPM the second hat of
   // (export 2) starts at 1.0 s, inside that window, so the dry bound can't
@@ -303,7 +304,7 @@ test('falls back to real-time capture when the offline worklet cannot start', as
   expect(wav.frames).toBe(Math.round(1.5 * r));
   const x = seg(mono(wav), r, 0, 1.0);
   expect(goertzel(x, r, 440)).toBeGreaterThanOrEqual(0.1 * goertzel(x, r, 220));
-  await expect(output(page)).toHaveText('exported song — 2 bars, 1.5 s');
+  await expect(output(page)).toHaveText(mixdownMessage('exported song — 2 bars, 1.5 s'));
 
   await setText(page, '(bpm 480)\n(track :lead (->> (seq :a3 :a3) (synth :saw)))\n(export 2)');
   const cyc = readDownload(page, async () => {
@@ -314,7 +315,7 @@ test('falls back to real-time capture when the offline worklet cannot start', as
   const c = await cyc;
   expect(c.filename).toBe('repulse-all-2cycles.wav');
   expect(c.wav.frames).toBe(Math.round(2 * 0.5 * r));
-  await expect(output(page)).toHaveText('exported all tracks — 2 cycles (real time)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 2 cycles (real time)'));
 });
 
 test(':realtime keeps the SONG1 capture and its messages', async ({ page }) => {
@@ -328,7 +329,7 @@ test(':realtime keeps the SONG1 capture and its messages', async ({ page }) => {
   await expect(output(page)).toHaveText('exporting song — 2 bars, 1.5 s in real time… (stop) cancels');
   const { wav } = await dl;
   expect(wav.frames).toBe(Math.round(1.5 * wav.sampleRate));
-  await expect(output(page)).toHaveText('exported song — 2 bars, 1.5 s');
+  await expect(output(page)).toHaveText(mixdownMessage('exported song — 2 bars, 1.5 s'));
 
   // (stop) cancels a running real-time capture
   await page.evaluate(
@@ -357,7 +358,7 @@ test('visualiser plugins do not change the offline export', async ({ page }) => 
     page,
     '(bpm 240)\n(track :keys (->> (seq :c4 :e4) (synth :epiano) (fx :oscilloscope)))\n(export 2)',
   );
-  await expect(output(page)).toHaveText('exported all tracks — 2 cycles (offline)');
+  await expect(output(page)).toHaveText(mixdownMessage('exported all tracks — 2 cycles (offline)'));
   expect(after.wav.frames).toBe(before.wav.frames);
   let maxDiff = 0;
   for (let i = 0; i < before.wav.frames; i += 1) {

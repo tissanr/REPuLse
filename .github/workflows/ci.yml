@@ -1,14 +1,22 @@
 name: CI
 
+# Job names are bound to the required status checks of the dev and main
+# rulesets. Don't rename a job without updating both rulesets.
+
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
+
+# A newer push to the same PR cancels the older run; pushes to dev/main finish.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Markdown-only PRs (phase proposals, docs) skip the heavy jobs below. A job
   # skipped by `if:` counts as passed for the dev ruleset's required checks.
-  # Pushes to main always run everything.
+  # Pushes to dev and main always run everything.
   changes:
     name: Detect code changes (CI)
     runs-on: ubuntu-latest
@@ -42,26 +50,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6.1.0
+      - uses: ./.github/actions/setup
         with:
-          distribution: temurin
-          java-version: '21'
+          java: 'true'
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
+      # Coverage is reported only (no threshold). c8 maps out/test.js back to
+      # the .cljs sources through the shadow-cljs source map; .c8rc.json limits
+      # it to repulse.* namespaces, tests excluded.
+      - name: cljs.test with coverage
+        run: npm run test:coverage
 
-      - name: Cache shadow-cljs deps
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2
-          key: m2-${{ hashFiles('shadow-cljs.edn') }}
-          restore-keys: m2-
-
-      - run: npm ci
-      - run: npm test
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo '### CLJS coverage (c8, report only)'
+            echo '```'
+            npx c8 report --reporter=text-summary
+            echo '```'
+            echo '<details><summary>Per file</summary>'
+            echo
+            echo '```'
+            npx c8 report --reporter=text
+            echo '```'
+            echo '</details>'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   cargo-test:
     name: Rust audio tests
@@ -70,20 +84,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - name: Cache Cargo
-        uses: actions/cache@v6
+      - uses: ./.github/actions/setup
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            packages/audio/target
-          key: cargo-${{ hashFiles('packages/audio/Cargo.lock') }}
-          restore-keys: cargo-
+          rust: 'true'
+          node: 'false'
+          cargo-cache-key: cargo-cov
 
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup component add llvm-tools-preview
 
-      - run: cargo test --manifest-path packages/audio/Cargo.toml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+
+      # Runs the full test suite once, instrumented. Report only, no threshold.
+      - name: cargo test with coverage
+        run: |
+          cargo llvm-cov --manifest-path packages/audio/Cargo.toml --summary-only \
+            | tee "$RUNNER_TEMP/llvm-cov.txt"
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo '### Rust coverage (cargo llvm-cov, report only)'
+            echo '```'
+            tail -n 3 "$RUNNER_TEMP/llvm-cov.txt" 2>/dev/null || echo 'no report'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   browser-audio:
     name: Browser audio tests
@@ -92,42 +119,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6.1.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Cache shadow-cljs deps
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2
-          key: m2-${{ hashFiles('shadow-cljs.edn') }}
-          restore-keys: m2-
-
       # SONG1: the (export :song) capture test runs against the real WASM
       # AudioWorklet, so the browser tests need the WASM build (as release-build).
-      - name: Cache Cargo
-        uses: actions/cache@v6
+      - uses: ./.github/actions/setup
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            packages/audio/target
-          key: cargo-${{ hashFiles('packages/audio/Cargo.lock') }}
-          restore-keys: cargo-
+          java: 'true'
+          rust: 'true'
+          wasm-pack: 'true'
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install wasm-pack
-        run: cargo install --locked wasm-pack@0.14.0
-
-      - run: npm ci
       - run: npm run build:wasm
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -139,13 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run check:ai-docs
 
   release-build:
@@ -155,39 +148,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6.1.0
+      - uses: ./.github/actions/setup
         with:
-          distribution: temurin
-          java-version: '21'
+          java: 'true'
+          rust: 'true'
+          wasm-pack: 'true'
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Cache shadow-cljs deps
-        uses: actions/cache@v6
-        with:
-          path: ~/.m2
-          key: m2-${{ hashFiles('shadow-cljs.edn') }}
-          restore-keys: m2-
-
-      - name: Cache Cargo
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            packages/audio/target
-          key: cargo-${{ hashFiles('packages/audio/Cargo.lock') }}
-          restore-keys: cargo-
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install wasm-pack
-        run: cargo install --locked wasm-pack@0.14.0
-
-      - run: npm ci
       - run: npm run build:wasm
       - run: npx shadow-cljs release app

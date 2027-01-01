@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 import { exportBuffer, loadApp, monoOf } from './helpers/app-export';
 import { rms } from './helpers/audio-analysis';
 

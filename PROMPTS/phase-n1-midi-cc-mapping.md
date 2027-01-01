@@ -1,5 +1,11 @@
 # Phase N1 — MIDI CC → Parameter Mapping
 
+> **Depends on:** QA6 (single MIDI input dispatcher; N1 builds on it instead of adding a
+> third `onmidimessage` handler), TEST2 (Web MIDI mock).
+> **Testing:** drive CC messages with `e2e/helpers/midi-mock.ts`
+> (`__MIDI_MOCK__.receive`), including `midi-learn`; only the real-controller check stays
+> manual.
+
 ## Goal
 
 Let users bind any MIDI controller knob/fader to any numeric parameter in REPuLse.

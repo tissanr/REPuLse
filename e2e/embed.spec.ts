@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/coverage';
 
 // Phase TEST3 — the <repulse-editor> embed (app/public/embed-test.html).
 // The embed has no output line; embed.cljs keeps the last output message on

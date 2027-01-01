@@ -6,7 +6,7 @@
    part of their signal there at a per-event level (`room`, `delay`); the
    orbit outputs return into the master gain, so the global `fx` chain still
    processes them. The WASM worklet does not implement the effects: it writes
-   per-orbit send buses (lib.rs `process_block_buses`) that feed the same nodes.
+   per-orbit send buses (engine.rs `process_block_buses`) that feed the same nodes.
 
      room-in  → conv ─────────────┐
      delay-in → delay ⇄ fb        ├→ out → master
@@ -20,7 +20,7 @@
 ;;; ── Pure helpers ──────────────────────────────────────────────────────
 
 (def n-orbits
-  "Number of orbits. Must match N_ORBITS in packages/audio/src/lib.rs."
+  "Number of orbits. Must match N_ORBITS in packages/audio/src/sends.rs."
   4)
 
 (def defaults

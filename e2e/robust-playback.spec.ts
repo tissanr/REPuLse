@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase QA1 — one broken track never stops the others. A track whose query
 // throws is skipped for that cycle and reported once; a track that fails at
@@ -32,6 +32,9 @@ async function evalText(page: Page, text: string) {
 }
 
 const output = (page: Page) => page.locator('#output');
+
+// Phase TEST4 D4: real-time capture and timing tests run one after another.
+test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

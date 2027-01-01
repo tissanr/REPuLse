@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './helpers/coverage';
 
 // Phase TEST3 — output and console messages from the release protocol that no
 // other spec asserts: inspector "not evaluated" notes, the loose-fx console hint,

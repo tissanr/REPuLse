@@ -8,13 +8,15 @@
      :out     structure from the amount                     Tidal +|
      :mix     structure from both (wholes intersect)        Tidal |+|
      :squeeze each cycle of the amount squeezed into every event of the pattern
+     :reset   the pattern restarts (current cycle) on every event of the amount
+     :restart the pattern restarts from cycle 0 on every event of the amount
 
    (add 7 pat) · (add \"<0 2 4>\" pat) · (add :out (seq 10 20) pat) · (add 12)"
   (:require [repulse.core :as core]
             [repulse.theory :as theory]
             [repulse.lisp.util :as u]))
 
-(def ^:private modes #{:in :out :mix :squeeze})
+(def ^:private modes #{:in :out :mix :squeeze :reset :restart})
 
 (defn- numeric-op
   "Lift a binary number fn to event values. Note keywords go through MIDI note
@@ -56,7 +58,12 @@
           :out     (core/app-right op pat amt-pat)
           :mix     (core/app-both  op pat amt-pat)
           :squeeze (core/squeeze-join
-                    (core/fmap (fn [v] (core/fmap #(op v %) amt-pat)) pat)))))))
+                    (core/fmap (fn [v] (core/fmap #(op v %) amt-pat)) pat))
+          ;; Strudel .reset / .restart: each amount event starts pat afresh.
+          :reset   (core/reset-join
+                    (core/fmap (fn [a] (core/fmap #(op % a) pat)) amt-pat))
+          :restart (core/restart-join
+                    (core/fmap (fn [a] (core/fmap #(op % a) pat)) amt-pat)))))))
 
 (defn- make-op
   "Build the variadic builtin: ([mode] amt) → transformer, ([mode] amt pat) → pattern."
@@ -72,8 +79,48 @@
                              (count args) " argument(s)")
                         {:type :eval-error}))))))
 
+(defn- cmp-num
+  "Number behind a comparison operand: numbers, rationals, note keywords (MIDI)
+   and {:note …} maps; nil for anything else."
+  [x]
+  (cond
+    (map? x)                  (cmp-num (:note x))
+    (theory/note-keyword? x)  (theory/note->midi x)
+    :else                     (core/as-number x)))
+
+(defn- cmp-op
+  "Comparison (cmp value amount) → true/false. Rests stay rests; operands that
+   are not numeric compare false."
+  [cmp]
+  (fn [v amt]
+    (let [a (cmp-num v) b (cmp-num amt)]
+      (cond
+        (= v :_)          v
+        (and a b)         (cmp a b)
+        :else             false))))
+
+(defn- eq-op
+  "eq / ne: numeric when both sides are numbers or notes, plain equality otherwise."
+  [negate?]
+  (fn [v amt]
+    (let [a (cmp-num v) b (cmp-num amt)
+          same (if (and a b) (== a b) (= v amt))]
+      (if (= v :_) v (if negate? (not same) (boolean same))))))
+
+(defn- bool-op [f]
+  (fn [v amt] (if (= v :_) v (boolean (f (core/step-true? v) (core/step-true? amt))))))
+
 (defn make-builtins []
-  {"add" (make-op "add" (numeric-op +))
+  {"lt"  (make-op "lt"  (cmp-op <))
+   "gt"  (make-op "gt"  (cmp-op >))
+   "lte" (make-op "lte" (cmp-op <=))
+   "gte" (make-op "gte" (cmp-op >=))
+   "eq"  (make-op "eq"  (eq-op false))
+   "ne"  (make-op "ne"  (eq-op true))
+   "keep"    (make-op "keep" (fn [v _] v))
+   "and-pat" (make-op "and-pat" (bool-op #(and %1 %2)))
+   "or-pat"  (make-op "or-pat"  (bool-op #(or %1 %2)))
+   "add" (make-op "add" (numeric-op +))
    "sub" (make-op "sub" (numeric-op -))
    "mul" (make-op "mul" (numeric-op *))
    "div" (make-op "div" (numeric-op (fn [x a] (if (zero? a) x (/ x a)))))
