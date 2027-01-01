@@ -3,9 +3,11 @@
 > **Automation:** 🤖👂 auto + human check — quantising and code generation are pure functions testable with synthetic MIDI note streams, and the record flow can be driven in Playwright with a mocked Web MIDI input; final acceptance needs a person playing a real keyboard against the click.
 
 **Milestone:** M4 — Sketchpad
-**Depends on:** SONG4 (insert into a new buffer), TL1 (patterned params), TL7a (`velocity`), QA6
-(MIDI input dispatcher, shared audio → performance offset), QA3 (modal stack, focus trap),
-TEST2 (`e2e/helpers/midi-mock.ts`) — all delivered.
+**Depends on:** SONG4 (insert into a new buffer), TL1 (patterned params), TL7a (`velocity`),
+QA3 (modal stack, focus trap), TEST2 (`e2e/helpers/midi-mock.ts`) — all delivered.
+**Also uses** QA6's code on `dev` (#253: MIDI input dispatcher, audio → performance offset). QA6 is
+merged but not marked delivered: its MIDI-hardware and listening checks are still open. If they
+change the offset, repeat this phase's keyboard check.
 
 ## Goal
 
@@ -778,7 +780,7 @@ table, decisions 5–9 and 13 in user words, that the keyboard isn't played back
 
 Nothing here depends on SMP1 (#264) or DEMO1 (#255). Both touch `app.cljs` (requires and the
 `__REPULSE_APP__` object), `builtin_meta.edn`, the generated files and `docs/USAGE.md`; SMP1 also
-`main.css`. Keep both sides; for generated files take either and run `npm run gen:ai-docs`.
+`main.css` and `test_runner.cljs`. Keep both sides; for generated files take either and run `npm run gen:ai-docs`.
 
 ## Reference vectors
 
