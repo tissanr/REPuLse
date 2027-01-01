@@ -64,26 +64,10 @@
            s (st/current-song)]
        (when-not s
          (throw (eval-error "play-from: no song — evaluate a buffer that ends with (song …) first" target)))
-       (let [bar (cond
-                   (keyword? t)
-                   (or (song/section-start-bar s t)
-                       (let [names (mapv (comp kw-str :name) (:sections s))
-                             hint  (leval/typo-hint (kw-str t) names)]
-                         (throw (eval-error (str "Unknown section " (kw-str t)
-                                                 (if hint
-                                                   (str " — did you mean " hint "?")
-                                                   (str " — sections: " (apply str (interpose " " names)))))
-                                            target))))
-
-                   (and (number? t) (integer? t))
-                   (if (and (<= 0 t) (< t (song/song-length s)))
-                     t
-                     (throw (eval-error (str "play-from: bar " t " is outside the song (0–"
-                                             (dec (song/song-length s)) ")")
-                                        target)))
-
-                   :else
-                   (throw (eval-error "play-from: expected a section name or a bar number" target)))]
+       ;; SMP1: one resolver (and one error text) shared with (export :song :from …)
+       (let [{:keys [bar error]} (song/resolve-bar s t {:who "play-from"})]
+         (when error
+           (throw (eval-error error target)))
          (reset! st/pending-play-from bar)
          (if (keyword? t)
            (str "=> playing from " (kw-str t) " (bar " bar ")")

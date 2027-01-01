@@ -369,7 +369,8 @@ test('WS7-2: hpq picks the two-argument form; seq keeps val; export :song :tail 
   await expect(activeParam(page)).toHaveText('val');
   await setText(page, '');
   await page.keyboard.type('(export :song :tail ');
-  await expect(hintBox(page)).toContainText('(export :song [:tail secs] [:realtime])');
+  // SMP1 added [:from a] [:to b] to the :song form
+  await expect(hintBox(page)).toContainText('(export :song [:tail secs] [:realtime] [:from a] [:to b])');
   await expect(activeParam(page)).toHaveText('secs');
 });
 

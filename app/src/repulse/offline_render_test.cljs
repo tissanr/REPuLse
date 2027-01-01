@@ -126,6 +126,30 @@
                (mapv (fn [{:keys [track event t]}] [track (:value event) t])
                      (offline-render/job-events job))))))))
 
+(deftest smp1-region-job-frames-and-events
+  (testing "a loop-region job renders bars from-bar … to-bar−1, t relative to from-bar"
+    (let [pat (eval-pat "(seq :bd :hh)")
+          s   (song/make-song [(song/make-section :a 1 [:a]) (song/make-section :b 2 [:a])
+                               (song/make-section :c 1 [:a])]
+                              {:end :stop} [:a] nil)
+          job {:kind :song :tracks {:a pat} :song s :tail 0.5 :cycle-dur 1.0
+               :from-bar 1 :to-bar 3}]
+      (is (= [1 3] (offline-render/job-bars job)))
+      (is (= [0 4] (offline-render/job-bars (dissoc job :from-bar :to-bar))))
+      (is (= 120000 (offline-render/job-frames job 48000)) "2 bars + 0.5 s tail")
+      (is (= [[:a :bd 0] [:a :hh 0.5] [:a :bd 1] [:a :hh 1.5]]
+             (mapv (fn [{:keys [track event t]}] [track (:value event) t])
+                   (offline-render/job-events job))))))
+  (testing "song-time automation is evaluated at the song bar, as if played from bar 0"
+    (let [s   (song/make-song
+               [(song/make-section :a 2 [:h]
+                                   [(song/make-automation :h :amp (song/make-ramp :linear 0 1) {})])]
+               {:end :stop} [:h] nil)
+          job {:kind :song :tracks {:h (core/pure :hh)} :song s :tail 0 :cycle-dur 1.0}
+          amp (fn [j] (mapv #(get-in % [:event :value :amp]) (offline-render/job-events j)))]
+      (is (= [0.5] (amp (assoc job :from-bar 1 :to-bar 2))))
+      (is (= (subvec (amp job) 1) (amp (assoc job :from-bar 1 :to-bar 2)))))))
+
 (deftest song2-automated-job-events-test
   (testing "R15: job-events of an automated song — hats amp rises strictly over the build"
     (let [tracks {:kick  (core/seq* [:bd :bd :bd :bd])
