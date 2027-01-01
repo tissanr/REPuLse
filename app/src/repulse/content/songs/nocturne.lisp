@@ -55,12 +55,11 @@
 (track :melody   (horn tune-a))
 (track :melody-b (horn tune-b))
 
-(track :ride
-  (->> (~ "rd [rd rd] rd [rd rd]")
+(track :shaker
+  (->> (~ "sh [sh sh] sh [sh sh]")
        (swing-by 1/3 4)
        (sometimes-by 0.15 (ply 2))         ; now and then a quick double stroke
-       (amp (~ "0.55 [0.3 0.4] 0.5 [0.3 0.4]"))
-       (tone 0.35)))
+       (amp (~ "0.3 [0.16 0.22] 0.28 [0.16 0.22]"))))
 
 (track :brush
   (->> (~ "bd ~ ~ ~ ~ ~ [~ bd] ~")
@@ -69,12 +68,12 @@
 
 ;; ── Form ────────────────────────────────────────────────────────────────────────
 (song
-  (section :intro 4 [:keys :bass :ride])
-  (section :a1    8 [:keys :bass :melody :ride :brush])
-  (section :a2    8 [:keys :bass :melody :ride :brush])
-  (section :b     8 [:keys :bass :melody-b :ride :brush])
-  (section :a3    8 [:keys :bass :melody :ride :brush])
-  (section :outro 4 [:keys :bass :ride]
-    (automate :ride :amp (ramp :linear 1 0) :op :mul)
+  (section :intro 4 [:keys :bass :shaker])
+  (section :a1    8 [:keys :bass :melody :shaker :brush])
+  (section :a2    8 [:keys :bass :melody :shaker :brush])
+  (section :b     8 [:keys :bass :melody-b :shaker :brush])
+  (section :a3    8 [:keys :bass :melody :shaker :brush])
+  (section :outro 4 [:keys :bass :shaker]
+    (automate :shaker :amp (ramp :linear 1 0) :op :mul)
     (automate :keys :amp (ramp :linear 1 0.5) :op :mul :bars [2 4]))
   :end :stop)

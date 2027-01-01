@@ -53,7 +53,7 @@ Candidates for the tutorial and USAGE examples.
 | `:canon` | song | 36 |
 | `:cinema` | song | 41 |
 | `:lofi` | song | 48 |
-| `:nocturne` | song | 32 |
+| `:nocturne` | song | 31 |
 | `:odyssey` | song | 54 |
 | `:sunrise` | song | 52 |
 | `:ambient` | sketch | 17 |
