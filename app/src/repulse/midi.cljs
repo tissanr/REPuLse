@@ -15,7 +15,7 @@
 ;; MIDIMessageEvent out to the handler registry, keyword → (fn [event]):
 ;;   :cc       CC mapping (registered below; N1 replaces it)
 ;;   :clock    clock-in sync (registered by repulse.audio/set-midi-sync!)
-;;   :capture  reserved for SK3 (not registered yet)
+;;   :capture  note capture (registered by repulse.midi-capture while a take runs)
 ;; An exception in one handler is logged and the others still run.
 
 (defonce handlers (atom (sorted-map)))
@@ -68,6 +68,12 @@
                 (.catch (fn [e]
                           (reset! access-promise nil)
                           (throw e)))))))
+
+(defn event-ms
+  "The event's time in performance.now() ms, or now when it has none."
+  [^js e]
+  (let [ts (.-timeStamp e)]
+    (if (and (number? ts) (pos? ts)) ts (.now js/performance))))
 
 ;;; ── Input: CC mapping ──────────────────────────────────────────────
 

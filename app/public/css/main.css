@@ -969,7 +969,8 @@ footer {
 
 /* ── Submit modal overlay ─────────────────────────────────────────────────────*/
 
-.snippet-submit-overlay {
+.snippet-submit-overlay,
+.capture-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.6);
@@ -979,9 +980,11 @@ footer {
   justify-content: center;
 }
 
-.snippet-submit-overlay.hidden { display: none; }
+.snippet-submit-overlay.hidden,
+.capture-overlay.hidden { display: none; }
 
-.snippet-submit-modal {
+.snippet-submit-modal,
+.capture-modal {
   background: var(--bg2);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -2176,11 +2179,13 @@ footer {
   color: var(--text);
 }
 
-.snippet-submit-overlay {
+.snippet-submit-overlay,
+.capture-overlay {
   background: rgba(0, 0, 0, 0.55);
 }
 
-.snippet-submit-modal {
+.snippet-submit-modal,
+.capture-modal {
   width: 520px;
   background: #111928;
   border-color: var(--bd);
@@ -2275,6 +2280,24 @@ footer {
   border-color: var(--bd);
   border-radius: 0;
 }
+
+/* ── MIDI capture dialog (Phase SK3) ──────────────────────────────────────── */
+
+.mcap-grid-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.mcap-field { display: flex; flex-direction: column; gap: 4px; }
+.mcap-check { display: flex; align-items: center; gap: 6px; }
+.mcap-status { font-family: var(--font-mono); font-size: 12px; min-height: 1.4em; color: var(--text); }
+.capture-modal .ssm-input:disabled { opacity: 0.5; }
+.capture-modal .ssm-input:focus-visible,
+.capture-modal .ssm-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.capture-modal .ssm-btn:disabled { opacity: 0.5; cursor: default; }
+.capture-modal .hidden { display: none; }
+.capture-modal .ssm-code-preview { flex-shrink: 0; }
+@media (max-width: 760px) { .mcap-grid-fields { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── AI assistant panel ───────────────────────────────────────────────────── */
 
@@ -2704,7 +2727,8 @@ footer {
 
 /* ── Eval history & snapshots panel (Phase SK2) ── */
 
-.history-toggle-btn {
+.history-toggle-btn,
+.capture-btn {
   background: transparent;
   border: 1px solid var(--bd, var(--border));
   color: var(--mid, var(--dim));
@@ -2719,7 +2743,8 @@ footer {
   transition: border-color 0.15s ease, color 0.15s ease;
 }
 .history-toggle-btn:hover,
-.history-toggle-btn.active {
+.history-toggle-btn.active,
+.capture-btn:hover {
   border-color: rgba(86, 182, 194, 0.45);
   color: var(--cyan, #56b6c2);
 }

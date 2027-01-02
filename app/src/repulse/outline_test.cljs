@@ -194,3 +194,56 @@
     (let [e (outline/entry-at (:entries (ex MS)) 115)]
       (is (= :fx (:kind e)))
       (is (= 108 (:from e))))))
+;;; Phase SK3 — scale-at and insertion ("¦" marks the cursor)
+
+(defn- at-cursor [marked]
+  (let [pos  (.indexOf marked "¦")
+        text (str/replace marked "¦" "")]
+    {:pos pos :text text :tree (.parse parser text)}))
+
+(defn- scale-of [marked]
+  (let [{:keys [tree text pos]} (at-cursor marked)]
+    (outline/scale-at tree text pos)))
+
+(defn- inserted
+  "The text after inserting `code` at the cursor."
+  [marked code]
+  (let [{:keys [tree text pos]} (at-cursor marked)
+        {:keys [from insert anchor]} (outline/insertion tree text pos code)
+        out (str (subs text 0 from) insert (subs text from))]
+    {:text out :before-anchor (subs out 0 anchor)}))
+
+(def ^:private two-lines "X\n     Y")
+
+(deftest scale-at
+  (is (= [:minor :c3] (scale-of "(track :lead (->> ¦ (synth :saw) (scale :minor :c3)))")))
+  (is (nil? (scale-of "(bpm 120)¦")))
+  (is (nil? (scale-of "¦(bpm 120)")))
+  (is (= [:dorian :d4] (scale-of "(track :lead (sl¦ow 2 (scale :dorian :d4 (seq 0))))")))
+  (is (nil? (scale-of "(track :a (~ \"c4 ¦e4\"))")))
+  (is (nil? (scale-of "(track :a ; he¦re\n  (seq :bd))")))
+  (is (nil? (scale-of "(track :a (scale \"<minor major>\" :c3 (seq 0¦)))")))
+  (is (nil? (scale-of "(track :a (scale [0 2 3] :c3 (seq 0¦)))")))
+  (is (nil? (scale-of "(track :a (scale :minor :c3 (seq 0)))\n(track :b (seq 0¦))")))
+  (is (nil? (scale-of "¦"))))
+
+(deftest insertion
+  (testing "in place, line 2 indented to the code's column"
+    (let [r (inserted "(track :lead (->> ¦ (synth :saw) (scale :minor :c3)))" two-lines)]
+      (is (= (str "(track :lead (->> X\n" (apply str (repeat 23 " ")) "Y (synth :saw) (scale :minor :c3)))")
+             (:text r)))
+      (is (str/ends-with? (:before-anchor r) "Y"))))
+  (testing "on a new line after the form"
+    (is (= "(bpm 120)\nX\n     Y" (:text (inserted "(bpm 120)¦" two-lines)))))
+  (testing "on its own line before the form"
+    (is (= "X\n     Y\n(bpm 120)" (:text (inserted "¦(bpm 120)" two-lines)))))
+  (testing "after a token, separated by spaces"
+    (is (= "(track :lead (slow X 2 (scale :dorian :d4 (seq 0))))"
+           (:text (inserted "(track :lead (sl¦ow 2 (scale :dorian :d4 (seq 0))))" "X")))))
+  (testing "after the closing quote, never inside a string"
+    (is (= "(track :a (~ \"c4 e4\" X))" (:text (inserted "(track :a (~ \"c4 ¦e4\"))" "X")))))
+  (testing "on a new line after a comment"
+    (is (= "(track :a ; here\nX\n  (seq :bd))"
+           (:text (inserted "(track :a ; he¦re\n  (seq :bd))" "X")))))
+  (testing "into an empty buffer"
+    (is (= "X" (:text (inserted "¦" "X"))))))

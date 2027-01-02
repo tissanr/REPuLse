@@ -14,7 +14,7 @@
 (deftest side-effecting-builtins-are-denied
   (doseq [n ["restore!" "delete-snapshot!" "rename-snapshot!" "snapshot!"
              "freesound-key!" "ai" "export" "midi-export" "midi-map"
-             "midi-clock-out!" "reset!" "upd" "tap!"]]
+             "midi-clock-out!" "reset!" "upd" "tap!" "capture!"]]
     (is (contains? knowledge/builtins n) (str n " is documented"))
     (is (not (policy/allowed? n)) n)))
 

@@ -4624,6 +4624,29 @@
     "detail": "(midi-export :track n) — n cycles of :track as a .mid file; (midi-export :song) — whole song, one MIDI track per track; :drum-map {:perc 60} — extra drum notes",
     "description": "Download a Standard MIDI File (format 1, 480 ppqn). (midi-export :track n) writes n cycles of one track; (midi-export :song) writes every track of the song as its own MIDI track with tempo and section markers. Velocity comes from amp, drum keywords map to General MIDI drum notes on channel 10 (:drum-map overrides or adds names). Works in all browsers — no MIDI hardware required."
   },
+  "capture!": {
+    "category": "midi",
+    "signature": "(capture! [:bars n] [:grid steps] [:bpm n] [:count-in bars] [:click on?] [:scale scale] [:to target] [:channel ch])",
+    "returns": "string",
+    "side-effects": [
+      "midi",
+      "audio",
+      "dom"
+    ],
+    "examples": [
+      "(capture!)",
+      "(capture! :bars 2 :grid 16 :bpm 100)",
+      "(capture! :bars 4 :scale [:minor :c3] :to :new-buffer)"
+    ],
+    "see-also": [
+      "midi-map",
+      "scale",
+      "velocity",
+      "bpm"
+    ],
+    "detail": "(capture!) — play notes on a MIDI keyboard and get code; options start the count-in at once",
+    "description": "Open the MIDI capture dialog: count-in, click, play, and the notes come back as mini-notation, to insert at the cursor or into a new buffer. With options it starts at once. :bars 1–16 (2), :grid steps per bar 8, 12, 16, 24 or 32 (16; 12 and 24 are triplets), :bpm (the session tempo), :count-in bars 0–4 (1), :click true/false (true), :scale [:minor :c3] or :none (from the code at the cursor), :to :cursor or :new-buffer, :channel 1–16 or :all. Run it in the command bar. Requires Chrome or Edge."
+  },
   "freesound-key!": {
     "category": "io",
     "signature": "(freesound-key! \"api-key\")",

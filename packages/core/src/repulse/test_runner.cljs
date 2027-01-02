@@ -50,7 +50,8 @@
             [repulse.voices-test]
             [repulse.audio-scheduler-test]
             [repulse.snippets.preview-policy-test]
-            [repulse.rhythm-names-test]))
+            [repulse.rhythm-names-test]
+            [repulse.capture-test]))
 
 ;; Without this the process exits 0 even when tests fail, so `npm test` (and CI)
 ;; would pass regardless of the result.
@@ -97,4 +98,5 @@
                   'repulse.voices-test
                   'repulse.audio-scheduler-test
                   'repulse.snippets.preview-policy-test
-                  'repulse.rhythm-names-test))
+                  'repulse.rhythm-names-test
+                  'repulse.capture-test))

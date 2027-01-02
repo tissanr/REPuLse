@@ -1,13 +1,13 @@
 # REPuLse — Roadmap
 
-## Where we stand (updated 2027-01-01)
+## Where we stand (updated 2027-01-02)
 
 | Milestone | Delivered | Still open |
 |---|---|---|
 | **M1** Tidal-Lisp core | 16 / 16 | — |
 | **M2** Full songs | 12 / 13 | DEMO1 (🤖👂) |
 | **M3** Plays with others | 0 / 3 | N1, LIVE1, LIVE2 |
-| **M4** Sketchpad | 3 / 7 | SMP1 (🤖👂), SK3, SK4, SK5 |
+| **M4** Sketchpad | 4 / 7 | SMP1 (🤖👂), SK4, SK5 |
 
 - **Testing first (2026-12-03):** the Tooling block runs before the remaining milestone
   work. The live AudioWorklet + WASM path (only indirectly tested through
@@ -162,7 +162,7 @@ left to a human. Details: *Phase workflow* in `CLAUDE.md`.
 | 18 | [SK1](docs/ROADMAP-ARCHIVE.md#phase-sk1--stem-export--full-song-midi-export--delivered) | ✅ | Stem export & full-song MIDI export | 🤖 | full | sonnet |
 | 19 | [SK2](docs/ROADMAP-ARCHIVE.md#phase-sk2--session-snapshots--eval-history--delivered) | ✅ | Session snapshots & eval history | 🤖 | full | sonnet |
 | 19a | SMP1 | 📋 | Own samples, audio input & loop-region export: local folders, `(rec …)`, `(export :song :from … :to …)` | 🤖👂 | full | opus |
-| 20 | SK3 | 📋 | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | outline | sonnet |
+| 20 | [SK3](docs/ROADMAP-ARCHIVE.md#phase-sk3--midi-capture-1-click-fixed-grid-velocity--code--delivered) | ✅ | MIDI capture 1: click, fixed grid, velocity → code | 🤖👂 | full | sonnet |
 | 21 | SK4 | 📋 | MIDI capture 2: always-on capture | 🤖👂 | outline | sonnet |
 | 22 | SK5 | 📋 | MIDI capture 3: grid & feel detection | 🤖👂 | outline | opus |
 
@@ -529,22 +529,6 @@ stored in the browser and playable like any bank; export only some sections of a
   pure `song/resolve-bar` shared with `play-from`
 
 See full spec: [PROMPTS/PHASE-SMP1.md](PROMPTS/PHASE-SMP1.md)
-
----
-
-## Phase SK3 — MIDI Capture 1: Click, Fixed Grid, Velocity → Code 📋 *planned*
-
-> **Milestone 4** · **Automation:** 🤖👂 auto + human check
-
-Play a part on a MIDI keyboard and get REPuLse code.
-
-**Key additions:**
-- MIDI Note On/Off input (today only CC is handled)
-- Capture dialog / `capture!`: tempo, bars, grid, count-in, click, target (cursor or new buffer)
-- Pure fixed-grid quantiser and code generator: mini-notation, scale degrees when a scale is active,
-  optional `velocity` pattern; preview before insert
-
-See full spec: [PROMPTS/PHASE-SK3.md](PROMPTS/PHASE-SK3.md)
 
 ---
 

@@ -12,8 +12,11 @@
    (no name) whose :children are its (fx …) entries (kind :fx).
 
    Exports: extract, entry-at, definition-for, project-definition, song-bars,
-            playing-section, used-by."
-  (:require [repulse.song :as song]))
+            playing-section, used-by, scale-at, insertion."
+  (:require [clojure.string :as str]
+            [repulse.capture :as capture]
+            [repulse.song :as song]
+            [repulse.theory :as theory]))
 
 (def ^:private HEADS
   {"def" :def "defn" :defn "defsynth" :defsynth "track" :track "song" :song
@@ -182,3 +185,56 @@
                           (contains? (:refs e) name))
                  (:name e)))
              entries)))
+
+(defn scale-at
+  "[name root] of the first literal (scale :name :root …) inside the top-level
+   form that contains pos, or nil. Patterned, computed or unknown scales and
+   interval vectors count as none."
+  [^js tree text pos]
+  (let [form (first (filter #(and (= "List" (node-name %)) (<= (.-from ^js %) pos (.-to ^js %)))
+                            (children (.-topNode tree))))
+        kw   (fn [n] (when (and n (= "Keyword" (node-name n)))
+                       (keyword (subs (text-of text n) 1))))
+        hit  (fn hit [n]
+               (or (when (= "List" (node-name n))
+                     (let [[head a b] (body-nodes n)
+                           nm (kw a) root (kw b)]
+                       (when (and head (= "scale" (text-of text head))
+                                  nm root
+                                  (some #{nm} (theory/scale-names))
+                                  (theory/note-keyword? root))
+                         [nm root])))
+                   (some hit (children n))))]
+    (when form (hit form))))
+
+(defn insertion
+  "Where and how to put `code` at pos: {:from :insert :anchor}. Never splits a
+   token, string or comment (it goes after it); adds the spaces or line breaks
+   that keep it separate; indents its later lines to its column."
+  [^js tree text pos code]
+  (let [^js before (.resolveInner tree pos -1)
+        ^js inside (.resolveInner tree pos 0)
+        comment?   (= "LineComment" (node-name before))
+        container? #(contains? #{"Program" "List" "Vector" "Map"} (node-name %))
+        at         (cond comment?                  (.-to before)
+                         (not (container? inside)) (.-to inside)
+                         :else                     pos)
+        nested?    (loop [^js n (.resolveInner tree at 0)]
+                     (cond (nil? n) false
+                           (contains? #{"List" "Vector" "Map"} (node-name n)) true
+                           :else (recur (.-parent n))))
+        head       (subs text 0 at)
+        line       (subs head (inc (or (str/last-index-of head "\n") -1)))
+        prefix     (cond comment?                                "\n"
+                         (str/blank? line)                       ""
+                         (not nested?)                           "\n"
+                         (re-find #"[\s,(\[{]$" line)            ""
+                         :else                                   " ")
+        next-ch    (when (< at (count text)) (subs text at (inc at)))
+        suffix     (cond (nil? next-ch)                     ""
+                         (re-find #"[\s,)\]}]" next-ch)     ""
+                         nested?                            " "
+                         :else                              "\n")
+        col        (if (= prefix "\n") 0 (+ (count line) (count prefix)))
+        body       (str prefix (capture/indent code col))]
+    {:from at :insert (str body suffix) :anchor (+ at (count body))}))

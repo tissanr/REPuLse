@@ -2880,6 +2880,17 @@
                           "(midi-export :drums 4 :drum-map {:perc 60})"]
                :see-also ["midi-out" "export"]}
 
+ :capture!   {:type "function"
+              :detail "(capture!) — play notes on a MIDI keyboard and get code; options start the count-in at once"
+              :signature "(capture! [:bars n] [:grid steps] [:bpm n] [:count-in bars] [:click on?] [:scale scale] [:to target] [:channel ch])"
+              :doc "Open the MIDI capture dialog: count-in, click, play, and the notes come back as mini-notation, to insert at the cursor or into a new buffer. With options it starts at once. :bars 1–16 (2), :grid steps per bar 8, 12, 16, 24 or 32 (16; 12 and 24 are triplets), :bpm (the session tempo), :count-in bars 0–4 (1), :click true/false (true), :scale [:minor :c3] or :none (from the code at the cursor), :to :cursor or :new-buffer, :channel 1–16 or :all. Run it in the command bar. Requires Chrome or Edge."
+              :category "midi"
+              :returns "string"
+              :side-effects ["midi" "audio" "dom"]
+              :examples ["(capture!)" "(capture! :bars 2 :grid 16 :bpm 100)"
+                         "(capture! :bars 4 :scale [:minor :c3] :to :new-buffer)"]
+              :see-also ["midi-map" "scale" "velocity" "bpm"]}
+
  ;; ── Freesound ────────────────────────────────────────────────────────────────
  :freesound-key! {:type "function"
                   :detail "(freesound-key! \"key\") — set your Freesound API key (one-time setup)"

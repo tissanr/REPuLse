@@ -35,15 +35,11 @@
 (defonce ^:private midi-sync-enabled? (atom false))
 (defonce ^:private clock-in (atom midi-clock/clock-in-init))
 
-(defn- event-ms [^js e]
-  (let [ts (.-timeStamp e)]
-    (if (and (number? ts) (pos? ts)) ts (.now js/performance))))
-
 (defn- handle-midi-msg! [^js event]
   (when @midi-sync-enabled?
     (case (aget (.-data event) 0)
       0xF8 (let [{:keys [state bpm]} (midi-clock/clock-in-step
-                                      @clock-in (event-ms event)
+                                      @clock-in (midi/event-ms event)
                                       (some-> (.-target event) .-id))]
              (reset! clock-in state)
              (when (and bpm (> (Math/abs (- bpm (get-bpm))) 0.05))

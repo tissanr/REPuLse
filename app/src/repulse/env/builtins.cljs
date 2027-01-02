@@ -59,24 +59,27 @@
 (defn init!
   "Wire app-level callback fns into this module.
    Must be called before ensure-env!.
-   config — {:on-beat-fn f :set-playing!-fn f :set-output!-fn f :make-stop-fn-fn f :share!-fn f}"
-  [{:keys [on-beat-fn set-playing!-fn set-output!-fn make-stop-fn-fn share!-fn]}]
+   config — {:on-beat-fn f :set-playing!-fn f :set-output!-fn f :make-stop-fn-fn f :share!-fn f
+             :capture!-fn f}"
+  [{:keys [on-beat-fn set-playing!-fn set-output!-fn make-stop-fn-fn share!-fn capture!-fn]}]
   (reset! cbs {:on-beat       on-beat-fn
                :set-playing!  set-playing!-fn
                :set-output!   set-output!-fn
                :make-stop-fn  make-stop-fn-fn
-               :share!        share!-fn}))
+               :share!        share!-fn
+               :capture!      capture!-fn}))
 
 ;;; Environment construction
 
 (defn ensure-env! []
   (when (nil? @env-atom)
-    (let [{:keys [on-beat set-playing! set-output! make-stop-fn share!]} @cbs
+    (let [{:keys [on-beat set-playing! set-output! make-stop-fn share! capture!]} @cbs
           ctx {:on-beat      on-beat
                :set-playing! set-playing!
                :set-output!  set-output!
                :make-stop-fn make-stop-fn
                :share!       share!
+               :capture!     capture!
                :env-atom     env-atom
                :evaluate-ref evaluate-ref
                :seen-tracks  seen-tracks

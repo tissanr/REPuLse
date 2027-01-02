@@ -301,3 +301,21 @@
   (let [p (theory/scale (core/seq* [:major :majr]) :c4 (core/pure 0))]
     (is (= "scale: unknown scale :majr — did you mean :major?"
            (qa1-msg #(doall (core/query p one-cycle)))))))
+
+;;; ── midi->degree (Phase SK3) ─────────────────────────────────────────
+
+(deftest midi->degree
+  (is (= [0 2 4 7 -1 -14]
+         (mapv #(theory/midi->degree :minor :c3 %) [48 51 55 60 46 24])))
+  (is (nil? (theory/midi->degree :minor :c3 52)))
+  ;; it inverts scale, for every scale and every MIDI note that has a degree
+  (doseq [nm (theory/scale-names)
+          root [:c3 :d4]]
+    (let [wrong (for [m (range 128)
+                      :let [d (theory/midi->degree nm root m)]
+                      :when d
+                      :let [got (:value (first (core/query (theory/scale nm root (core/pure d))
+                                                           (core/cycle-span 0))))]
+                      :when (not= (theory/midi->note m) got)]
+                  [m d got])]
+      (is (empty? wrong) (str nm " " root)))))
