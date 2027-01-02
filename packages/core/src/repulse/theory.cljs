@@ -220,6 +220,17 @@
         oct (int (js/Math.floor (/ d n)))]
     (+ root-midi (* 12 oct) (nth semis (- d (* oct n))))))
 
+(defn midi->degree
+  "Inverse of a scale degree: the degree of MIDI number midi in scale name on
+   root, or nil when it is not in the scale. Degrees may be negative."
+  [name root midi]
+  (let [semis (scale-semis "scale" name)
+        rel   (- midi (note->midi root))
+        oct   (int (js/Math.floor (/ rel 12)))
+        pc    (- rel (* 12 oct))
+        i     (first (keep-indexed (fn [i s] (when (= s pc) i)) semis))]
+    (when i (+ i (* oct (count semis))))))
+
 (defn- scale* [name root pat]
   (let [semis (scale-semis "scale" name)
         r     (note->midi (check-root! "scale" root))

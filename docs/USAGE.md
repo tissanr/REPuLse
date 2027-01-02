@@ -4980,6 +4980,88 @@ Map incoming CC messages from any MIDI controller to live parameters:
 Multiple mappings work simultaneously. Turning a mapped knob changes the parameter in
 real time while patterns play.
 
+### Capture notes from a keyboard
+
+Play a part on a MIDI keyboard and get REPuLse code back. Press **midi** in the top bar, or
+run one of these in the **command bar**:
+
+```lisp
+(capture!)                              ; opens the capture dialog
+(capture! :bars 2 :grid 16 :bpm 100)    ; opens it and starts the count-in at once
+(capture! :bars 4 :scale [:minor :c3] :to :new-buffer)
+```
+
+The flow:
+
+1. **Setup:** choose tempo, length, grid, count-in, click, input channel, scale and where the code
+   goes. Press **start** (or Enter).
+2. **Record:** after the count-in, play against the click. The take ends by itself. **Esc** or
+   **cancel** throws it away; `(stop)` closes the dialog. The keys you play are not sounded by
+   REPuLse — use your keyboard's own sound if you need to hear them.
+3. **Review:** you see the code. Grid, scale and target can still be changed — the code is rewritten
+   from the same notes. **preview** plays it next to the session (**stop preview** stops it),
+   **again** records a new take, **insert** puts the code in your project. Nothing is inserted
+   before you press it.
+
+For example, seven notes with `:minor` on `c3` chosen:
+
+```lisp
+(->> (slow 2 (~ "0 ~ 2 4@2 ~ ~ ~ 7 ~ ~ ~ ~ ~ ~ ~ 0 ~ ~ ~ 3@2 ~ ~ -1@6 ~ ~"))
+     (scale :minor :c3)
+     (velocity (slow 2 (~ "0.9 ~ 0.5 0.7@2 ~ ~ ~ 1.0 ~ ~ ~ ~ ~ ~ ~ 0.9 ~ ~ ~ 0.6@2 ~ ~ 0.4@6 ~ ~"))))
+```
+
+| Option | Values | Default |
+|---|---|---|
+| `:bars` | 1–16 | 2 |
+| `:grid` | steps per bar: `8` (1/8), `12` (1/8 triplet), `16` (1/16), `24` (1/16 triplet), `32` (1/32) | 16 |
+| `:bpm` | 20–640 | the session tempo |
+| `:count-in` | 0–4 bars, always with click | 1 |
+| `:click` | `true` / `false` — click during the take | `true` |
+| `:scale` | `[:name :root]`, e.g. `[:minor :c3]`, or `:none` | from the code at the cursor |
+| `:to` | `:cursor` or `:new-buffer` | `:cursor` |
+| `:channel` | `:all` or 1–16 | `:all` |
+
+**How notes become code**
+
+- One cycle is one 4/4 bar. Each note's start goes to the nearest grid step (exactly half a step
+  rounds up), so a slightly early downbeat still counts as step 1; a note nearer the bar after the
+  take is dropped. One grid per take.
+- Every grid step is written: `~` for a rest, a note, or a chord `[c4,e4,g4]`. `@N` means the note is
+  held for N steps.
+- There is one line, no separate voices: notes on the same step become a chord (as long as its
+  longest note, as loud as its loudest), and a note still sounding when the next one starts ends there
+  — a held bass under a melody is shortened. Every note is at least one step and ends with the take.
+- **Scale degrees:** with a scale chosen, notes are written as degrees (`0 2 4`, negative below the
+  root) plus `(scale …)`. If one note is outside the scale, the whole take is written as note names and
+  the dialog names the notes. The scale is preselected from the first literal `(scale :name :root …)`
+  in the top-level form under the cursor (not from patterned scales or interval vectors).
+- **Velocity:** written as a `velocity` pattern (`velocity / 127`, one decimal, at least `0.1`) when
+  the loudest and softest note differ by more than 20 MIDI steps; otherwise left out.
+- A take longer than one bar is wrapped in `(slow N …)`.
+
+**Tempo.** When nothing plays, the take runs at the BPM you choose and that becomes the session tempo.
+Closing without inserting restores the old one; after inserting it stays, and the output line reminds
+you to add `(bpm …)` to your code to keep it. While something plays, the take follows the session's
+tempo and bar lines, the BPM field is disabled and a different `:bpm` is an error. The grid is fixed
+when the count-in starts; a tempo change during the take is not followed.
+
+**Where the code goes.** *At the cursor* never deletes anything and never splits a token, string or
+comment (it goes after it); one undo removes it, and nothing is evaluated. *New buffer* creates the
+first free `take-N` with `(track :take-N …)`; add `(use :take-N)` to main to play it.
+
+**Messages**
+
+- `Error: capture! is a command, not part of the code — run it in the command bar or press midi`
+- `Error: capture!: :grid must be 8, 12, 16, 24 or 32 steps per bar, got 10` (likewise for the other
+  options; an unknown option lists the valid ones)
+- `Error: capture!: :bpm 100 differs from the playing tempo (120) — leave :bpm out, or stop playback first`
+- In the dialog: `MIDI not supported in this browser — use Chrome or Edge`,
+  `MIDI access was denied — allow MIDI for this site in the browser's settings and try again`,
+  `no MIDI input found — connect a keyboard and try again`,
+  `no notes were played — nothing to insert`,
+  `an (export :song :realtime) is recording — wait until it has finished`
+
 ### MIDI note output
 
 Route pattern events as MIDI Note On/Off to external synths or DAWs:
@@ -5509,7 +5591,7 @@ and the tempo, `song` / `play-from` (ignored), `stop`, `mute!` …, `samples!` /
 `bus` (skipped), `master` (ignored), `defsynth`, `tween` …). Every other built-in with a side
 effect fails the preview instead of running — for example `restore!`, `snapshot!`,
 `delete-snapshot!`, `rename-snapshot!`, `reset!`, `upd`, `tap!`, `export`, `midi-export`,
-`midi-map`, `midi-out`, `midi-clock-out!`, `midi-sync!`, `freesound!`, `freesound-key!`,
+`midi-map`, `midi-out`, `midi-clock-out!`, `midi-sync!`, `capture!`, `freesound!`, `freesound-key!`,
 `history` and `ai`. The card turns red and shows, e.g.:
 
 ```

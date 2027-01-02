@@ -224,8 +224,8 @@ The two-tier fallback chain:
   grant and again on `access.onstatechange` for hot-plugged ports, which also refreshes
   the output list). It fans each message out to a handler registry (`add-handler!` /
   `remove-handler!`) keyed `:cc` (CC mapping), `:clock` (registered by
-  `audio/set-midi-sync!`, removed by `(midi-sync! false)`) and `:capture` (reserved for
-  SK3). A handler that throws is logged; the others still run.
+  `audio/set-midi-sync!`, removed by `(midi-sync! false)`) and `:capture` (registered by
+  `repulse.midi-capture` while a take runs). A handler that throws is logged; the others still run.
 - **Clock in** (`audio.cljs`): pulses are stamped with `MIDIMessageEvent.timeStamp`;
   `repulse.midi-clock/clock-in-step` averages 24 intervals (one beat) and applies the
   tempo through `set-bpm!` at most once per beat.
@@ -235,6 +235,18 @@ The two-tier fallback chain:
   segment so a tempo change moves the spacing at the bar where the audio changes.
 - **Shared timestamps:** clock pulses and `midi-out` notes use one smoothed
   AudioContext → `performance.now()` offset (`midi-clock/smooth-offset`).
+
+### `capture.cljs` / `midi_capture.cljs` — MIDI capture (Phase SK3)
+
+- `repulse.capture` is pure: MIDI bytes → messages → notes (positions in bars) → grid →
+  mini-notation code, plus argument parsing, click times, take timing and the message texts.
+- `repulse.midi-capture` runs one take: the `:capture` input handler, a 25 ms pump that
+  schedules the click as plain oscillators (so cancelling silences them) and ends the take.
+  It maps event timestamps to audio time with the same smoothed offset as MIDI out, i.e. to
+  the moment the click was *heard*.
+- `ui/capture_dialog.cljs` is the dialog (setup, take, review). `outline/scale-at` and
+  `outline/insertion` find the scale under the cursor and place the code. The built-in
+  `capture!` reaches the dialog through `builtins/init!` (`:capture!-fn`).
 
 ### `worklet.js` — AudioWorkletProcessor
 
@@ -405,18 +417,21 @@ app/src/repulse/
 ├── midi_export.cljs              Pure: events → MIDI file spec (GM drums, velocity, ticks, markers)
 ├── midi.cljs                     Web MIDI access, input dispatcher + handler registry, note/clock bytes
 ├── midi_clock.cljs               Pure: clock-out pulse grid, clock-in averaging, timestamp offset
+├── capture.cljs                  Pure: MIDI capture quantiser + code generator (SK3)
+├── midi_capture.cljs             Take controller: count-in, click, note input (SK3)
 ├── env/
 │   ├── builtins.cljs             Facade: owns atoms, init!, ensure-env! assembler
 │   └── builtins/
 │       ├── tracks.cljs           track, mute!, unmute!, solo!, clear!, tracks, upd, tap!
 │       ├── fx.cljs               fx (context-aware per-track / global)
 │       ├── samples.cljs          samples!, sample-banks, bank
-│       ├── midi.cljs             midi-sync!, midi-map, midi-out, midi-clock-out!, midi-export
+│       ├── midi.cljs             midi-sync!, midi-map, midi-out, midi-clock-out!, midi-export, capture!
 │       ├── content.cljs          snippet, demo, tutorial, load-gist
 │       ├── export.cljs           export (cycles, :stems, :song validation)
 │       ├── session.cljs          share!, reset!
 │       └── routing.cljs          bus, load-plugin, unload-plugin, freesound-key!, freesound!
 ├── ui/
+│   ├── capture_dialog.cljs       MIDI capture dialog (SK3)
 │   ├── editor.cljs               CodeMirror editor, highlighting (highlight-range!)
 │   ├── timeline.cljs             Track panel (VIZ1 modes) + the one viz animation loop
 │   ├── viz_model.cljs            Pure: heard cycle, windows, event layout, options (VIZ1)

@@ -14,7 +14,7 @@ const NON_PATTERN_HEADS = new Set([
   "def", "defn", "defmacro", "defsynth", "let", "fn", "lambda", "if", "do",
   "bpm", "stop", "fx", "load-plugin", "unload-plugin", "track",
   "mute!", "unmute!", "solo!", "clear!", "tracks", "tap!", "midi-sync!",
-  "midi-map", "midi-out", "midi-clock-out!", "midi-export",
+  "midi-map", "midi-out", "midi-clock-out!", "midi-export", "capture!",
   "freesound!", "freesound-key!", "samples!", "sample-banks", "bank", "sound",
   "upd", "demo", "tutorial", "share!", "load-gist", "export", "reset!",
   "loop", "recur", "quote", "quasiquote", "bus", "out", "in", "kr",

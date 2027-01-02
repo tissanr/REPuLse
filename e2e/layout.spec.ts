@@ -52,6 +52,7 @@ const header = (playing: boolean) => `
   - button "tap tempo"
   - button "snippet library"
   - button "evaluation history"
+  - button "capture MIDI notes"
   - button "share"
   - button ${playing ? '"■ stop"' : '"▶ play"'}
   - img ${playing ? '"playing"' : '"stopped"'}

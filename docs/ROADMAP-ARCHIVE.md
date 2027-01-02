@@ -3034,3 +3034,28 @@ in the code.
   flaky `per-event-inserts` hat-onset threshold fixed. `e2e/viz.spec.ts` now 11 tests.
 
 See full spec: [PROMPTS/PHASE-VIZ1.md](../PROMPTS/PHASE-VIZ1.md)
+
+---
+
+## Phase SK3 — MIDI Capture 1: Click, Fixed Grid, Velocity → Code ✅ *delivered*
+
+> **Milestone 4** · **Automation:** 🤖👂 auto + human check
+
+Play a part on a MIDI keyboard and get REPuLse code.
+
+**Delivered:**
+- `(capture!)` and a **midi** button open a capture dialog: tempo, bars, grid (1/8 to 1/32,
+  triplets), count-in, click, channel, scale and target; after the take, the code with preview,
+  again and insert (at the cursor, or as `(track :take-N …)` in a new buffer)
+- Pure quantiser and generator (`repulse.capture`): mini-notation on a fixed grid, chords, `@N`
+  holds, scale degrees when every note fits the scale, a `velocity` pattern when the playing varies;
+  `theory/midi->degree`, `outline/scale-at` and `outline/insertion`
+- Take controller (`repulse.midi-capture`) on QA6's input dispatcher, timed to the click as heard;
+  over a playing session the take follows its bar lines
+- Tests: `capture_test` (all reference vectors V1–V19 with their round trip), `theory_test`,
+  `outline_test`, `e2e/midi-capture.spec.ts` (C1–C11, mocked MIDI input)
+- **Real-keyboard check:** the take has only been driven with a mocked MIDI input. The check
+  against a real keyboard is done in the PR, before merging. QA6's MIDI-hardware check is still
+  open; if it changes the input offset, repeat this one.
+
+See full spec: [PROMPTS/PHASE-SK3.md](../PROMPTS/PHASE-SK3.md)

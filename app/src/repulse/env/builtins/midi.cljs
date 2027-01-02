@@ -1,6 +1,8 @@
 (ns repulse.env.builtins.midi
-  "MIDI builtins: midi-sync!, midi-map, midi-out, midi-clock-out!, midi-export."
+  "MIDI builtins: midi-sync!, midi-map, midi-out, midi-clock-out!, midi-export, capture!."
   (:require             [repulse.audio :as audio]
+            [repulse.capture :as capture]
+            [repulse.env.builtins.tracks :as b-tracks]
             [repulse.midi :as midi]
             [repulse.fx :as fx]
             [repulse.params :as params]
@@ -41,9 +43,36 @@
       :else {:target target :n (if song? nil (int (or n 4))) :drum-map (or m {})})))
 
 (defn make-builtins
-  "ctx — {:set-output! f}"
-  [{:keys [set-output!]}]
-  {"midi-sync!"
+  "ctx — {:set-output! f :capture! f}"
+  [{:keys [set-output! capture!]}]
+  {"capture!"
+   (fn [& args]
+     (let [opts (capture/parse-args (mapv leval/deep-unwrap args))
+           bpm  (audio/get-bpm)
+           fail (fn [msg arg]
+                  (throw (ex-info msg (merge {:type :eval-error}
+                                             (select-keys (leval/source-of arg) [:from :to])))))]
+       (cond
+         @b-tracks/reconciling?
+         (fail "capture! is a command, not part of the code — run it in the command bar or press midi" nil)
+
+         (:error opts)
+         (fail (:error opts) (nth args (min (:arg opts) (dec (count args))) nil))
+
+         (and (:bpm opts) (audio/playing?) (> (Math/abs (- (:bpm opts) bpm)) 0.05))
+         (fail (str "capture!: :bpm " (:bpm opts) " differs from the playing tempo ("
+                    (/ (Math/round (* 10 bpm)) 10) ") — leave :bpm out, or stop playback first") nil)
+
+         (nil? capture!)
+         (fail "capture! is not available here" nil)          ; the embed
+
+         :else
+         (do (capture! opts)
+             (if (seq args)
+               "MIDI capture: count-in started"
+               "MIDI capture: press start in the dialog")))))
+
+   "midi-sync!"
    (fn [enabled?]
      (let [on? (leval/unwrap enabled?)]
        (audio/set-midi-sync! on?)

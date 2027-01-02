@@ -75,6 +75,8 @@ and **when** — not **how** synthesis works internally.
   `(volume -12)` only turns down your speakers
 - **Performance:** named tracks you can mute, solo and replace live; MIDI in/out; WAV, stem
   and MIDI export
+- **MIDI capture:** play a part on a keyboard against a click and get it back as code —
+  `(capture!)` or the **midi** button (Chrome or Edge)
 - **Code is the source of truth:** Alt+Enter plays exactly the tracks the code declares
   (deleted tracks fade out), and mute and solo live in the code —
   `(track :hats (seq :hh :oh) :mute)`

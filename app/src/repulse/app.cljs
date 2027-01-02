@@ -30,6 +30,7 @@
             [repulse.history-store :as history-store]
             [repulse.history-idb :as history-idb]
             [repulse.ui.snippet-submit-modal :as snippet-submit-modal]
+            [repulse.ui.capture-dialog :as capture-dialog]
             [repulse.snippets.preview :as snippet-preview]
             [repulse.ui.auth-button :as auth-button]
             [repulse.auth :as auth]
@@ -119,6 +120,7 @@
 
 (defn make-stop-fn []
   (fn []
+    (capture-dialog/close!)   ; SK3: (stop) cancels a take
     (snippet-preview/stop!)
     (audio/stop!)
     (editor/clear-highlights!)
@@ -189,6 +191,7 @@
                "    <button id=\"tap-btn\" class=\"tap-btn\" aria-label=\"tap tempo\">tap</button>"
                "    <button id=\"snippet-toggle-btn\" class=\"snippet-toggle-btn\" aria-label=\"snippet library\">lib</button>"
                "    <button id=\"history-toggle-btn\" class=\"history-toggle-btn\" aria-label=\"evaluation history\">hist</button>"
+               "    <button id=\"capture-btn\" class=\"capture-btn\" aria-label=\"capture MIDI notes\">midi</button>"
                "    <button id=\"share-btn\" class=\"share-btn\">share</button>"
                "  </div>"
                "  <div class=\"nav-spacer\"></div>"
@@ -238,6 +241,7 @@
   (.addEventListener (el "share-btn")          "click" share!)
   (.addEventListener (el "snippet-toggle-btn") "click" snippet-panel/toggle-panel!)
   (.addEventListener (el "history-toggle-btn") "click" history-panel/toggle!)
+  (.addEventListener (el "capture-btn")        "click" (fn [] (capture-dialog/open! {})))
   (panels/init!))
 
 (defn init []
@@ -247,7 +251,8 @@
                    :set-playing!-fn set-playing!
                    :set-output!-fn  set-output!
                    :make-stop-fn-fn make-stop-fn
-                   :share!-fn       share!})
+                   :share!-fn       share!
+                   :capture!-fn     capture-dialog/open!})
   (eo/init! {:on-beat-fn      on-beat
              :make-stop-fn-fn make-stop-fn
              :set-playing!-fn set-playing!
@@ -271,6 +276,7 @@
   (auth-button/init!)
   (snippet-panel/init!)
   (snippet-submit-modal/init!)
+  (capture-dialog/init! {:set-output! set-output!})
   (assistant-panel/init!)
   (builtins/ensure-env!)
   (setBankNamesProvider (fn [] (clj->js (samples/bank-names))))
@@ -396,6 +402,9 @@
                  :requestMeters (fn [] (audio/request-meters!))
                  :timelineCycle   (fn [] @timeline/last-cycle)
                  :pendingDisconnects (fn [] (count @audio/pending-disconnects))
+                 ;; Phase SK3 (e2e/midi-capture.spec.ts): the dialog's phase and the
+                 ;; running take's timing, clicks and messages.
+                 :midiCapture (fn [] (clj->js (capture-dialog/snapshot)))
                  ;; QA3 (e2e/qa3-keyboard.spec.ts): the share button needs a
                  ;; login; tests open the submit modal directly.
                  :openSubmitModal (fn [] (snippet-submit-modal/open!))
