@@ -1,7 +1,7 @@
 (ns repulse.capture-test
   "Phase SK3 — the reference vectors V1–V19 of PROMPTS/PHASE-SK3.md, each with
    its exact code and the round trip through the evaluator."
-  (:require [cljs.test :refer [deftest is testing]]
+  (:require [cljs.test :refer [deftest is]]
             [clojure.string :as str]
             [repulse.capture :as capture]
             [repulse.core :as core]
